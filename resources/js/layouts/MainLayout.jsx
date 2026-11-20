@@ -266,6 +266,7 @@ export default function MainLayout() {
                             <li><Link to="/matching" className="hover:text-white">محرك التطابق الذكي</Link></li>
                             <li><Link to="/b2b" className="hover:text-white">سكن الشركات B2B</Link></li>
                             <li><Link to="/credit-score" className="hover:text-white">التقييم الائتماني الإيجاري</Link></li>
+                            <li><Link to="/contracts" className="hover:text-white">عقودي والتقييم المتبادل</Link></li>
                             <li><Link to="/coming-soon" className="hover:text-white">المرحلة الثانية (قريباً)</Link></li>
                         </ul>
                     </div>

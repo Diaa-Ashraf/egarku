@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-    BarChart3,
+    BedDouble,
     Bot,
     CheckCircle2,
     Copy,
@@ -13,7 +13,9 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
+import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
+import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
 
 export default function VendorDashboardPage() {
     const { user } = useAuth();
@@ -22,6 +24,8 @@ export default function VendorDashboardPage() {
     const [myAds, setMyAds] = useState([]);
     const [interactions, setInteractions] = useState([]);
     const [verifications, setVerifications] = useState([]);
+    const [roomApps, setRoomApps] = useState([]);
+    const [marketingCatalog, setMarketingCatalog] = useState([]);
     const [shareKit, setShareKit] = useState(null);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiReply, setAiReply] = useState('');
@@ -40,6 +44,10 @@ export default function VendorDashboardPage() {
             dashboardApi.getInteractions().then((r) => setInteractions(r?.data || [])).catch(() => {});
         } else if (tab === 'verification') {
             dashboardApi.getVerifications().then((r) => setVerifications(r?.data || [])).catch(() => {});
+        } else if (tab === 'rooms') {
+            featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || [])).catch(() => {});
+        } else if (tab === 'marketing') {
+            dashboardApi.getMarketingCatalog().then((r) => setMarketingCatalog(r?.data || [])).catch(() => {});
         }
     }, [tab, user]);
 
@@ -59,6 +67,21 @@ export default function VendorDashboardPage() {
             setShareKit(res?.data || null);
         } catch {
             setMsg('تعذر تحميل أدوات المشاركة.');
+        }
+    };
+
+    const handleRoomDecision = async (appId, accept) => {
+        try {
+            if (accept) {
+                await featuresApi.acceptRoomApplication(appId);
+                setMsg('تم قبول طلب الغرفة وإصدار العقد تلقائياً.');
+            } else {
+                await featuresApi.rejectRoomApplication(appId);
+                setMsg('تم رفض الطلب.');
+            }
+            featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || []));
+        } catch {
+            setMsg('تعذر تنفيذ الإجراء.');
         }
     };
 
@@ -88,15 +111,18 @@ export default function VendorDashboardPage() {
                     <nav className="space-y-1">
                         {[
                             { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
-                            { id: 'ads', label: 'إدارة الإعلانات والمشاركة', icon: Megaphone },
+                            { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
+                            { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
                             { id: 'interactions', label: 'طلبات التواصل', icon: MessageSquare },
+                            { id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble },
+                            { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
                             { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
                             { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
                         ].map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
-                                onClick={() => setTab(item.id)}
+                                onClick={() => { setTab(item.id); setMsg(''); }}
                                 className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
                                     tab === item.id ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-600 hover:bg-zinc-50'
                                 }`}
@@ -131,6 +157,15 @@ export default function VendorDashboardPage() {
                                 <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.total_contacts ?? 0}</p>
                             </div>
                         </div>
+                    )}
+
+                    {tab === 'create' && (
+                        <AdCreateWizard
+                            onCreated={() => {
+                                setMsg('تم نشر الإعلان بنجاح وهو قيد المراجعة.');
+                                setTab('ads');
+                            }}
+                        />
                     )}
 
                     {tab === 'ads' && (
@@ -178,6 +213,49 @@ export default function VendorDashboardPage() {
                                     <div key={item.id} className="rounded-xl border border-zinc-100 bg-[#FAF9F6] p-3.5 text-sm">
                                         <p className="font-bold">{item.ad_title || 'استفسار'}</p>
                                         <p className="text-xs text-zinc-600">{item.message || item.contact_type}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {tab === 'rooms' && (
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                            <h2 className="text-lg font-extrabold">طلبات استئجار الغرف</h2>
+                            <div className="mt-4 space-y-3">
+                                {roomApps.map((app) => (
+                                    <div key={app.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#FAF9F6] p-4 text-sm">
+                                        <div>
+                                            <p className="font-bold">{app.applicant?.name || 'متقدم'} — توافق {app.compatibility_score}%</p>
+                                            <p className="text-xs text-zinc-500">{app.ad?.title}</p>
+                                        </div>
+                                        {app.status === 'pending' ? (
+                                            <div className="flex gap-2">
+                                                <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="rounded-xl bg-[#0F5132] px-3 py-1.5 text-xs font-bold text-white">
+                                                    قبول وإصدار عقد
+                                                </button>
+                                                <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white">
+                                                    رفض
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <span className="rounded-lg bg-[#E8F5EE] px-2.5 py-1 text-xs font-bold text-[#0F5132]">{app.status}</span>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {tab === 'marketing' && (
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                            <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
+                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                {marketingCatalog.map((pkg) => (
+                                    <div key={pkg.code} className="rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-4">
+                                        <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
+                                        <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
+                                        <p className="mt-3 text-base font-extrabold text-[#0F5132] tabular-nums">{pkg.price} ج.م</p>
                                     </div>
                                 ))}
                             </div>

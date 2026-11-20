@@ -16,6 +16,7 @@ const RoomsPage = lazy(() => import('./pages/features/RoomsPage'));
 const SmartMatchingPage = lazy(() => import('./pages/features/SmartMatchingPage'));
 const CreditScorePage = lazy(() => import('./pages/features/CreditScorePage'));
 const B2bPortalPage = lazy(() => import('./pages/features/B2bPortalPage'));
+const ContractsPage = lazy(() => import('./pages/features/ContractsPage'));
 const Phase2WaitlistPage = lazy(() => import('./pages/features/Phase2WaitlistPage'));
 const ClientProfilePage = lazy(() => import('./pages/profile/ClientProfilePage'));
 const VendorDashboardPage = lazy(() => import('./pages/dashboard/VendorDashboardPage'));
@@ -45,6 +46,7 @@ function App() {
                                 <Route path="/matching" element={<SmartMatchingPage />} />
                                 <Route path="/credit-score" element={<CreditScorePage />} />
                                 <Route path="/b2b" element={<B2bPortalPage />} />
+                                <Route path="/contracts" element={<ContractsPage />} />
                                 <Route path="/coming-soon" element={<Phase2WaitlistPage />} />
                                 <Route path="/profile" element={<ClientProfilePage />} />
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />
