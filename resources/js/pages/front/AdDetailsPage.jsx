@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
     BadgeCheck,
@@ -51,8 +51,9 @@ export default function AdDetailsPage() {
         }
         try {
             await adsApi.contact(id, {
-                contact_type: type,
-                message: contactMsg ? `${contactMsg}${wantWhatsapp ? ' (يرجى الرد عبر واتساب)' : ''}` : undefined,
+                type: type === 'call' ? 'phone' : 'inquiry',
+                message: type === 'message' ? contactMsg : undefined,
+                wants_whatsapp_reply: wantWhatsapp,
             });
             if (type === 'call') setPhoneShown(true);
             setFeedback(type === 'message' ? 'تم إرسال استفسارك للمعلن بنجاح.' : 'تم تسجيل التواصل.');

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
@@ -9,6 +9,8 @@ export default function AdCreateWizard({ onCreated }) {
     const [step, setStep] = useState(1);
     const [areas, setAreas] = useState([]);
     const [categories, setCategories] = useState([]);
+    const [dynamicFields, setDynamicFields] = useState([]);
+    const [fieldValues, setFieldValues] = useState({});
     const [images, setImages] = useState([]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
@@ -21,11 +23,19 @@ export default function AdCreateWizard({ onCreated }) {
         title: '',
         description: '',
         price: '',
+        weekly_price: '',
         price_unit: 'monthly',
-        rooms_count: '',
+        property_type: '',
+        bedrooms_count: '',
+        bathrooms_count: '',
+        area_sqm: '',
         finishing_type: '',
+        available_from: '',
+        min_rental_months: '',
+        is_furnished: false,
         is_for_students: false,
         is_for_expats: false,
+        is_b2b_ready: false,
         pets_allowed: false,
         has_parking: false,
     });
@@ -33,11 +43,18 @@ export default function AdCreateWizard({ onCreated }) {
     useEffect(() => {
         if (!form.marketplace_id) {
             setCategories([]);
+            setDynamicFields([]);
             return;
         }
         const mp = marketplaces.find((m) => String(m.id) === String(form.marketplace_id));
         if (mp?.slug) {
-            publicApi.getMarketplace(mp.slug).then((r) => setCategories(r?.data?.categories || [])).catch(() => {});
+            publicApi
+                .getMarketplace(mp.slug)
+                .then((r) => {
+                    setCategories(r?.data?.categories || []);
+                    setDynamicFields(r?.data?.fields || []);
+                })
+                .catch(() => {});
         }
     }, [form.marketplace_id, marketplaces]);
 
@@ -60,6 +77,11 @@ export default function AdCreateWizard({ onCreated }) {
                     fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v);
                 }
             });
+            Object.entries(fieldValues).forEach(([k, v]) => {
+                if (v !== '' && v !== null) {
+                    fd.append(`fields[${k}]`, v);
+                }
+            });
             Array.from(images).forEach((file) => fd.append('images[]', file));
             const res = await adsApi.store(fd);
             if (onCreated) onCreated(res?.data);
@@ -79,10 +101,7 @@ export default function AdCreateWizard({ onCreated }) {
                 </div>
                 <div className="flex gap-1.5">
                     {[1, 2, 3, 4].map((n) => (
-                        <span
-                            key={n}
-                            className={`h-2 w-8 rounded-full ${step >= n ? 'bg-[#19326A]' : 'bg-zinc-200'}`}
-                        />
+                        <span key={n} className={`h-2 w-8 rounded-full ${step >= n ? 'bg-[#19326A]' : 'bg-zinc-200'}`} />
                     ))}
                 </div>
             </div>
@@ -127,13 +146,20 @@ export default function AdCreateWizard({ onCreated }) {
                             className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                         />
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <input
                                 type="number"
                                 required
-                                placeholder="السعر (ج.م)"
+                                placeholder="السعر الأساسي (ج.م)"
                                 value={form.price}
                                 onChange={(e) => setForm({ ...form, price: e.target.value })}
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                            />
+                            <input
+                                type="number"
+                                placeholder="سعر أسبوعي B2B (اختياري)"
+                                value={form.weekly_price}
+                                onChange={(e) => setForm({ ...form, weekly_price: e.target.value })}
                                 className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                             />
                             <select
@@ -187,14 +213,30 @@ export default function AdCreateWizard({ onCreated }) {
                             onChange={(e) => setForm({ ...form, description: e.target.value })}
                             className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5 text-sm"
                         />
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                             <input
                                 type="number"
-                                placeholder="عدد الغرف (اختياري)"
-                                value={form.rooms_count}
-                                onChange={(e) => setForm({ ...form, rooms_count: e.target.value })}
+                                placeholder="عدد الغرف"
+                                value={form.bedrooms_count}
+                                onChange={(e) => setForm({ ...form, bedrooms_count: e.target.value })}
                                 className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
+                            <input
+                                type="number"
+                                placeholder="عدد الحمامات"
+                                value={form.bathrooms_count}
+                                onChange={(e) => setForm({ ...form, bathrooms_count: e.target.value })}
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                            />
+                            <input
+                                type="number"
+                                placeholder="المساحة م²"
+                                value={form.area_sqm}
+                                onChange={(e) => setForm({ ...form, area_sqm: e.target.value })}
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <select
                                 value={form.finishing_type}
                                 onChange={(e) => setForm({ ...form, finishing_type: e.target.value })}
@@ -204,20 +246,52 @@ export default function AdCreateWizard({ onCreated }) {
                                 <option value="super_lux">سوبر لوكس</option>
                                 <option value="lux">لوكس</option>
                                 <option value="semi_finished">نصف تشطيب</option>
+                                <option value="furnished">مفروش بالكامل</option>
                             </select>
+                            <input
+                                type="date"
+                                value={form.available_from}
+                                onChange={(e) => setForm({ ...form, available_from: e.target.value })}
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                            />
                         </div>
+
+                        {dynamicFields.map((field) => (
+                            <div key={field.key}>
+                                <label className="mb-1 block text-xs font-bold text-zinc-700">{field.name || field.key}</label>
+                                <input
+                                    type="text"
+                                    value={fieldValues[field.key] || ''}
+                                    onChange={(e) => setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs"
+                                />
+                            </div>
+                        ))}
+
                         <div className="flex flex-wrap gap-4 pt-2 text-xs font-bold">
                             <label className="flex items-center gap-1.5">
+                                <input type="checkbox" checked={form.is_for_expats} onChange={(e) => setForm({ ...form, is_for_expats: e.target.checked })} />
+                                سكن للمغتربين
+                            </label>
+                            <label className="flex items-center gap-1.5">
+                                <input type="checkbox" checked={form.is_for_students} onChange={(e) => setForm({ ...form, is_for_students: e.target.checked })} />
+                                سكن للطلبة
+                            </label>
+                            <label className="flex items-center gap-1.5">
+                                <input type="checkbox" checked={form.is_furnished} onChange={(e) => setForm({ ...form, is_furnished: e.target.checked })} />
+                                مفروش
+                            </label>
+                            <label className="flex items-center gap-1.5">
+                                <input type="checkbox" checked={form.is_b2b_ready} onChange={(e) => setForm({ ...form, is_b2b_ready: e.target.checked })} />
+                                جاهز للشركات B2B
+                            </label>
+                            <label className="flex items-center gap-1.5">
                                 <input type="checkbox" checked={form.pets_allowed} onChange={(e) => setForm({ ...form, pets_allowed: e.target.checked })} />
-                                مسموح بالحيوانات
+                                الحيوانات مسموحة
                             </label>
                             <label className="flex items-center gap-1.5">
                                 <input type="checkbox" checked={form.has_parking} onChange={(e) => setForm({ ...form, has_parking: e.target.checked })} />
                                 موقف سيارة
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                                <input type="checkbox" checked={form.is_for_students} onChange={(e) => setForm({ ...form, is_for_students: e.target.checked })} />
-                                مناسب للطلبة
                             </label>
                         </div>
                     </div>

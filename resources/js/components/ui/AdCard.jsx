@@ -45,11 +45,12 @@ export default function AdCard({ ad, index = 0 }) {
     const imageSrc = ad?.main_image || ad?.image || '/images/placeholder-unit.jpg';
     const priceLabel = Number(ad?.price || 0).toLocaleString('ar-EG');
     const unitLabel = priceUnitLabels[ad?.price_unit] || ad?.price_unit || 'شهر';
-    const isDirectOwner = Boolean(ad?.ownership_verified || ad?.vendor?.is_direct_owner_verified);
+    const isDirectOwner = Boolean(ad?.ownership_verified || ad?.is_direct_owner_verified || ad?.vendor?.is_direct_owner_verified);
     const isVerified = Boolean(ad?.vendor?.is_verified || ad?.is_verified);
     const ownerName = ad?.vendor?.display_name || ad?.user?.name || 'معلن إيجاركو';
     const ownerAvatar = ad?.vendor?.logo || ad?.user?.avatar;
     const categoryBadgeColor = BADGE_PALETTE[ad?.marketplace_slug] || 'bg-[#19326A]';
+    const bedrooms = ad?.bedrooms_count ?? ad?.rooms_count;
 
     const handleSave = async (e) => {
         e.preventDefault();
@@ -102,7 +103,6 @@ export default function AdCard({ ad, index = 0 }) {
                     <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
                 </button>
 
-                {/* Overlapping Marketplace Pill & Owner Avatar matching design */}
                 {(ad.marketplace_name || ad.category_name) && (
                     <span
                         className={`absolute bottom-2.5 end-3 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-white shadow ${categoryBadgeColor}`}
@@ -120,9 +120,7 @@ export default function AdCard({ ad, index = 0 }) {
                             <span>{ownerName[0]}</span>
                         )}
                     </div>
-                    {isVerified && (
-                        <BadgeCheck className="-ms-2.5 mt-5 h-4 w-4 rounded-full bg-white text-[#19326A]" />
-                    )}
+                    {isVerified && <BadgeCheck className="-ms-2.5 mt-5 h-4 w-4 rounded-full bg-white text-[#19326A]" />}
                 </div>
             </div>
 
@@ -141,6 +139,20 @@ export default function AdCard({ ad, index = 0 }) {
                         </span>
                     )}
                 </div>
+
+                {(ad.is_for_expats || ad.is_for_students || ad.is_furnished) && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                        {ad.is_for_expats && (
+                            <span className="rounded-md bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-bold text-[#19326A]">سكن مغتربين</span>
+                        )}
+                        {ad.is_for_students && (
+                            <span className="rounded-md bg-[#FFF4E5] px-2 py-0.5 text-[10px] font-bold text-[#C9731C]">سكن طلبة</span>
+                        )}
+                        {ad.is_furnished && (
+                            <span className="rounded-md bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-700">مفروش</span>
+                        )}
+                    </div>
+                )}
 
                 <div className="mt-1.5 flex items-baseline gap-1 text-[#19326A]">
                     <span className="text-lg font-extrabold tabular-nums">{priceLabel} ج.م</span>
@@ -163,7 +175,7 @@ export default function AdCard({ ad, index = 0 }) {
                 <div className="mt-3 grid grid-cols-3 divide-x divide-x-reverse divide-zinc-200 rounded-xl border border-zinc-100 bg-[#F8F9FC] py-2 text-center text-[11px] font-semibold text-zinc-600 tabular-nums">
                     <span className="flex items-center justify-center gap-1">
                         <BedDouble className="h-3.5 w-3.5 text-[#19326A]" />
-                        {ad.rooms_count ? `${ad.rooms_count} غرف` : 'مميز'}
+                        {bedrooms ? `${bedrooms} غرف` : 'مميز'}
                     </span>
                     <span className="flex items-center justify-center gap-1">
                         <Bath className="h-3.5 w-3.5 text-[#19326A]" />

@@ -28,9 +28,18 @@ export default function MarketplacePage() {
         price_min: searchParams.get('price_min') || '',
         price_max: searchParams.get('price_max') || '',
         price_unit: searchParams.get('price_unit') || '',
-        rooms_count: searchParams.get('rooms_count') || '',
+        property_type: searchParams.get('property_type') || '',
+        bedrooms: searchParams.get('bedrooms') || '',
         finishing_type: searchParams.get('finishing_type') || '',
+        is_furnished: searchParams.get('is_furnished') || '',
+        move_in_date: searchParams.get('move_in_date') || '',
+        rental_duration_months: searchParams.get('rental_duration_months') || '',
         direct_owner_only: searchParams.get('direct_owner_only') === '1',
+        is_for_expats: searchParams.get('is_for_expats') === '1',
+        is_for_students: searchParams.get('is_for_students') === '1',
+        is_b2b_ready: searchParams.get('is_b2b_ready') === '1',
+        pets_allowed: searchParams.get('pets_allowed') === '1',
+        has_parking: searchParams.get('has_parking') === '1',
         sort: searchParams.get('sort') || 'latest',
         page: Number(searchParams.get('page') || 1),
     });
@@ -106,9 +115,18 @@ export default function MarketplacePage() {
             price_min: '',
             price_max: '',
             price_unit: '',
-            rooms_count: '',
+            property_type: '',
+            bedrooms: '',
             finishing_type: '',
+            is_furnished: '',
+            move_in_date: '',
+            rental_duration_months: '',
             direct_owner_only: false,
+            is_for_expats: false,
+            is_for_students: false,
+            is_b2b_ready: false,
+            pets_allowed: false,
+            has_parking: false,
             sort: 'latest',
             page: 1,
         });
@@ -123,11 +141,11 @@ export default function MarketplacePage() {
     const topBanner = metaData?.top_banners?.[0];
 
     const FilterPanel = (
-        <div className="space-y-5 rounded-2xl border border-[#E5E7EB] bg-white p-5">
+        <div className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-5">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
                 <h3 className="flex items-center gap-2 text-base font-extrabold text-[#18181B]">
                     <SlidersHorizontal className="h-4 w-4 text-[#19326A]" />
-                    تصفية النتائج
+                    تصفية ذكية
                 </h3>
                 <button type="button" onClick={resetFilters} className="text-xs font-bold text-[#E68A2E] hover:underline">
                     مسح الكل
@@ -155,7 +173,7 @@ export default function MarketplacePage() {
             </div>
 
             <div>
-                <label className="mb-1.5 block text-xs font-bold text-zinc-700">الموقع</label>
+                <label className="mb-1.5 block text-xs font-bold text-zinc-700">المدينة</label>
                 <select
                     value={filters.city_id}
                     onChange={(e) => {
@@ -189,9 +207,10 @@ export default function MarketplacePage() {
 
             <div>
                 <label className="mb-1.5 block text-xs font-bold text-zinc-700">نظام الإيجار</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-4 gap-1">
                     {[
                         { value: 'daily', label: 'يومي' },
+                        { value: 'weekly', label: 'أسبوعي' },
                         { value: 'monthly', label: 'شهري' },
                         { value: 'yearly', label: 'سنوي' },
                     ].map((item) => (
@@ -199,7 +218,7 @@ export default function MarketplacePage() {
                             key={item.value}
                             type="button"
                             onClick={() => updateFilter('price_unit', filters.price_unit === item.value ? '' : item.value)}
-                            className={`rounded-xl py-2 text-xs font-bold transition ${
+                            className={`rounded-xl py-2 text-[11px] font-bold transition ${
                                 filters.price_unit === item.value
                                     ? 'bg-[#19326A] text-white'
                                     : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
@@ -208,6 +227,60 @@ export default function MarketplacePage() {
                             {item.label}
                         </button>
                     ))}
+                </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+                <div>
+                    <label className="mb-1 block text-xs font-bold text-zinc-700">عدد الغرف</label>
+                    <select
+                        value={filters.bedrooms}
+                        onChange={(e) => updateFilter('bedrooms', e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 text-xs outline-none"
+                    >
+                        <option value="">الكل</option>
+                        <option value="1">1 غرفة</option>
+                        <option value="2">2 غرف</option>
+                        <option value="3">3 غرف</option>
+                        <option value="4">4 غرف</option>
+                    </select>
+                </div>
+                <div>
+                    <label className="mb-1 block text-xs font-bold text-zinc-700">التشطيب</label>
+                    <select
+                        value={filters.finishing_type}
+                        onChange={(e) => updateFilter('finishing_type', e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 text-xs outline-none"
+                    >
+                        <option value="">الكل</option>
+                        <option value="super_lux">سوبر لوكس</option>
+                        <option value="lux">لوكس</option>
+                        <option value="semi_finished">نصف تشطيب</option>
+                        <option value="furnished">مفروش بالكامل</option>
+                    </select>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+                <div>
+                    <label className="mb-1 block text-xs font-bold text-zinc-700">تاريخ السكن</label>
+                    <input
+                        type="date"
+                        value={filters.move_in_date}
+                        onChange={(e) => updateFilter('move_in_date', e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2 text-xs outline-none"
+                    />
+                </div>
+                <div>
+                    <label className="mb-1 block text-xs font-bold text-zinc-700">مدة الإيجار (شهور)</label>
+                    <input
+                        type="number"
+                        min={1}
+                        placeholder="مثلاً 6"
+                        value={filters.rental_duration_months}
+                        onChange={(e) => updateFilter('rental_duration_months', e.target.value)}
+                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 text-xs outline-none"
+                    />
                 </div>
             </div>
 
@@ -233,7 +306,7 @@ export default function MarketplacePage() {
 
             {dynamicFields.map((field) => (
                 <div key={field.key}>
-                    <label className="mb-1.5 block text-xs font-bold text-zinc-700">{field.label}</label>
+                    <label className="mb-1.5 block text-xs font-bold text-zinc-700">{field.name || field.label}</label>
                     {Array.isArray(field.options) && field.options.length > 0 ? (
                         <select
                             value={customFields[field.key] || ''}
@@ -256,24 +329,31 @@ export default function MarketplacePage() {
                 </div>
             ))}
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#EEF2FA] p-3">
-                <span className="flex items-center gap-1.5 text-xs font-bold text-[#19326A]">
-                    <ShieldCheck className="h-4 w-4" />
-                    مالك مباشر فقط
-                </span>
-                <input
-                    type="checkbox"
-                    checked={filters.direct_owner_only}
-                    onChange={(e) => updateFilter('direct_owner_only', e.target.checked)}
-                    className="h-4 w-4 accent-[#19326A]"
-                />
-            </label>
+            <div className="space-y-2 border-t border-zinc-100 pt-3">
+                {[
+                    { key: 'direct_owner_only', label: 'مالك مباشر فقط (بدون وسيط)' },
+                    { key: 'is_for_expats', label: 'مناسب للمغتربين' },
+                    { key: 'is_for_students', label: 'مناسب للطلبة' },
+                    { key: 'is_b2b_ready', label: 'جاهز للشركات B2B' },
+                    { key: 'pets_allowed', label: 'مسموح بالحيوانات الأليفة' },
+                    { key: 'has_parking', label: 'يوجد موقف سيارة' },
+                ].map((toggle) => (
+                    <label key={toggle.key} className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F8F9FC] px-3 py-2 text-xs font-bold text-zinc-700">
+                        <span>{toggle.label}</span>
+                        <input
+                            type="checkbox"
+                            checked={Boolean(filters[toggle.key])}
+                            onChange={(e) => updateFilter(toggle.key, e.target.checked)}
+                            className="h-4 w-4 accent-[#19326A]"
+                        />
+                    </label>
+                ))}
+            </div>
         </div>
     );
 
     return (
         <div>
-            {/* Full-width Marketplace Hero Banner matching اتيليهات / مشروعات */}
             <div className="relative h-52 overflow-hidden bg-[#19326A] text-white sm:h-64">
                 <img
                     src={topBanner?.image || '/images/hero-villa.jpg'}

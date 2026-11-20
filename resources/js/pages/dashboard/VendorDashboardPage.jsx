@@ -1,5 +1,6 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+    Award,
     BedDouble,
     Bot,
     CheckCircle2,
@@ -11,8 +12,11 @@ import {
     PlusCircle,
     Share2,
     ShieldCheck,
+    Sparkles,
+    Upload,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
+import { publicApi } from '../../api/modules/publicApi';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
@@ -26,14 +30,29 @@ export default function VendorDashboardPage() {
     const [verifications, setVerifications] = useState([]);
     const [roomApps, setRoomApps] = useState([]);
     const [marketingCatalog, setMarketingCatalog] = useState([]);
+    const [plans, setPlans] = useState([]);
+    const [selectedAdId, setSelectedAdId] = useState('');
+    const [matchingTenants, setMatchingTenants] = useState([]);
     const [shareKit, setShareKit] = useState(null);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
 
+    const [verifyForm, setVerifyForm] = useState({
+        verification_type: 'ownership_proof',
+        document_number: '',
+        document_file: null,
+        notes: '',
+    });
+
     useEffect(() => {
         if (!user) return;
         dashboardApi.getStats().then((r) => setStats(r?.data || null)).catch(() => {});
+        dashboardApi.getMyAds().then((r) => {
+            const list = r?.data || [];
+            setMyAds(list);
+            if (list[0] && !selectedAdId) setSelectedAdId(String(list[0].id));
+        }).catch(() => {});
     }, [user]);
 
     useEffect(() => {
@@ -48,8 +67,12 @@ export default function VendorDashboardPage() {
             featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || [])).catch(() => {});
         } else if (tab === 'marketing') {
             dashboardApi.getMarketingCatalog().then((r) => setMarketingCatalog(r?.data || [])).catch(() => {});
+        } else if (tab === 'plans') {
+            publicApi.getPlans().then((r) => setPlans(r?.data || [])).catch(() => {});
+        } else if (tab === 'matching' && selectedAdId) {
+            dashboardApi.getMatchingTenants(selectedAdId).then((r) => setMatchingTenants(r?.data || [])).catch(() => setMatchingTenants([]));
         }
-    }, [tab, user]);
+    }, [tab, user, selectedAdId]);
 
     const handleAvailability = async (adId, status) => {
         try {
@@ -67,6 +90,49 @@ export default function VendorDashboardPage() {
             setShareKit(res?.data || null);
         } catch {
             setMsg('تعذر تحميل أدوات المشاركة.');
+        }
+    };
+
+    const handleVerificationSubmit = async (e) => {
+        e.preventDefault();
+        try {
+            const fd = new FormData();
+            fd.append('verification_type', verifyForm.verification_type);
+            if (verifyForm.document_number) fd.append('document_number', verifyForm.document_number);
+            if (verifyForm.notes) fd.append('notes', verifyForm.notes);
+            if (verifyForm.document_file) fd.append('document', verifyForm.document_file);
+            await dashboardApi.submitVerification(fd);
+            setMsg('تم إرسال طلب التوثيق بنجاح وسيتم مراجعته.');
+            dashboardApi.getVerifications().then((r) => setVerifications(r?.data || []));
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر إرسال طلب التوثيق.');
+        }
+    };
+
+    const handleOrderMarketing = async (packageCode) => {
+        if (!selectedAdId) {
+            setMsg('أضف إعلاناً أولاً ثم اختره لطلب باقة التسويق.');
+            return;
+        }
+        try {
+            const res = await dashboardApi.createMarketingOrder({
+                ad_id: Number(selectedAdId),
+                package_code: packageCode,
+                method: 'paymob',
+            });
+            setMsg(res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر طلب باقة التسويق.');
+        }
+    };
+
+    const handleInviteTenant = async (matchProfileId) => {
+        if (!selectedAdId) return;
+        try {
+            await dashboardApi.inviteTenant(selectedAdId, { match_profile_id: matchProfileId });
+            setMsg('تم إرسال الدعوة للمستأجر المطابق بنجاح.');
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر إرسال الدعوة.');
         }
     };
 
@@ -113,16 +179,21 @@ export default function VendorDashboardPage() {
                             { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
                             { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
                             { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
+                            { id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles },
                             { id: 'interactions', label: 'طلبات التواصل', icon: MessageSquare },
                             { id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble },
                             { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
                             { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
+                            { id: 'plans', label: 'باقات المعلنين', icon: Award },
                             { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
                         ].map((item) => (
                             <button
                                 key={item.id}
                                 type="button"
-                                onClick={() => { setTab(item.id); setMsg(''); }}
+                                onClick={() => {
+                                    setTab(item.id);
+                                    setMsg('');
+                                }}
                                 className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
                                     tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
                                 }`}
@@ -205,6 +276,42 @@ export default function VendorDashboardPage() {
                         </div>
                     )}
 
+                    {tab === 'matching' && (
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-lg font-extrabold">المستأجرون المطابقون لوحداتك</h2>
+                                <select
+                                    value={selectedAdId}
+                                    onChange={(e) => setSelectedAdId(e.target.value)}
+                                    className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
+                                >
+                                    {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                                </select>
+                            </div>
+                            <div className="mt-4 space-y-3">
+                                {matchingTenants.length === 0 ? (
+                                    <p className="text-xs text-zinc-500">لا توجد طلبات مستأجرين مطابقة لهذه الوحدة حالياً.</p>
+                                ) : (
+                                    matchingTenants.map((t) => (
+                                        <div key={t.id} className="flex items-center justify-between rounded-xl bg-[#F8F9FC] p-4 text-sm">
+                                            <div>
+                                                <p className="font-bold">{t.title || t.user?.name || 'مستأجر مطابق'}</p>
+                                                <p className="text-xs text-zinc-500">تطابق {t.match_score ?? 90}%</p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleInviteTenant(t.id)}
+                                                className="rounded-xl bg-[#19326A] px-4 py-2 text-xs font-bold text-white"
+                                            >
+                                                دعوة للمعاينة
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+                    )}
+
                     {tab === 'interactions' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
                             <h2 className="text-lg font-extrabold">سجل طلبات التواصل</h2>
@@ -249,13 +356,31 @@ export default function VendorDashboardPage() {
 
                     {tab === 'marketing' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
+                                <select
+                                    value={selectedAdId}
+                                    onChange={(e) => setSelectedAdId(e.target.value)}
+                                    className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
+                                >
+                                    {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                                </select>
+                            </div>
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 {marketingCatalog.map((pkg) => (
-                                    <div key={pkg.code} className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
-                                        <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
-                                        <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
-                                        <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">{pkg.price} ج.م</p>
+                                    <div key={pkg.code} className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
+                                        <div>
+                                            <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
+                                            <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
+                                            <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">{pkg.price} ج.م</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleOrderMarketing(pkg.code)}
+                                            className="mt-4 rounded-xl bg-[#19326A] py-2 text-xs font-bold text-white hover:bg-[#122550]"
+                                        >
+                                            طلب الباقة للوحدة المحددة
+                                        </button>
                                     </div>
                                 ))}
                             </div>
@@ -263,13 +388,75 @@ export default function VendorDashboardPage() {
                     )}
 
                     {tab === 'verification' && (
+                        <div className="space-y-6">
+                            <form onSubmit={handleVerificationSubmit} className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <h2 className="text-lg font-extrabold">تقديم طلب توثيق أو شارة "مالك وليس وسيط"</h2>
+                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <select
+                                        value={verifyForm.verification_type}
+                                        onChange={(e) => setVerifyForm({ ...verifyForm, verification_type: e.target.value })}
+                                        className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
+                                    >
+                                        <option value="ownership_proof">إثبات ملكية (لشارة مالك مباشر)</option>
+                                        <option value="identity">توثيق الهوية الوطنية</option>
+                                        <option value="commercial_register">السجل التجاري للشركات</option>
+                                    </select>
+                                    <input
+                                        type="text"
+                                        placeholder="رقم المستند / البطاقة"
+                                        value={verifyForm.document_number}
+                                        onChange={(e) => setVerifyForm({ ...verifyForm, document_number: e.target.value })}
+                                        className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                    />
+                                </div>
+                                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 py-4 text-xs font-bold text-[#19326A]">
+                                    <Upload className="h-4 w-4" />
+                                    <span>{verifyForm.document_file ? verifyForm.document_file.name : 'إرفاق صورة المستند'}</span>
+                                    <input
+                                        type="file"
+                                        accept="image/*,.pdf"
+                                        className="hidden"
+                                        onChange={(e) => setVerifyForm({ ...verifyForm, document_file: e.target.files?.[0] || null })}
+                                    />
+                                </label>
+                                <button type="submit" className="mt-4 rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white">
+                                    إرسال طلب التوثيق
+                                </button>
+                            </form>
+
+                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <h3 className="text-base font-extrabold">سجل طلبات التوثيق</h3>
+                                <div className="mt-3 space-y-2.5">
+                                    {verifications.map((v) => (
+                                        <div key={v.id} className="flex items-center justify-between rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
+                                            <span className="font-bold">{v.verification_type}</span>
+                                            <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">{v.status}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {tab === 'plans' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <h2 className="text-lg font-extrabold">طلبات التوثيق وشارة المالك المباشر</h2>
-                            <div className="mt-4 space-y-2.5">
-                                {verifications.map((v) => (
-                                    <div key={v.id} className="flex items-center justify-between rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
-                                        <span className="font-bold">{v.verification_type}</span>
-                                        <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">{v.status}</span>
+                            <h2 className="text-lg font-extrabold">باقات المعلنين والملاك</h2>
+                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                {plans.map((p) => (
+                                    <div key={p.id} className="flex flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-5">
+                                        <div>
+                                            <span className="rounded-full bg-[#FFF4E5] px-2.5 py-0.5 text-[11px] font-bold text-[#C9731C]">{p.target_audience || 'عام'}</span>
+                                            <h3 className="mt-2 text-lg font-extrabold text-[#18181B]">{p.name}</h3>
+                                            <p className="mt-1 text-2xl font-extrabold text-[#19326A] tabular-nums">{p.price} ج.م</p>
+                                            <p className="mt-1 text-xs text-zinc-500">حتى {p.ad_limit} إعلان / {p.duration_days} يوم</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => dashboardApi.subscribe({ plan_id: p.id, method: 'paymob' }).then(() => setMsg('تم بدء اشتراك الباقة بنجاح.')).catch(() => {})}
+                                            className="mt-4 rounded-xl bg-[#19326A] py-2 text-xs font-bold text-white"
+                                        >
+                                            اشتراك الآن
+                                        </button>
                                     </div>
                                 ))}
                             </div>
