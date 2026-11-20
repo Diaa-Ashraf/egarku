@@ -2,13 +2,17 @@
 
 namespace App\Repositories;
 
+use App\Enums\AvailabilityStatus;
 use App\Helpers\StorageUrlHelper;
 use App\Interfaces\MarketplaceRepositoryInterface;
+use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class MarketplaceRepository implements MarketplaceRepositoryInterface
 {
+    use AppliesSmartAdFilters;
+
     // بيانات السوق — Cache يوم
     public function findBySlug(string $slug): ?object
     {
@@ -23,6 +27,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
                 StorageUrlHelper::transformField($marketplace, 'icon');
                 StorageUrlHelper::transformField($marketplace, 'image');
             }
+
             return $marketplace;
         });
     }
@@ -39,11 +44,12 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
 
             StorageUrlHelper::transformCollection($all, 'icon');
 
-            $parents  = $all->whereNull('parent_id')->values();
+            $parents = $all->whereNull('parent_id')->values();
             $children = $all->whereNotNull('parent_id')->groupBy('parent_id');
 
             return $parents->map(function ($parent) use ($children) {
                 $parent->children = $children->get($parent->id, collect())->values();
+
                 return $parent;
             });
         });
@@ -60,6 +66,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
                 ->get()
                 ->map(function ($field) {
                     $field->options = $field->options ? json_decode($field->options) : null;
+
                     return $field;
                 });
         });
@@ -75,6 +82,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
                 ->get();
 
             StorageUrlHelper::transformCollection($amenities, 'icon');
+
             return $amenities;
         });
     }
@@ -86,19 +94,20 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             $banners = DB::table('banners')
                 ->where(function ($q) use ($marketplaceId) {
                     $q->where('marketplace_id', $marketplaceId)
-                      ->orWhereNull('marketplace_id');
+                        ->orWhereNull('marketplace_id');
                 })
                 ->where('position', $position)
                 ->where('is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
-                      ->orWhere('expires_at', '>', now());
+                        ->orWhere('expires_at', '>', now());
                 })
                 ->select(['id', 'image', 'link'])
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             StorageUrlHelper::transformCollection($banners, 'image');
+
             return $banners;
         });
     }
@@ -110,13 +119,13 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             $banner = DB::table('banners')
                 ->where(function ($q) use ($marketplaceId) {
                     $q->where('marketplace_id', $marketplaceId)
-                      ->orWhereNull('marketplace_id');
+                        ->orWhereNull('marketplace_id');
                 })
                 ->where('position', 'search_page')
                 ->where('is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
-                      ->orWhere('expires_at', '>', now());
+                        ->orWhere('expires_at', '>', now());
                 })
                 ->select(['id', 'image', 'link'])
                 ->orderBy('created_at', 'desc')
@@ -125,6 +134,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             if ($banner) {
                 StorageUrlHelper::transformField($banner, 'image');
             }
+
             return $banner;
         });
     }
@@ -136,18 +146,19 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             $partners = DB::table('featured_partners')
                 ->where(function ($q) use ($marketplaceId) {
                     $q->where('marketplace_id', $marketplaceId)
-                      ->orWhereNull('marketplace_id'); // الشركاء اللي بيظهروا في كل الأسواق
+                        ->orWhereNull('marketplace_id'); // الشركاء اللي بيظهروا في كل الأسواق
                 })
                 ->where('is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
-                      ->orWhere('expires_at', '>', now());
+                        ->orWhere('expires_at', '>', now());
                 })
                 ->select(['id', 'name', 'logo', 'website', 'marketplace_id'])
                 ->orderBy('sort_order')
                 ->get();
 
             StorageUrlHelper::transformCollection($partners, 'logo');
+
             return $partners;
         });
     }
@@ -161,14 +172,14 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
                 ->join('cities', 'areas.city_id', '=', 'cities.id')
                 ->leftJoin('ad_images', function ($join) {
                     $join->on('ad_images.ad_id', '=', 'ads.id')
-                         ->where('ad_images.is_main', true);
+                        ->where('ad_images.is_main', true);
                 })
                 ->where('ads.marketplace_id', $marketplaceId)
                 ->where('ads.status', 'active')
                 ->where('ads.is_featured', true)
                 ->where(function ($q) {
                     $q->whereNull('ads.featured_until')
-                      ->orWhere('ads.featured_until', '>', now());
+                        ->orWhere('ads.featured_until', '>', now());
                 })
                 ->whereNull('ads.deleted_at')
                 ->select([
@@ -186,6 +197,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
                 ->get();
 
             StorageUrlHelper::transformCollection($ads, 'main_image');
+
             return $ads;
         });
     }
@@ -196,60 +208,55 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
         $query = DB::table('ads')
             ->join('areas', 'ads.area_id', '=', 'areas.id')
             ->join('cities', 'areas.city_id', '=', 'cities.id')
+            ->leftJoin('vendor_profiles', 'vendor_profiles.id', '=', 'ads.vendor_profile_id')
             ->leftJoin('ad_images', function ($join) {
                 $join->on('ad_images.ad_id', '=', 'ads.id')
-                     ->where('ad_images.is_main', true);
+                    ->where('ad_images.is_main', true);
             })
             ->where('ads.marketplace_id', $marketplaceId)
             ->where('ads.status', 'active')
+            ->where('ads.availability_status', AvailabilityStatus::Available->value)
             ->whereNull('ads.deleted_at')
             ->select([
                 'ads.id',
                 'ads.title',
+                'ads.share_slug',
                 'ads.price',
                 'ads.price_unit',
                 'ads.is_featured',
                 'ads.is_for_expats',
                 'ads.is_for_students',
+                'ads.availability_status',
+                'ads.property_type',
+                'ads.bedrooms_count',
+                'ads.bathrooms_count',
+                'ads.area_sqm',
+                'ads.finishing_type',
+                'ads.is_furnished',
+                'ads.available_from',
+                'ads.min_rental_months',
+                'ads.pets_allowed',
+                'ads.has_parking',
+                'ads.ownership_verified',
+                'ads.is_b2b_ready',
                 'ads.created_at',
                 'areas.id as area_id',
                 'areas.name as area_name',
                 'cities.id as city_id',
                 'cities.name as city_name',
+                'vendor_profiles.is_direct_owner_verified as is_direct_owner_verified',
                 'ad_images.path as main_image',
             ]);
 
         // ── فلاتر ──────────────────────────────────────────
-        if (!empty($filters['city_id'])) {
-            $query->where('cities.id', $filters['city_id']);
+        if (! empty($filters['city_id'])) {
+            $query->where('cities.id', (int) $filters['city_id']);
         }
 
-        if (!empty($filters['area_id'])) {
-            $query->where('ads.area_id', $filters['area_id']);
-        }
-
-        if (!empty($filters['category_id'])) {
-            $query->where('ads.category_id', $filters['category_id']);
-        }
-
-        if (!empty($filters['price_min'])) {
-            $query->where('ads.price', '>=', $filters['price_min']);
-        }
-
-        if (!empty($filters['price_max'])) {
-            $query->where('ads.price', '<=', $filters['price_max']);
-        }
-
-        if (!empty($filters['for_expats'])) {
-            $query->where('ads.is_for_expats', true);
-        }
-
-        if (!empty($filters['for_students'])) {
-            $query->where('ads.is_for_students', true);
-        }
+        $this->applySmartFilters($query, $filters);
 
         // فلاتر الفيلدات الديناميكية: fields[rooms]=3&fields[furnished]=yes
-        if (!empty($filters['fields']) && is_array($filters['fields'])) {
+        if (! empty($filters['fields']) && is_array($filters['fields'])) {
             foreach ($filters['fields'] as $key => $value) {
                 $query->whereExists(function ($q) use ($key, $value) {
                     $q->select(DB::raw(1))
@@ -263,21 +270,12 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
         }
 
         // ── الترتيب ──────────────────────────────────────────
-        $sortBy = $filters['sort'] ?? 'latest';
-
-        match ($sortBy) {
-            'price_asc'  => $query->orderBy('ads.price'),
-            'price_desc' => $query->orderByDesc('ads.price'),
-            default      => $query->orderByDesc('ads.is_featured')->orderByDesc('ads.created_at'),
-        };
+        $this->applySmartSorting($query, $filters['sort'] ?? 'latest');
 
         $result = $query->paginate(12); // ← 12 في الصفحة
 
-        // تحويل صور الإعلانات
-        collect($result->items())->transform(function ($item) {
-            $item->main_image = StorageUrlHelper::url($item->main_image);
-            return $item;
-        });
+        // تحويل صور الإعلانات والحقول المنطقية
+        collect($result->items())->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
 
         return $result;
     }

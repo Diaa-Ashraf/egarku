@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Ad\ContactAdRequest;
 use App\Http\Requests\Ad\StoreAdRequest;
 use App\Http\Requests\Ad\UpdateAdRequest;
-use App\Traits\ApiResponse;
 use App\Interfaces\Services\AdServiceInterface;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 
 class AdController extends Controller
@@ -23,6 +23,7 @@ class AdController extends Controller
     {
         try {
             $data = $this->adService->show($id, auth()->id());
+
             return $this->success($data);
         } catch (\Exception $e) {
             return $this->notFound($e->getMessage());
@@ -34,9 +35,11 @@ class AdController extends Controller
     {
         try {
             $ad = $this->adService->store($request->validated(), auth()->id());
+
             return $this->created($ad, 'تم إرسال إعلانك للمراجعة');
         } catch (\Exception $e) {
             $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
+
             return $this->error($e->getMessage(), $code);
         }
     }
@@ -46,9 +49,11 @@ class AdController extends Controller
     {
         try {
             $ad = $this->adService->update($id, $request->validated(), auth()->id());
+
             return $this->success($ad, 'تم التعديل وإعادة الإرسال للمراجعة');
         } catch (\Exception $e) {
             $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
+
             return $this->error($e->getMessage(), $code);
         }
     }
@@ -58,9 +63,11 @@ class AdController extends Controller
     {
         try {
             $this->adService->destroy($id, auth()->id());
+
             return $this->success(message: 'تم حذف الإعلان');
         } catch (\Exception $e) {
             $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
+
             return $this->error($e->getMessage(), $code);
         }
     }
@@ -74,8 +81,10 @@ class AdController extends Controller
             auth()->id(),
             $request->ip(),
             $request->message,
-            $request->boolean('wants_whatsapp_reply')
+            $request->boolean('wants_whatsapp_reply'),
+            $request->input('source', $request->query('src'))
         );
+
         return $this->success($data);
     }
 
@@ -83,6 +92,7 @@ class AdController extends Controller
     public function save(int $id)
     {
         $result = $this->adService->toggleSave($id, auth()->id());
+
         return $this->success($result);
     }
 
@@ -90,6 +100,7 @@ class AdController extends Controller
     public function savedAds()
     {
         $ads = $this->adService->getSaved(auth()->id());
+
         return $this->paginated($ads);
     }
 }

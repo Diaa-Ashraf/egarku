@@ -4,8 +4,8 @@ namespace App\Filament\Resources\Reviews\Tables;
 
 use App\Models\Review;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
 use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Tables\Columns\IconColumn;
@@ -28,11 +28,25 @@ class ReviewsTable
 
                 TextColumn::make('vendorProfile.display_name')
                     ->label('المعلن')
+                    ->placeholder('-')
                     ->searchable(),
+
+                TextColumn::make('reviewee.name')
+                    ->label('المقيّم عليه')
+                    ->placeholder('-')
+                    ->searchable(),
+
+                TextColumn::make('contract.contract_number')
+                    ->label('رقم العقد')
+                    ->placeholder('-'),
+
+                IconColumn::make('is_verified_deal')
+                    ->label('صفقة موثقة')
+                    ->boolean(),
 
                 TextColumn::make('rating')
                     ->label('التقييم')
-                    ->formatStateUsing(fn($state) => str_repeat('⭐', $state))
+                    ->formatStateUsing(fn ($state) => str_repeat('⭐', $state))
                     ->sortable(),
 
                 TextColumn::make('comment')
@@ -69,7 +83,7 @@ class ReviewsTable
                     ->label('قبول')
                     ->icon('heroicon-o-check')
                     ->color('success')
-                    ->visible(fn(Review $r) => !$r->is_approved)
+                    ->visible(fn (Review $r) => ! $r->is_approved)
                     ->action(function (Review $record) {
                         $record->update(['is_approved' => true]);
                         FilamentNotification::make()->title('تم القبول')->success()->send();
@@ -80,7 +94,7 @@ class ReviewsTable
                     ->label('رفض')
                     ->icon('heroicon-o-trash')
                     ->color('danger')
-                    ->visible(fn(Review $r) => !$r->is_approved)
+                    ->visible(fn (Review $r) => ! $r->is_approved)
                     ->requiresConfirmation()
                     ->action(function (Review $record) {
                         $record->delete();
@@ -93,7 +107,7 @@ class ReviewsTable
                     BulkAction::make('approve_all')
                         ->label('قبول المحدد')
                         ->color('success')
-                        ->action(fn($records) => $records->each->update(['is_approved' => true])),
+                        ->action(fn ($records) => $records->each->update(['is_approved' => true])),
 
                     DeleteBulkAction::make(),
                 ]),

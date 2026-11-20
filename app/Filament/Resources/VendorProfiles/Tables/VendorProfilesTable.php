@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\VendorProfiles\Tables;
 
+use App\Enums\AdvertiserRole;
+use App\Enums\VerificationLevel;
 use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
 use Filament\Actions\Action;
@@ -28,24 +30,62 @@ class VendorProfilesTable
                 TextColumn::make('vendor_type')
                     ->label('النوع')
                     ->badge()
-                    ->color(fn($state) => $state === 'company' ? 'primary' : 'gray')
-                    ->formatStateUsing(fn($state) => $state === 'company' ? 'شركة' : 'فرد'),
+                    ->color(fn ($state) => $state === 'company' ? 'primary' : 'gray')
+                    ->formatStateUsing(fn ($state) => $state === 'company' ? 'شركة' : 'فرد'),
+
+                TextColumn::make('advertiser_role')
+                    ->label('الصفة')
+                    ->badge()
+                    ->formatStateUsing(function (mixed $state): string {
+                        if ($state instanceof AdvertiserRole) {
+                            return $state->label();
+                        }
+
+                        return AdvertiserRole::tryFrom((string) $state)?->label() ?? (string) $state;
+                    })
+                    ->color(function (mixed $state): string {
+                        if ($state instanceof AdvertiserRole) {
+                            return $state->color();
+                        }
+
+                        return AdvertiserRole::tryFrom((string) $state)?->color() ?? 'gray';
+                    }),
 
                 TextColumn::make('verification_status')
                     ->label('التوثيق')
                     ->badge()
-                    ->color(fn($state) => match($state) {
-                        'pending'  => 'warning',
+                    ->color(fn ($state) => match ($state) {
+                        'pending' => 'warning',
                         'approved' => 'success',
                         'rejected' => 'danger',
                     })
-                    ->formatStateUsing(fn($state) => match($state) {
-                        'pending'  => 'انتظار',
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'pending' => 'انتظار',
                         'approved' => 'موثق',
                         'rejected' => 'مرفوض',
                     }),
 
                 IconColumn::make('is_verified')->label('موثق')->boolean(),
+
+                IconColumn::make('is_direct_owner_verified')->label('مالك مباشر')->boolean(),
+
+                TextColumn::make('verification_level')
+                    ->label('مستوى التوثيق')
+                    ->badge()
+                    ->formatStateUsing(function (mixed $state): string {
+                        if ($state instanceof VerificationLevel) {
+                            return $state->label();
+                        }
+
+                        return VerificationLevel::tryFrom((string) $state)?->label() ?? (string) $state;
+                    })
+                    ->color(function (mixed $state): string {
+                        if ($state instanceof VerificationLevel) {
+                            return $state->color();
+                        }
+
+                        return VerificationLevel::tryFrom((string) $state)?->color() ?? 'gray';
+                    }),
 
                 IconColumn::make('is_featured')
                     ->label('مميز')
@@ -54,7 +94,7 @@ class VendorProfilesTable
 
                 TextColumn::make('avg_rating')
                     ->label('التقييم')
-                    ->formatStateUsing(fn($state) => "⭐ {$state}")
+                    ->formatStateUsing(fn ($state) => "⭐ {$state}")
                     ->sortable(),
 
                 TextColumn::make('reviews_count')->label('التقييمات')->sortable(),
@@ -73,19 +113,20 @@ class VendorProfilesTable
                 SelectFilter::make('verification_status')
                     ->label('التوثيق')
                     ->options([
-                        'pending'  => 'انتظار',
+                        'pending' => 'انتظار',
                         'approved' => 'موثق',
                         'rejected' => 'مرفوض',
                     ]),
 
                 TernaryFilter::make('is_verified')->label('موثق رسمياً'),
+                TernaryFilter::make('is_direct_owner_verified')->label('مالك وليس وسيط'),
             ])
             ->recordActions([
                 Action::make('verify')
                     ->label('توثيق')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->visible(fn(VendorProfile $r) => $r->verification_status === 'pending')
+                    ->visible(fn (VendorProfile $r) => $r->verification_status === 'pending')
                     ->action(function (VendorProfile $record) {
 
                         $record->update([
@@ -95,9 +136,9 @@ class VendorProfilesTable
 
                         Notification::send([
                             'user_id' => $record->user_id,
-                            'type'    => Notification::TYPE_AD_APPROVED, // 👈 الحل هنا
-                            'title'   => 'تم توثيق حسابك ✅',
-                            'body'    => 'تهانينا! تم توثيق حسابك على إيجاركو',
+                            'type' => Notification::TYPE_AD_APPROVED, // 👈 الحل هنا
+                            'title' => 'تم توثيق حسابك ✅',
+                            'body' => 'تهانينا! تم توثيق حسابك على إيجاركو',
                         ]);
 
                         FilamentNotification::make()
@@ -110,7 +151,7 @@ class VendorProfilesTable
                     ->label('رفض')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(VendorProfile $r) => $r->verification_status === 'pending')
+                    ->visible(fn (VendorProfile $r) => $r->verification_status === 'pending')
                     ->action(function (VendorProfile $record) {
 
                         $record->update([
@@ -119,9 +160,9 @@ class VendorProfilesTable
 
                         Notification::send([
                             'user_id' => $record->user_id,
-                            'type'    => Notification::TYPE_AD_REJECTED,
-                            'title'   => 'تم رفض التوثيق ❌',
-                            'body'    => 'للأسف تم رفض طلب التوثيق الخاص بك',
+                            'type' => Notification::TYPE_AD_REJECTED,
+                            'title' => 'تم رفض التوثيق ❌',
+                            'body' => 'للأسف تم رفض طلب التوثيق الخاص بك',
                         ]);
 
                         FilamentNotification::make()
@@ -135,7 +176,7 @@ class VendorProfilesTable
                     ->label('تمييز')
                     ->icon('heroicon-o-star')
                     ->color('warning')
-                    ->visible(fn(VendorProfile $r) => $r->vendor_type === 'company' && $r->verification_status === 'approved' && !$r->activeFeaturedPartner)
+                    ->visible(fn (VendorProfile $r) => $r->vendor_type === 'company' && $r->verification_status === 'approved' && ! $r->activeFeaturedPartner)
                     ->form([
                         \Filament\Forms\Components\Select::make('duration')
                             ->label('المدة')
@@ -148,13 +189,13 @@ class VendorProfilesTable
                             ['vendor_profile_id' => $record->id],
                             [
                                 'marketplace_id' => $record->marketplace_id,
-                                'name'           => $record->display_name ?: 'شركة بدون اسم',
-                                'logo'           => $record->user->avatar ?? null,
-                                'website'        => $record->website,
-                                'price'          => 0,
-                                'is_active'      => true,
-                                'starts_at'      => now(),
-                                'expires_at'     => $data['duration'] > 0 ? now()->addDays($data['duration']) : null,
+                                'name' => $record->display_name ?: 'شركة بدون اسم',
+                                'logo' => $record->user->avatar ?? null,
+                                'website' => $record->website,
+                                'price' => 0,
+                                'is_active' => true,
+                                'starts_at' => now(),
+                                'expires_at' => $data['duration'] > 0 ? now()->addDays($data['duration']) : null,
                             ]
                         );
                         FilamentNotification::make()->title('تم تمييز الشركة بنجاح')->warning()->send();
@@ -166,7 +207,7 @@ class VendorProfilesTable
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(VendorProfile $r) => $r->vendor_type === 'company' && $r->activeFeaturedPartner !== null)
+                    ->visible(fn (VendorProfile $r) => $r->vendor_type === 'company' && $r->activeFeaturedPartner !== null)
                     ->action(function (VendorProfile $record) {
                         if ($record->activeFeaturedPartner) {
                             $record->activeFeaturedPartner->update(['is_active' => false]);

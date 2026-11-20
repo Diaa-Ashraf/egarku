@@ -15,12 +15,15 @@ use UnitEnum;
 
 class ReviewResource extends Resource
 {
-    protected static ?string $model                = Review::class;
-    protected static ?string $recordTitleAttribute = 'id';
-    protected static ?string $navigationLabel      = 'التقييمات';
+    protected static ?string $model = Review::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-star';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعلانات';
+    protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'التقييمات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-star';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
 
     // badge عدد التقييمات الغير موافق عليها
     public static function getNavigationBadge(): ?string
@@ -31,7 +34,7 @@ class ReviewResource extends Resource
     // Eager Loading
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['reviewer', 'vendorProfile']);
+        return parent::getEloquentQuery()->with(['reviewer', 'reviewee', 'vendorProfile', 'contract']);
     }
 
     public static function form(Schema $schema): Schema

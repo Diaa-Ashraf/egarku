@@ -21,22 +21,27 @@ class DashboardService implements DashboardServiceInterface
         $vendor = User::find($userId)->vendorProfile;
 
         return Cache::remember("dashboard_stats_{$userId}", now()->addMinutes(5), function () use ($userId, $vendor) {
-            $vendorId     = $vendor?->id ?? 0;
-            $stats        = $this->dashboardRepository->getStats($userId, $vendorId);
+            $vendorId = $vendor?->id ?? 0;
+            $stats = $this->dashboardRepository->getStats($userId, $vendorId);
             $subscription = $vendor ? $this->dashboardRepository->getSubscription($vendorId) : null;
-            $plan         = $subscription?->plan;
+            $plan = $subscription?->plan;
 
             return [
-                'ads'               => $stats['ads'],
-                'usage'             => $stats['usage'],
-                'subscription'      => $subscription,
-                'limits'            => [
-                    'ad_limit'       => $plan?->ad_limit       ?? 3,
-                    'featured_limit' => $plan?->featured_limit  ?? 0,
-                    'has_banner'     => $plan?->has_banner      ?? false,
-                    'has_analytics'  => $plan?->has_analytics   ?? false,
+                'ads' => $stats['ads'],
+                'usage' => $stats['usage'],
+                'subscription' => $subscription,
+                'limits' => [
+                    'ad_limit' => $plan?->ad_limit ?? 3,
+                    'featured_limit' => $plan?->featured_limit ?? 0,
+                    'has_banner' => $plan?->has_banner ?? false,
+                    'has_analytics' => $plan?->has_analytics ?? false,
+                    'matching_leads_limit' => $plan?->matching_leads_limit ?? 0,
+                    'has_single_player_pro' => $plan?->has_single_player_pro ?? false,
+                    'marketing_boost_credits' => $plan?->marketing_boost_credits ?? 0,
+                    'includes_verified_badge' => $plan?->includes_verified_badge ?? false,
+                    'includes_owner_badge' => $plan?->includes_owner_badge ?? false,
                 ],
-                'most_viewed_ad'    => $this->dashboardRepository->getMostViewedAd($userId),
+                'most_viewed_ad' => $this->dashboardRepository->getMostViewedAd($userId),
                 'recent_activities' => $vendor ? $this->dashboardRepository->getRecentActivities($vendorId) : collect(),
             ];
         });
@@ -53,7 +58,7 @@ class DashboardService implements DashboardServiceInterface
     {
         $vendor = User::find($userId)->vendorProfile;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return ['subscription' => null, 'usage' => null];
         }
 
@@ -68,7 +73,7 @@ class DashboardService implements DashboardServiceInterface
 
         return [
             'subscription' => $subscription,
-            'usage'        => $usage,
+            'usage' => $usage,
         ];
     }
 
@@ -77,7 +82,7 @@ class DashboardService implements DashboardServiceInterface
     {
         $vendor = User::find($userId)->vendorProfile;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return new LengthAwarePaginator([], 0, 20);
         }
 
@@ -110,7 +115,7 @@ class DashboardService implements DashboardServiceInterface
     {
         $vendor = User::find($userId)->vendorProfile;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return new LengthAwarePaginator([], 0, 15);
         }
 

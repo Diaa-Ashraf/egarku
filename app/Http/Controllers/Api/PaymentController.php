@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Payment\SubscribeRequest;
-use App\Traits\ApiResponse;
 use App\Interfaces\Services\PaymentServiceInterface;
+use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -18,9 +18,11 @@ class PaymentController extends Controller
     ) {}
 
     // GET /api/plans
-    public function plans()
+    public function plans(Request $request)
     {
-        return $this->success($this->paymentService->getPlans());
+        return $this->success(
+            $this->paymentService->getPlans($request->query('target_audience'))
+        );
     }
 
     // POST /api/subscribe
@@ -28,9 +30,11 @@ class PaymentController extends Controller
     {
         try {
             $result = $this->paymentService->subscribe($request->validated(), auth()->id());
+
             return $this->success($result, 'تم إنشاء طلب الدفع');
         } catch (\Exception $e) {
             $code = $e->getCode() ?: 400;
+
             return $this->error($e->getMessage(), $code);
         }
     }
@@ -41,9 +45,11 @@ class PaymentController extends Controller
     {
         try {
             $this->paymentService->paymobCallback($request->all());
+
             return response()->json(['status' => 'ok']);
         } catch (\Exception $e) {
-            Log::error('Paymob callback error: ' . $e->getMessage());
+            Log::error('Paymob callback error: '.$e->getMessage());
+
             return response()->json(['status' => 'error'], 500);
         }
     }
@@ -53,9 +59,11 @@ class PaymentController extends Controller
     {
         try {
             $this->paymentService->fawryCallback($request->all());
+
             return response()->json(['status' => 'ok']);
         } catch (\Exception $e) {
-            Log::error('Fawry callback error: ' . $e->getMessage());
+            Log::error('Fawry callback error: '.$e->getMessage());
+
             return response()->json(['status' => 'error'], 500);
         }
     }

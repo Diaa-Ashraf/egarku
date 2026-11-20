@@ -17,10 +17,13 @@ use UnitEnum;
 
 class SiteSettings extends Page
 {
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-cog-6-tooth';
-    protected static string|UnitEnum|null   $navigationGroup = 'النظام';
-    protected static ?string $navigationLabel                = 'إعدادات الموقع والنظام';
-    protected static ?string $title                          = 'إعدادات الموقع الشاملة والهوية';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
+
+    protected static string|UnitEnum|null $navigationGroup = 'النظام';
+
+    protected static ?string $navigationLabel = 'إعدادات الموقع والنظام';
+
+    protected static ?string $title = 'إعدادات الموقع الشاملة والهوية';
 
     protected string $view = 'filament.pages.site-settings';
 
@@ -35,59 +38,61 @@ class SiteSettings extends Page
     {
         $this->form->fill([
             // 1. الهوية والشعارات
-            'site_name'           => Setting::get('site_name', config('app.name', 'إيجاركو')),
-            'site_tagline'        => Setting::get('site_tagline', 'بوابتك الأولى لتأجير العقارات والخدمات في مصر'),
-            'site_logo'           => Setting::get('site_logo'),
-            'site_logo_dark'      => Setting::get('site_logo_dark'),
-            'site_favicon'        => Setting::get('site_favicon'),
-            'site_description'    => Setting::get('site_description', 'المنصة الرائدة لتأجير وإيجار العقارات والخدمات في مصر'),
-            
+            'site_name' => Setting::get('site_name', config('app.name', 'إيجاركو')),
+            'site_tagline' => Setting::get('site_tagline', 'بوابتك الأولى لتأجير العقارات والخدمات في مصر'),
+            'site_logo' => Setting::get('site_logo'),
+            'site_logo_dark' => Setting::get('site_logo_dark'),
+            'site_favicon' => Setting::get('site_favicon'),
+            'site_description' => Setting::get('site_description', 'المنصة الرائدة لتأجير وإيجار العقارات والخدمات في مصر'),
+
             // 2. التواصل والدعم
-            'contact_email'       => Setting::get('contact_email', 'contact@ejarku.com'),
-            'contact_phone'       => Setting::get('contact_phone', '01000000000'),
-            'whatsapp_number'     => Setting::get('whatsapp_number', '01000000000'),
-            'address'             => Setting::get('address', 'القاهرة، جمهورية مصر العربية'),
-            
+            'contact_email' => Setting::get('contact_email', 'contact@ejarku.com'),
+            'contact_phone' => Setting::get('contact_phone', '01000000000'),
+            'whatsapp_number' => Setting::get('whatsapp_number', '01000000000'),
+            'address' => Setting::get('address', 'القاهرة، جمهورية مصر العربية'),
+
             // 3. السوشيال ميديا وتطبيقات الجوال
-            'facebook_url'        => Setting::get('facebook_url', 'https://facebook.com'),
-            'instagram_url'       => Setting::get('instagram_url', 'https://instagram.com'),
-            'twitter_url'         => Setting::get('twitter_url'),
-            'tiktok_url'          => Setting::get('tiktok_url'),
-            'youtube_url'         => Setting::get('youtube_url'),
-            'google_play_url'     => Setting::get('google_play_url'),
-            'app_store_url'       => Setting::get('app_store_url'),
+            'facebook_url' => Setting::get('facebook_url', 'https://facebook.com'),
+            'instagram_url' => Setting::get('instagram_url', 'https://instagram.com'),
+            'twitter_url' => Setting::get('twitter_url'),
+            'tiktok_url' => Setting::get('tiktok_url'),
+            'youtube_url' => Setting::get('youtube_url'),
+            'google_play_url' => Setting::get('google_play_url'),
+            'app_store_url' => Setting::get('app_store_url'),
 
             // 4. العملة والنظام المالي
-            'currency_name'       => Setting::get('currency_name', 'جنيه مصري'),
-            'currency_code'       => Setting::get('currency_code', 'ج.م'),
-            'tax_percentage'      => Setting::get('tax_percentage', 0),
+            'currency_name' => Setting::get('currency_name', 'جنيه مصري'),
+            'currency_code' => Setting::get('currency_code', 'ج.م'),
+            'tax_percentage' => Setting::get('tax_percentage', 0),
 
             // 5. وسائل الدفع اليدوي
-            'vodafone_number'     => Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: '01000000000'),
-            'instapay_number'     => Setting::get('instapay_number', config('services.payment.instapay_number') ?: 'username@instapay'),
+            'vodafone_number' => Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: '01000000000'),
+            'instapay_number' => Setting::get('instapay_number', config('services.payment.instapay_number') ?: 'username@instapay'),
             'manual_payment_note' => Setting::get('manual_payment_note', 'يرجى إرفاق صورة إشعار التحويل لتأكيد الطلب وتفعيله فوراً'),
 
             // 6. سياسات النشر والإعلانات
-            'auto_approve_ads'    => (bool) Setting::get('auto_approve_ads', false),
-            'free_ads_limit'      => Setting::get('free_ads_limit', 3),
-            'ad_duration_days'    => Setting::get('ad_duration_days', 30),
-            'featured_ad_duration'=> Setting::get('featured_ad_duration', 7),
-            'maintenance_mode'    => (bool) Setting::get('maintenance_mode', false),
+            'auto_approve_ads' => (bool) Setting::get('auto_approve_ads', false),
+            'free_ads_limit' => Setting::get('free_ads_limit', 3),
+            'ad_duration_days' => Setting::get('ad_duration_days', 30),
+            'featured_ad_duration' => Setting::get('featured_ad_duration', 7),
+            'maintenance_mode' => (bool) Setting::get('maintenance_mode', false),
+            'ad_report_auto_flag_threshold' => (int) Setting::get('ad_report_auto_flag_threshold', 3),
+            'ad_report_auto_pause_enabled' => (bool) Setting::get('ad_report_auto_pause_enabled', true),
 
             // 7. بوابات الدفع الإلكتروني
-            'paymob_enabled'      => (bool) Setting::get('paymob_enabled', true),
-            'fawry_enabled'       => (bool) Setting::get('fawry_enabled', true),
+            'paymob_enabled' => (bool) Setting::get('paymob_enabled', true),
+            'fawry_enabled' => (bool) Setting::get('fawry_enabled', true),
 
             // 8. إعدادات الذكاء الاصطناعي (AI & GLM-4)
-            'ai_enabled'          => (bool) Setting::get('ai_enabled', true),
-            'glm_api_key'         => Setting::get('glm_api_key', config('services.glm.api_key')),
-            'glm_model'           => Setting::get('glm_model', 'glm-4-plus'),
-            'ai_temperature'      => Setting::get('ai_temperature', '0.7'),
-            'ai_max_tokens'       => Setting::get('ai_max_tokens', 1000),
+            'ai_enabled' => (bool) Setting::get('ai_enabled', true),
+            'glm_api_key' => Setting::get('glm_api_key', config('services.glm.api_key')),
+            'glm_model' => Setting::get('glm_model', 'glm-4-plus'),
+            'ai_temperature' => Setting::get('ai_temperature', '0.7'),
+            'ai_max_tokens' => Setting::get('ai_max_tokens', 1000),
 
             // 9. الشروط والأحكام والسياسات
-            'terms_and_conditions'=> Setting::get('terms_and_conditions'),
-            'privacy_policy'      => Setting::get('privacy_policy'),
+            'terms_and_conditions' => Setting::get('terms_and_conditions'),
+            'privacy_policy' => Setting::get('privacy_policy'),
         ]);
     }
 
@@ -255,6 +260,18 @@ class SiteSettings extends Page
                             ->label('مدة صلاحية تمييز الإعلان (بالأيام)')
                             ->numeric()
                             ->required(),
+
+                        TextInput::make('ad_report_auto_flag_threshold')
+                            ->label('حد البلاغات للتعليق التلقائي')
+                            ->numeric()
+                            ->minValue(1)
+                            ->default(3)
+                            ->helperText('عدد البلاغات الفريدة قبل تعليم الإعلان تلقائياً للمراجعة')
+                            ->required(),
+
+                        Toggle::make('ad_report_auto_pause_enabled')
+                            ->label('إيقاف ظهور الإعلان تلقائياً عند تجاوز حد البلاغات')
+                            ->default(true),
                     ]),
 
                 Section::make('بوابات الدفع الإلكتروني')
@@ -287,8 +304,8 @@ class SiteSettings extends Page
                         Select::make('glm_model')
                             ->label('موديل الذكاء الاصطناعي')
                             ->options([
-                                'glm-4-plus'       => 'GLM-4-Plus (الافتراضي - الأقوى والأشمل)',
-                                'glm-4.5'          => 'GLM-4.5 (الجيل الأحدث)',
+                                'glm-4-plus' => 'GLM-4-Plus (الافتراضي - الأقوى والأشمل)',
+                                'glm-4.5' => 'GLM-4.5 (الجيل الأحدث)',
                                 'glm-zero-preview' => 'GLM-Zero-Preview (التفكير والاستنتاج العميق)',
                             ])
                             ->default('glm-4-plus'),

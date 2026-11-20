@@ -14,15 +14,36 @@ class UserNotification extends Model
 
     protected $casts = [
         'read_at' => 'datetime',
+        'data' => 'array',
     ];
 
-    /* ───────────── أنواع الإشعارات (مطابقة للـ ENUM) ───────────── */
+    /* ───────────── أنواع الإشعارات ───────────── */
 
-    public const TYPE_NEW_CONTACT           = 'new_contact';
-    public const TYPE_AD_APPROVED           = 'ad_approved';
-    public const TYPE_AD_REJECTED           = 'ad_rejected';
+    public const TYPE_NEW_CONTACT = 'new_contact';
+
+    public const TYPE_AD_APPROVED = 'ad_approved';
+
+    public const TYPE_AD_REJECTED = 'ad_rejected';
+
     public const TYPE_SUBSCRIPTION_EXPIRING = 'subscription_expiring';
-    public const TYPE_NEW_REVIEW            = 'new_review';
+
+    public const TYPE_NEW_REVIEW = 'new_review';
+
+    public const TYPE_PAYMENT_CONFIRMED = 'payment_confirmed';
+
+    public const TYPE_PROPERTY_MATCH_ALERT = 'property_match_alert';
+
+    public const TYPE_CONTRACT_UPDATE = 'contract_update';
+
+    public const TYPE_VERIFICATION_UPDATE = 'verification_update';
+
+    public const TYPE_REVIEW_REQUEST = 'review_request';
+
+    public const TYPE_B2B_INVOICE = 'b2b_invoice';
+
+    public const TYPE_ROOM_APPLICATION = 'room_application';
+
+    public const TYPE_REPORT_UPDATE = 'report_update';
 
     /* ───────────── العلاقات ───────────── */
 
@@ -40,14 +61,14 @@ class UserNotification extends Model
 
     public function markAsRead(): void
     {
-        if (!$this->isRead()) {
+        if (! $this->isRead()) {
             $this->update(['read_at' => now()]);
         }
     }
 
     public function isRead(): bool
     {
-        return !is_null($this->read_at);
+        return ! is_null($this->read_at);
     }
 
     /* ───────────── Core Logic ───────────── */
@@ -55,11 +76,11 @@ class UserNotification extends Model
     public static function send(array $data): self
     {
         return self::create([
-            'user_id'      => $data['user_id'],
-            'type'         => $data['type'], // لازم يكون من ENUM بس
-            'title'        => $data['title'],
-            'body'         => $data['body'] ?? null,
-            'related_id'   => $data['related_id']   ?? null,
+            'user_id' => $data['user_id'],
+            'type' => $data['type'], // لازم يكون من ENUM بس
+            'title' => $data['title'],
+            'body' => $data['body'] ?? null,
+            'related_id' => $data['related_id'] ?? null,
             'related_type' => $data['related_type'] ?? null,
         ]);
     }

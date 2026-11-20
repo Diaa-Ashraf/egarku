@@ -2,47 +2,58 @@
 
 namespace App\Services;
 
+use App\Enums\MarketingOrderStatus;
+use App\Enums\MarketingPackageCode;
 use App\Interfaces\PaymentRepositoryInterface;
 use App\Interfaces\PlanRepositoryInterface;
 use App\Interfaces\Services\PaymentServiceInterface;
-use App\Models\User;
-use App\Models\ServicePrice;
 use App\Models\Ad;
 use App\Models\Banner;
 use App\Models\FeaturedPartner;
 use App\Models\FeaturedPurchase;
+use App\Models\MarketingPackageOrder;
+use App\Models\ServicePrice;
+use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 class PaymentService implements PaymentServiceInterface
 {
     public function __construct(
         private PaymentRepositoryInterface $paymentRepository,
-        private PlanRepositoryInterface    $planRepository,
+        private PlanRepositoryInterface $planRepository,
     ) {}
 
     // GET /api/plans
-    public function getPlans(): object
+    public function getPlans(?string $targetAudience = null): object
     {
-        return $this->planRepository->getAllActive();
+        $plans = $this->planRepository->getAllActive();
+
+        if ($targetAudience !== null && $targetAudience !== '') {
+            return $plans->filter(
+                static fn (object $plan): bool => ($plan->target_audience ?? 'all') === $targetAudience
+                    || ($plan->target_audience ?? 'all') === 'all'
+            )->values();
+        }
+
+        return $plans;
     }
 
     // POST /api/subscribe
     public function subscribe(array $data, int $userId): array
     {
-        $user   = User::find($userId);
+        $user = User::find($userId);
         $vendor = $user->vendorProfile;
 
-        if (!$vendor) {
+        if (! $vendor) {
             throw new \Exception('ليس لديك ملف معلن', 403);
         }
 
         $plan = $this->planRepository->findById($data['plan_id']);
-        if (!$plan) {
+        if (! $plan) {
             throw new \Exception('الباقة غير موجودة', 404);
         }
 
@@ -51,17 +62,17 @@ class PaymentService implements PaymentServiceInterface
         // إنشاء transaction بـ pending
         $transaction = $this->paymentRepository->createTransaction([
             'vendor_profile_id' => $vendor->id,
-            'plan_id'           => $plan->id,
-            'amount'            => $plan->price,
-            'type'              => 'subscription',
-            'method'            => $method,
-            'status'            => 'pending',
+            'plan_id' => $plan->id,
+            'amount' => $plan->price,
+            'type' => 'subscription',
+            'method' => $method,
+            'status' => 'pending',
         ]);
 
         return match ($method) {
-            'paymob'   => $this->handlePaymob($transaction, $plan, $user),
-            'fawry'    => $this->handleFawry($transaction, $plan, $user),
-            default    => $this->handleManual($transaction, $plan),
+            'paymob' => $this->handlePaymob($transaction, $plan, $user),
+            'fawry' => $this->handleFawry($transaction, $plan, $user),
+            default => $this->handleManual($transaction, $plan),
         };
     }
 
@@ -74,17 +85,18 @@ class PaymentService implements PaymentServiceInterface
             ->get();
 
         $labels = [
-            'feature_ad'      => 'تمييز إعلان',
+            'feature_ad' => 'تمييز إعلان',
             'feature_company' => 'تمييز شركة',
-            'add_banner'      => 'إضافة بانر',
+            'add_banner' => 'إضافة بانر',
+            'vacant_marketing' => 'باقة تسويق وتأجير الوحدة الفاضية',
         ];
 
         $grouped = [];
         foreach ($prices as $p) {
             $grouped[$p->service_type][] = [
-                'id'            => $p->id,
+                'id' => $p->id,
                 'duration_days' => $p->duration_days,
-                'price'         => $p->price,
+                'price' => $p->price,
             ];
         }
 
@@ -92,8 +104,8 @@ class PaymentService implements PaymentServiceInterface
         foreach ($grouped as $type => $options) {
             $result[] = [
                 'service_type' => $type,
-                'label'        => $labels[$type] ?? $type,
-                'options'      => $options,
+                'label' => $labels[$type] ?? $type,
+                'options' => $options,
             ];
         }
 
@@ -103,10 +115,10 @@ class PaymentService implements PaymentServiceInterface
     // ── شراء خدمة فردية ───────────────────────────────────────
     public function purchaseService(array $data, int $userId): array
     {
-        $user   = User::find($userId);
+        $user = User::find($userId);
         $vendor = $user->vendorProfile;
 
-        if (!$vendor) {
+        if (! $vendor) {
             throw new \Exception('ليس لديك ملف معلن', 403);
         }
 
@@ -114,7 +126,7 @@ class PaymentService implements PaymentServiceInterface
             ->where('is_active', true)
             ->first();
 
-        if (!$servicePrice) {
+        if (! $servicePrice) {
             throw new \Exception('خطة السعر غير متاحة', 404);
         }
 
@@ -123,14 +135,18 @@ class PaymentService implements PaymentServiceInterface
             throw new \Exception('نوع الخدمة لا يتطابق مع خطة السعر', 422);
         }
 
-        $method  = $data['method'];
+        $method = $data['method'];
         $extraData = [];
 
         // ── تجهيز البيانات حسب نوع الخدمة ──
         if ($data['service_type'] === 'feature_ad') {
             $ad = Ad::where('id', $data['ad_id'])->where('user_id', $userId)->first();
-            if (!$ad) throw new \Exception('الإعلان غير موجود أو ليس ملكك', 404);
-            if ($ad->is_featured) throw new \Exception('الإعلان مميز بالفعل', 422);
+            if (! $ad) {
+                throw new \Exception('الإعلان غير موجود أو ليس ملكك', 404);
+            }
+            if ($ad->is_featured) {
+                throw new \Exception('الإعلان مميز بالفعل', 422);
+            }
             $extraData['ad_id'] = $ad->id;
         }
 
@@ -138,18 +154,18 @@ class PaymentService implements PaymentServiceInterface
             // رفع الصورة وحفظ البانر كغير مفعل (قيد المراجعة)
             $imagePath = $data['image']->store('banners', 'public');
             $banner = Banner::create([
-                'marketplace_id'    => $data['marketplace_id'] ?? null,
+                'marketplace_id' => $data['marketplace_id'] ?? null,
                 'vendor_profile_id' => $vendor->id,
-                'city_id'           => $data['city_id'] ?? null,
-                'image'             => $imagePath,
-                'link'              => $data['link'] ?? null,
-                'position'          => $data['position'],
-                'price'             => $servicePrice->price,
-                'starts_at'         => now(),
-                'expires_at'        => $servicePrice->duration_days > 0
+                'city_id' => $data['city_id'] ?? null,
+                'image' => $imagePath,
+                'link' => $data['link'] ?? null,
+                'position' => $data['position'],
+                'price' => $servicePrice->price,
+                'starts_at' => now(),
+                'expires_at' => $servicePrice->duration_days > 0
                     ? now()->addDays($servicePrice->duration_days)
                     : null,
-                'is_active'         => false, // قيد المراجعة
+                'is_active' => false, // قيد المراجعة
             ]);
             $extraData['banner_id'] = $banner->id;
         }
@@ -159,39 +175,39 @@ class PaymentService implements PaymentServiceInterface
         }
 
         $transactionType = match ($data['service_type']) {
-            'feature_ad'      => 'featured',
+            'feature_ad' => 'featured',
             'feature_company' => 'featured_partner',
-            'add_banner'      => 'banner',
+            'add_banner' => 'banner',
         };
 
         // إنشاء الـ Transaction
         $transaction = $this->paymentRepository->createTransaction([
-            'vendor_profile_id'  => $vendor->id,
-            'ad_id'              => $extraData['ad_id'] ?? null,
-            'banner_id'          => $extraData['banner_id'] ?? null,
+            'vendor_profile_id' => $vendor->id,
+            'ad_id' => $extraData['ad_id'] ?? null,
+            'banner_id' => $extraData['banner_id'] ?? null,
             'featured_partner_id' => $extraData['featured_partner_id'] ?? null,
-            'amount'             => $servicePrice->price,
-            'type'               => $transactionType,
-            'method'             => $method,
-            'status'             => 'pending',
-            'notes'              => json_encode(['duration_days' => $servicePrice->duration_days]),
+            'amount' => $servicePrice->price,
+            'type' => $transactionType,
+            'method' => $method,
+            'status' => 'pending',
+            'notes' => json_encode(['duration_days' => $servicePrice->duration_days]),
         ]);
 
         // ← نمرر الـ $servicePrice بدل الـ $plan عشان الـ name والـ price
         $fakePlan = (object) [
-            'id'    => $servicePrice->id,
-            'name'  => match ($data['service_type']) {
-                'feature_ad'      => 'تمييز إعلان',
+            'id' => $servicePrice->id,
+            'name' => match ($data['service_type']) {
+                'feature_ad' => 'تمييز إعلان',
                 'feature_company' => 'تمييز شركة',
-                'add_banner'      => 'إضافة بانر',
+                'add_banner' => 'إضافة بانر',
             },
             'price' => $servicePrice->price,
         ];
 
         return match ($method) {
-            'paymob'   => $this->handlePaymob($transaction, $fakePlan, $user),
-            'fawry'    => $this->handleFawry($transaction, $fakePlan, $user),
-            default    => $this->handleManual($transaction, $fakePlan),
+            'paymob' => $this->handlePaymob($transaction, $fakePlan, $user),
+            'fawry' => $this->handleFawry($transaction, $fakePlan, $user),
+            default => $this->handleManual($transaction, $fakePlan),
         };
     }
 
@@ -207,43 +223,43 @@ class PaymentService implements PaymentServiceInterface
 
             // Step 2: Order registration
             $orderResponse = Http::post('https://accept.paymob.com/api/ecommerce/orders', [
-                'auth_token'     => $authToken,
+                'auth_token' => $authToken,
                 'delivery_needed' => false,
-                'amount_cents'   => $plan->price * 100,
-                'currency'       => 'EGP',
+                'amount_cents' => $plan->price * 100,
+                'currency' => 'EGP',
                 'merchant_order_id' => $transaction->id,
-                'items'          => [[
-                    'name'        => $plan->name,
+                'items' => [[
+                    'name' => $plan->name,
                     'amount_cents' => $plan->price * 100,
                     'description' => "باقة {$plan->name}",
-                    'quantity'    => 1,
+                    'quantity' => 1,
                 ]],
             ]);
             $orderId = $orderResponse->json('id');
 
             // Step 3: Payment key
             $paymentKeyResponse = Http::post('https://accept.paymob.com/api/acceptance/payment_keys', [
-                'auth_token'     => $authToken,
-                'amount_cents'   => $plan->price * 100,
-                'expiration'     => 3600,
-                'order_id'       => $orderId,
-                'billing_data'   => [
-                    'apartment'       => 'NA',
-                    'email'           => $user->email ?? 'NA',
-                    'floor'           => 'NA',
-                    'first_name'      => $user->name,
-                    'street'          => 'NA',
-                    'building'        => 'NA',
-                    'phone_number'    => $user->phone,
+                'auth_token' => $authToken,
+                'amount_cents' => $plan->price * 100,
+                'expiration' => 3600,
+                'order_id' => $orderId,
+                'billing_data' => [
+                    'apartment' => 'NA',
+                    'email' => $user->email ?? 'NA',
+                    'floor' => 'NA',
+                    'first_name' => $user->name,
+                    'street' => 'NA',
+                    'building' => 'NA',
+                    'phone_number' => $user->phone,
                     'shipping_method' => 'NA',
-                    'postal_code'     => 'NA',
-                    'city'            => 'NA',
-                    'country'         => 'EG',
-                    'last_name'       => 'NA',
-                    'state'           => 'NA',
+                    'postal_code' => 'NA',
+                    'city' => 'NA',
+                    'country' => 'EG',
+                    'last_name' => 'NA',
+                    'state' => 'NA',
                 ],
-                'currency'           => 'EGP',
-                'integration_id'     => config('services.paymob.integration_id'),
+                'currency' => 'EGP',
+                'integration_id' => config('services.paymob.integration_id'),
             ]);
             $paymentKey = $paymentKeyResponse->json('token');
 
@@ -253,12 +269,12 @@ class PaymentService implements PaymentServiceInterface
             ]);
 
             return [
-                'method'      => 'paymob',
-                'payment_url' => "https://accept.paymob.com/api/acceptance/iframes/" . config('services.paymob.iframe_id') . "?payment_token={$paymentKey}",
+                'method' => 'paymob',
+                'payment_url' => 'https://accept.paymob.com/api/acceptance/iframes/'.config('services.paymob.iframe_id')."?payment_token={$paymentKey}",
                 'transaction_id' => $transaction->id,
             ];
         } catch (\Exception $e) {
-            Log::error('Paymob error: ' . $e->getMessage());
+            Log::error('Paymob error: '.$e->getMessage());
             $this->paymentRepository->updateTransaction($transaction->id, ['status' => 'failed']);
             throw new \Exception('حدث خطأ في بوابة الدفع', 500);
         }
@@ -269,36 +285,36 @@ class PaymentService implements PaymentServiceInterface
     {
         try {
             $merchantCode = config('services.fawry.merchant_code');
-            $secureKey    = config('services.fawry.secure_key');
-            $refNumber    = 'EJK-' . $transaction->id . '-' . time();
+            $secureKey = config('services.fawry.secure_key');
+            $refNumber = 'EJK-'.$transaction->id.'-'.time();
 
             // توليد الـ signature
             $signature = hash(
                 'sha256',
-                $merchantCode .
-                    $refNumber .
-                    $user->phone .
-                    $transaction->id .
-                    number_format($plan->price, 2, '.', '') .
+                $merchantCode.
+                    $refNumber.
+                    $user->phone.
+                    $transaction->id.
+                    number_format($plan->price, 2, '.', '').
                     $secureKey
             );
 
-            $response = Http::post(config('services.fawry.base_url') . '/ECommerceWeb/Fawry/payments/charge', [
-                'merchantCode'        => $merchantCode,
-                'merchantRefNum'      => $refNumber,
-                'customerMobile'      => $user->phone,
-                'customerEmail'       => $user->email ?? '',
-                'paymentMethod'       => 'PAYATFAWRY',
-                'amount'              => $plan->price,
-                'currencyCode'        => 'EGP',
-                'description'         => "باقة {$plan->name} - إيجاركو",
-                'chargeItems'         => [[
-                    'itemId'          => (string) $plan->id,
-                    'description'     => $plan->name,
-                    'price'           => $plan->price,
-                    'quantity'        => 1,
+            $response = Http::post(config('services.fawry.base_url').'/ECommerceWeb/Fawry/payments/charge', [
+                'merchantCode' => $merchantCode,
+                'merchantRefNum' => $refNumber,
+                'customerMobile' => $user->phone,
+                'customerEmail' => $user->email ?? '',
+                'paymentMethod' => 'PAYATFAWRY',
+                'amount' => $plan->price,
+                'currencyCode' => 'EGP',
+                'description' => "باقة {$plan->name} - إيجاركو",
+                'chargeItems' => [[
+                    'itemId' => (string) $plan->id,
+                    'description' => $plan->name,
+                    'price' => $plan->price,
+                    'quantity' => 1,
                 ]],
-                'signature'           => $signature,
+                'signature' => $signature,
             ]);
 
             $fawryRefNum = $response->json('referenceNumber');
@@ -308,15 +324,15 @@ class PaymentService implements PaymentServiceInterface
             ]);
 
             return [
-                'method'           => 'fawry',
+                'method' => 'fawry',
                 'reference_number' => $fawryRefNum ?? $refNumber,
-                'amount'           => $plan->price,
-                'expires_in'       => '24 ساعة',
-                'transaction_id'   => $transaction->id,
-                'message'          => 'ادفع في أي فرع فوري برقم المرجع',
+                'amount' => $plan->price,
+                'expires_in' => '24 ساعة',
+                'transaction_id' => $transaction->id,
+                'message' => 'ادفع في أي فرع فوري برقم المرجع',
             ];
         } catch (\Exception $e) {
-            Log::error('Fawry error: ' . $e->getMessage());
+            Log::error('Fawry error: '.$e->getMessage());
             $this->paymentRepository->updateTransaction($transaction->id, ['status' => 'failed']);
             throw new \Exception('حدث خطأ في بوابة فوري', 500);
         }
@@ -326,13 +342,13 @@ class PaymentService implements PaymentServiceInterface
     private function handleManual(object $transaction, object $plan): array
     {
         return [
-            'method'         => $transaction->method,
+            'method' => $transaction->method,
             'transaction_id' => $transaction->id,
-            'amount'         => $plan->price,
-            'message'        => 'سيتم تفعيل باقتك بعد تأكيد الدفع من الأدمن',
+            'amount' => $plan->price,
+            'message' => 'سيتم تفعيل باقتك بعد تأكيد الدفع من الأدمن',
             'payment_details' => [
                 'vodafone_cash' => config('services.payment.vodafone_number'),
-                'instapay'      => config('services.payment.instapay_number'),
+                'instapay' => config('services.payment.instapay_number'),
             ],
         ];
     }
@@ -341,8 +357,8 @@ class PaymentService implements PaymentServiceInterface
     public function paymobCallback(array $data): void
     {
         // التحقق من الـ HMAC
-        $hmac       = $data['hmac'] ?? '';
-        $secretKey  = config('services.paymob.hmac_secret');
+        $hmac = $data['hmac'] ?? '';
+        $secretKey = config('services.paymob.hmac_secret');
 
         $fields = [
             'amount_cents',
@@ -369,7 +385,7 @@ class PaymentService implements PaymentServiceInterface
 
         $concatenated = '';
         foreach ($fields as $field) {
-            $keys  = explode('.', $field);
+            $keys = explode('.', $field);
             $value = $data;
             foreach ($keys as $key) {
                 $value = $value[$key] ?? '';
@@ -377,19 +393,24 @@ class PaymentService implements PaymentServiceInterface
             $concatenated .= $value;
         }
 
-        $calculatedHmac = hash('sha512', $concatenated . $secretKey);
+        $calculatedHmac = hash('sha512', $concatenated.$secretKey);
 
         if ($calculatedHmac !== $hmac) {
             Log::warning('Paymob invalid HMAC');
+
             return;
         }
 
-        if ($data['success'] !== 'true') return;
+        if ($data['success'] !== 'true') {
+            return;
+        }
 
-        $orderId     = $data['order']['id'] ?? null;
+        $orderId = $data['order']['id'] ?? null;
         $transaction = $this->paymentRepository->findTransactionByReference((string) $orderId);
 
-        if (!$transaction || $transaction->status === 'completed') return;
+        if (! $transaction || $transaction->status === 'completed') {
+            return;
+        }
 
         $this->activateTransaction($transaction);
     }
@@ -397,14 +418,33 @@ class PaymentService implements PaymentServiceInterface
     // ── Fawry Callback (POST /api/payment/fawry/callback) ────
     public function fawryCallback(array $data): void
     {
-        $reference   = $data['merchantRefNumber'] ?? '';
-        $status      = $data['paymentStatus']     ?? '';
+        $reference = $data['merchantRefNumber'] ?? '';
+        $status = $data['paymentStatus'] ?? '';
         $transaction = $this->paymentRepository->findTransactionByReference($reference);
 
-        if (!$transaction || $transaction->status === 'completed') return;
-        if ($status !== 'PAID') return;
+        if (! $transaction || $transaction->status === 'completed') {
+            return;
+        }
+        if ($status !== 'PAID') {
+            return;
+        }
 
         $this->activateTransaction($transaction);
+    }
+
+    public function initiatePolymorphicCheckout(object $transaction, string $itemName, User $user): array
+    {
+        $payableItem = (object) [
+            'id' => $transaction->payable_id ?? $transaction->id,
+            'name' => $itemName,
+            'price' => (float) $transaction->amount,
+        ];
+
+        return match ($transaction->method) {
+            'paymob' => $this->handlePaymob($transaction, $payableItem, $user),
+            'fawry' => $this->handleFawry($transaction, $payableItem, $user),
+            default => $this->handleManual($transaction, $payableItem),
+        };
     }
 
     // ── تأكيد يدوي من الأدمن ─────────────────────────────────
@@ -412,7 +452,7 @@ class PaymentService implements PaymentServiceInterface
     {
         $transaction = $this->paymentRepository->findTransaction($transactionId);
 
-        if (!$transaction || $transaction->status === 'completed') {
+        if (! $transaction || $transaction->status === 'completed') {
             throw new \Exception('العملية غير موجودة أو مكتملة مسبقاً');
         }
 
@@ -425,54 +465,63 @@ class PaymentService implements PaymentServiceInterface
         DB::transaction(function () use ($transaction) {
             // تحديث الـ transaction
             $this->paymentRepository->updateTransaction($transaction->id, [
-                'status'     => 'completed',
+                'status' => 'completed',
                 'updated_at' => now(),
             ]);
 
-            $vendor = DB::table('vendor_profiles')
-                ->where('id', $transaction->vendor_profile_id)
-                ->select(['user_id', 'display_name', 'marketplace_id'])
-                ->first();
+            $vendor = $transaction->vendor_profile_id
+                ? DB::table('vendor_profiles')
+                    ->where('id', $transaction->vendor_profile_id)
+                    ->select(['user_id', 'display_name', 'marketplace_id'])
+                    ->first()
+                : null;
+
+            $targetUserId = $transaction->user_id ?? $vendor?->user_id;
 
             // ── التوزيع حسب نوع العملية ──
             match ($transaction->type) {
-                'subscription'      => $this->handleSubscriptionActivation($transaction),
-                'featured'          => $this->handleFeatureAdActivation($transaction),
-                'featured_partner'  => $this->handleFeatureCompanyActivation($transaction, $vendor),
-                'banner'            => $this->handleBannerActivation($transaction, $vendor),
-                default             => null,
+                'subscription' => $this->handleSubscriptionActivation($transaction),
+                'featured' => $this->handleFeatureAdActivation($transaction),
+                'featured_partner' => $this->handleFeatureCompanyActivation($transaction, $vendor),
+                'banner' => $this->handleBannerActivation($transaction, $vendor),
+                'vacant_marketing' => $this->handleVacantMarketingActivation($transaction),
+                'room_contract_payment' => $this->handleRoomContractPaymentActivation($transaction),
+                'b2b_invoice' => $this->handleB2bInvoiceActivation($transaction),
+                default => null,
             };
 
             // إشعار المعلن
-            if ($vendor) {
+            if ($targetUserId) {
                 $title = match ($transaction->type) {
-                    'subscription'      => 'تم تفعيل باقتك ✅',
-                    'featured'          => 'تم تمييز إعلانك ⭐',
-                    'featured_partner'  => 'تم تمييز شركتك ⭐',
-                    'banner'            => 'تم استلام طلب البانر 📢',
-                    default             => 'تم معالجة الدفع ✅',
+                    'subscription' => 'تم تفعيل باقتك ✅',
+                    'featured' => 'تم تمييز إعلانك ⭐',
+                    'featured_partner' => 'تم تمييز شركتك ⭐',
+                    'banner' => 'تم استلام طلب البانر 📢',
+                    'vacant_marketing' => 'تم تفعيل باقة تسويق الوحدة',
+                    default => 'تم معالجة الدفع ✅',
                 };
 
                 $body = match ($transaction->type) {
-                    'subscription'      => 'تم تفعيل باقتك بنجاح',
-                    'featured'          => 'إعلانك أصبح مميزاً الآن',
-                    'featured_partner'  => 'شركتك مميزة الآن وستظهر للمستخدمين',
-                    'banner'            => 'تم استلام بانرك وهو قيد المراجعة من الإدارة',
-                    default             => 'تم معالجة الدفع بنجاح',
+                    'subscription' => 'تم تفعيل باقتك بنجاح',
+                    'featured' => 'إعلانك أصبح مميزاً الآن',
+                    'featured_partner' => 'شركتك مميزة الآن وستظهر للمستخدمين',
+                    'banner' => 'تم استلام بانرك وهو قيد المراجعة من الإدارة',
+                    'vacant_marketing' => 'تم تأكيد الدفع وتفعيل باقة تسويق وحدتك وتمييز الإعلان',
+                    default => 'تم معالجة الدفع بنجاح',
                 };
 
                 UserNotification::create([
-                    'user_id' => $vendor->user_id,
-                    'type'    => 'payment_confirmed',
-                    'title'   => $title,
-                    'body'    => $body,
-                    'data'    => json_encode(['transaction_id' => $transaction->id, 'type' => $transaction->type]),
+                    'user_id' => $targetUserId,
+                    'type' => 'payment_confirmed',
+                    'title' => $title,
+                    'body' => $body,
+                    'data' => json_encode(['transaction_id' => $transaction->id, 'type' => $transaction->type]),
                 ]);
             }
 
             // clear cache
-            Cache::forget("dashboard_stats_{$vendor?->user_id}");
-            Cache::forget("vendor_profile_{$vendor?->user_id}");
+            Cache::forget("dashboard_stats_{$targetUserId}");
+            Cache::forget("vendor_profile_{$targetUserId}");
         });
     }
 
@@ -485,10 +534,10 @@ class PaymentService implements PaymentServiceInterface
 
         $this->paymentRepository->createSubscription([
             'vendor_profile_id' => $transaction->vendor_profile_id,
-            'plan_id'           => $transaction->plan_id,
-            'starts_at'         => now(),
-            'expires_at'        => now()->addDays($plan->duration_days),
-            'status'            => 'active',
+            'plan_id' => $transaction->plan_id,
+            'starts_at' => now(),
+            'expires_at' => now()->addDays($plan->duration_days),
+            'status' => 'active',
         ]);
     }
 
@@ -501,17 +550,17 @@ class PaymentService implements PaymentServiceInterface
         $ad = Ad::find($transaction->ad_id);
         if ($ad) {
             $ad->update([
-                'is_featured'    => true,
+                'is_featured' => true,
                 'featured_until' => $durationDays > 0 ? now()->addDays($durationDays) : null,
             ]);
 
             FeaturedPurchase::create([
-                'ad_id'             => $ad->id,
+                'ad_id' => $ad->id,
                 'vendor_profile_id' => $transaction->vendor_profile_id,
-                'price'             => $transaction->amount,
-                'duration'          => $durationDays,
-                'starts_at'         => now(),
-                'expires_at'        => $durationDays > 0 ? now()->addDays($durationDays) : null,
+                'price' => $transaction->amount,
+                'duration' => $durationDays,
+                'starts_at' => now(),
+                'expires_at' => $durationDays > 0 ? now()->addDays($durationDays) : null,
             ]);
         }
     }
@@ -526,13 +575,13 @@ class PaymentService implements PaymentServiceInterface
             ['vendor_profile_id' => $transaction->vendor_profile_id],
             [
                 'marketplace_id' => $vendor->marketplace_id ?? null,
-                'name'           => $vendor->display_name ?: 'شركة',
-                'logo'           => 'default_partner.png',
-                'website'        => null,
-                'price'          => $transaction->amount,
-                'is_active'      => true,
-                'starts_at'      => now(),
-                'expires_at'     => $durationDays > 0 ? now()->addDays($durationDays) : null,
+                'name' => $vendor->display_name ?: 'شركة',
+                'logo' => 'default_partner.png',
+                'website' => null,
+                'price' => $transaction->amount,
+                'is_active' => true,
+                'starts_at' => now(),
+                'expires_at' => $durationDays > 0 ? now()->addDays($durationDays) : null,
             ]
         );
 
@@ -553,5 +602,74 @@ class PaymentService implements PaymentServiceInterface
                 ['payment_confirmed' => true, 'awaiting_review' => true]
             )),
         ]);
+    }
+
+    private function handleVacantMarketingActivation(object $transaction): void
+    {
+        $order = ! empty($transaction->payable_id)
+            ? MarketingPackageOrder::find($transaction->payable_id)
+            : MarketingPackageOrder::where('transaction_id', $transaction->id)->first();
+
+        if (! $order) {
+            return;
+        }
+
+        $packageCode = $order->package_code instanceof MarketingPackageCode
+            ? $order->package_code
+            : MarketingPackageCode::tryFrom((string) $order->package_code);
+
+        $orderUpdates = [
+            'status' => MarketingOrderStatus::Paid->value,
+        ];
+
+        if ($packageCode === MarketingPackageCode::RentIn7Days) {
+            $orderUpdates['sla_starts_at'] = now();
+            $orderUpdates['sla_deadline_at'] = now()->addDays(7);
+        }
+
+        $order->update($orderUpdates);
+
+        $featuredDays = $packageCode === MarketingPackageCode::VacantBoostPro ? 14 : 7;
+        $ad = Ad::find($order->ad_id);
+        if ($ad) {
+            $ad->update([
+                'is_featured' => true,
+                'featured_until' => now()->addDays($featuredDays),
+            ]);
+        }
+    }
+
+    private function handleRoomContractPaymentActivation(object $transaction): void
+    {
+        $paymentId = ! empty($transaction->payable_id)
+            ? (int) $transaction->payable_id
+            : (int) (json_decode((string) ($transaction->notes ?? ''), true)['contract_payment_id'] ?? 0);
+
+        if ($paymentId <= 0) {
+            return;
+        }
+
+        app(ContractService::class)->markPaymentPaid(
+            paymentId: $paymentId,
+            transactionId: (int) $transaction->id,
+            paidAmount: (float) $transaction->amount,
+        );
+    }
+
+    private function handleB2bInvoiceActivation(object $transaction): void
+    {
+        $invoiceId = ! empty($transaction->payable_id)
+            ? (int) $transaction->payable_id
+            : (int) (json_decode((string) ($transaction->notes ?? ''), true)['corporate_invoice_id'] ?? 0);
+
+        if ($invoiceId <= 0) {
+            return;
+        }
+
+        app(B2bHousingService::class)->markInvoicePaid(
+            invoiceId: $invoiceId,
+            transactionId: (int) $transaction->id,
+            paidAmount: (float) $transaction->amount,
+        );
     }
 }

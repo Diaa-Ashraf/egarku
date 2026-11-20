@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Ads\Schemas;
 
+use App\Enums\AvailabilityStatus;
+use App\Enums\FinishingType;
+use App\Enums\PropertyType;
 use App\Models\Amenity;
 use App\Models\Area;
 use App\Models\Category;
@@ -56,9 +59,8 @@ class AdForm
 
                         Select::make('category_id')
                             ->label('الكاتيجوري')
-                            ->options(fn($get) =>
-                                Category::where('marketplace_id', $get('marketplace_id'))
-                                    ->pluck('name', 'id')
+                            ->options(fn ($get) => Category::where('marketplace_id', $get('marketplace_id'))
+                                ->pluck('name', 'id')
                             )
                             ->required()
                             ->live(),
@@ -68,7 +70,7 @@ class AdForm
                             ->options(
                                 Area::with('city')
                                     ->get()
-                                    ->mapWithKeys(fn($area) => [$area->id => "{$area->city->name} — {$area->name}"])
+                                    ->mapWithKeys(fn ($area) => [$area->id => "{$area->city->name} — {$area->name}"])
                             )
                             ->required()
                             ->searchable(),
@@ -93,10 +95,10 @@ class AdForm
                         Select::make('price_unit')
                             ->label('وحدة السعر')
                             ->options([
-                                'daily'   => 'يومي',
-                                'weekly'  => 'أسبوعي',
+                                'daily' => 'يومي',
+                                'weekly' => 'أسبوعي',
                                 'monthly' => 'شهري',
-                                'yearly'  => 'سنوي',
+                                'yearly' => 'سنوي',
                             ])
                             ->nullable(),
 
@@ -134,10 +136,9 @@ class AdForm
                         CheckboxList::make('amenities')
                             ->label('')
                             ->relationship('amenities', 'name')
-                            ->options(fn($get) =>
-                                Amenity::where('marketplace_id', $get('marketplace_id'))
-                                    ->pluck('name', 'id')
-                                    ->toArray()
+                            ->options(fn ($get) => Amenity::where('marketplace_id', $get('marketplace_id'))
+                                ->pluck('name', 'id')
+                                ->toArray()
                             )
                             ->columns(3)
                             ->gridDirection('row'),
@@ -152,10 +153,9 @@ class AdForm
                             ->schema([
                                 Select::make('field_id')
                                     ->label('الفيلد')
-                                    ->options(fn($get) =>
-                                        MarketplaceField::where('marketplace_id',
-                                            $get('../../marketplace_id')
-                                        )->pluck('name', 'id')
+                                    ->options(fn ($get) => MarketplaceField::where('marketplace_id',
+                                        $get('../../marketplace_id')
+                                    )->pluck('name', 'id')
                                     )
                                     ->required()
                                     ->live(),
@@ -177,10 +177,10 @@ class AdForm
                         Select::make('status')
                             ->label('الحالة')
                             ->options([
-                                'pending'  => 'انتظار',
-                                'active'   => 'نشط',
+                                'pending' => 'انتظار',
+                                'active' => 'نشط',
                                 'rejected' => 'مرفوض',
-                                'expired'  => 'منتهي',
+                                'expired' => 'منتهي',
                             ])
                             ->default('pending')
                             ->required()
@@ -188,7 +188,7 @@ class AdForm
 
                         TextInput::make('rejection_reason')
                             ->label('سبب الرفض')
-                            ->visible(fn($get) => $get('status') === 'rejected')
+                            ->visible(fn ($get) => $get('status') === 'rejected')
                             ->columnSpanFull(),
 
                         DateTimePicker::make('expires_at')
@@ -207,7 +207,7 @@ class AdForm
 
                         DateTimePicker::make('featured_until')
                             ->label('مميز حتى')
-                            ->visible(fn($get) => $get('is_featured')),
+                            ->visible(fn ($get) => $get('is_featured')),
 
                         Toggle::make('is_for_expats')
                             ->label('للمغتربين'),
@@ -236,6 +236,72 @@ class AdForm
                             ->label('خط الطول')
                             ->numeric()
                             ->placeholder('31.3497'),
+                    ]),
+
+                Section::make('مواصفات الوحدة والفلترة الذكية')
+                    ->columns(3)
+                    ->collapsed()
+                    ->components([
+                        Select::make('availability_status')
+                            ->label('حالة التوفر')
+                            ->options(AvailabilityStatus::options())
+                            ->default(AvailabilityStatus::Available->value)
+                            ->required(),
+
+                        Select::make('property_type')
+                            ->label('نوع العقار')
+                            ->options(PropertyType::options())
+                            ->nullable(),
+
+                        Select::make('finishing_type')
+                            ->label('التشطيب')
+                            ->options(FinishingType::options())
+                            ->nullable(),
+
+                        TextInput::make('bedrooms_count')
+                            ->label('عدد الغرف')
+                            ->numeric()
+                            ->minValue(0),
+
+                        TextInput::make('bathrooms_count')
+                            ->label('عدد الحمامات')
+                            ->numeric()
+                            ->minValue(0),
+
+                        TextInput::make('area_sqm')
+                            ->label('المساحة (م2)')
+                            ->numeric()
+                            ->minValue(1),
+
+                        TextInput::make('min_rental_months')
+                            ->label('الحد الأدنى للإيجار (شهور)')
+                            ->numeric()
+                            ->minValue(1),
+
+                        TextInput::make('weekly_price')
+                            ->label('السعر الأسبوعي (ج.م)')
+                            ->numeric()
+                            ->prefix('ج.م'),
+
+                        TextInput::make('share_slug')
+                            ->label('رابط المشاركة المختصر')
+                            ->disabled()
+                            ->dehydrated(false),
+
+                        Toggle::make('is_furnished')
+                            ->label('مفروشة'),
+
+                        Toggle::make('pets_allowed')
+                            ->label('يسمح بالحيوانات الأليفة'),
+
+                        Toggle::make('has_parking')
+                            ->label('موقف سيارة'),
+
+                        Toggle::make('is_b2b_ready')
+                            ->label('جاهز لسكن الشركات (B2B)'),
+
+                        Toggle::make('ownership_verified')
+                            ->label('ملكية موثّقة (مالك مباشر)'),
                     ]),
             ]);
     }

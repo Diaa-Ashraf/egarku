@@ -13,5 +13,5 @@ interface SearchRepositoryInterface
 
     public function getActiveCategories(): Collection;
 
-    public function searchAds(string $keyword, ?int $cityId, ?int $marketplaceId, int $perPage = 20): LengthAwarePaginator;
+    public function searchAds(string $keyword, ?int $cityId, ?int $marketplaceId, int $perPage = 20, array $filters = []): LengthAwarePaginator;
 }

@@ -15,13 +15,38 @@ class PlanRepository implements PlanRepositoryInterface
             return DB::table('plans')
                 ->where('is_active', true)
                 ->select([
-                    'id', 'name', 'price', 'duration_days',
-                    'ad_limit', 'featured_limit',
-                    'has_banner', 'has_analytics', 'has_support',
+                    'id',
+                    'name',
+                    'slug',
+                    'target_audience',
+                    'price',
+                    'duration_days',
+                    'ad_limit',
+                    'featured_limit',
+                    'has_banner',
+                    'has_analytics',
+                    'has_support',
+                    'includes_verified_badge',
+                    'includes_owner_badge',
+                    'matching_leads_limit',
+                    'has_single_player_pro',
+                    'marketing_boost_credits',
+                    'priority_matching_boost',
+                    'features_json',
                     'sort_order',
                 ])
                 ->orderBy('sort_order')
-                ->get();
+                ->get()
+                ->map(static function (object $plan): object {
+                    $plan->includes_verified_badge = (bool) $plan->includes_verified_badge;
+                    $plan->includes_owner_badge = (bool) $plan->includes_owner_badge;
+                    $plan->has_single_player_pro = (bool) $plan->has_single_player_pro;
+                    $plan->features_json = is_string($plan->features_json)
+                        ? (json_decode($plan->features_json, true) ?? [])
+                        : ($plan->features_json ?? []);
+
+                    return $plan;
+                });
         });
     }
 

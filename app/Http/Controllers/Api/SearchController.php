@@ -18,9 +18,12 @@ class SearchController extends Controller
     // GET /api/search?q=شقة+في+اسكندرية&page=1
     public function index(SearchRequest $request)
     {
+        $validated = $request->validated();
+
         $result = $this->searchService->search(
-            query: $request->validated('q'),
-            perPage: 20
+            query: (string) ($validated['q'] ?? ''),
+            perPage: (int) ($validated['per_page'] ?? 20),
+            filters: $validated
         );
 
         return $this->success($result);

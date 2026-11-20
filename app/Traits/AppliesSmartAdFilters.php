@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Traits;
+
+use App\Helpers\StorageUrlHelper;
+use Illuminate\Database\Query\Builder;
+
+trait AppliesSmartAdFilters
+{
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    protected function applySmartFilters(Builder $query, array $filters): void
+    {
+        if (! empty($filters['area_id'])) {
+            $query->where('ads.area_id', (int) $filters['area_id']);
+        }
+
+        if (! empty($filters['area_ids']) && is_array($filters['area_ids'])) {
+            $areaIds = array_values(array_filter(array_map('intval', $filters['area_ids'])));
+            if ($areaIds !== []) {
+                $query->whereIn('ads.area_id', $areaIds);
+            }
+        }
+
+        if (! empty($filters['category_id'])) {
+            $query->where('ads.category_id', (int) $filters['category_id']);
+        }
+
+        if (isset($filters['price_min']) && $filters['price_min'] !== '' && $filters['price_min'] !== null) {
+            $query->where('ads.price', '>=', (float) $filters['price_min']);
+        }
+
+        if (isset($filters['price_max']) && $filters['price_max'] !== '' && $filters['price_max'] !== null) {
+            $query->where('ads.price', '<=', (float) $filters['price_max']);
+        }
+
+        if (! empty($filters['price_unit'])) {
+            $query->where('ads.price_unit', $filters['price_unit']);
+        }
+
+        if (isset($filters['bedrooms']) && $filters['bedrooms'] !== '' && $filters['bedrooms'] !== null) {
+            $query->where('ads.bedrooms_count', (int) $filters['bedrooms']);
+        }
+
+        if (isset($filters['bedrooms_min']) && $filters['bedrooms_min'] !== '' && $filters['bedrooms_min'] !== null) {
+            $query->where('ads.bedrooms_count', '>=', (int) $filters['bedrooms_min']);
+        }
+
+        if (isset($filters['bedrooms_max']) && $filters['bedrooms_max'] !== '' && $filters['bedrooms_max'] !== null) {
+            $query->where('ads.bedrooms_count', '<=', (int) $filters['bedrooms_max']);
+        }
+
+        if (! empty($filters['property_type'])) {
+            if (is_array($filters['property_type'])) {
+                $query->whereIn('ads.property_type', $filters['property_type']);
+            } else {
+                $query->where('ads.property_type', $filters['property_type']);
+            }
+        }
+
+        if (! empty($filters['finishing_type'])) {
+            if (is_array($filters['finishing_type'])) {
+                $query->whereIn('ads.finishing_type', $filters['finishing_type']);
+            } else {
+                $query->where('ads.finishing_type', $filters['finishing_type']);
+            }
+        }
+
+        if (array_key_exists('is_furnished', $filters) && $filters['is_furnished'] !== null && $filters['is_furnished'] !== '') {
+            $isFurnished = filter_var($filters['is_furnished'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($isFurnished !== null) {
+                $query->where('ads.is_furnished', $isFurnished);
+            }
+        }
+
+        if (! empty($filters['move_in_date'])) {
+            $moveInDate = (string) $filters['move_in_date'];
+            $query->where(static function (Builder $q) use ($moveInDate): void {
+                $q->whereNull('ads.available_from')
+                    ->orWhere('ads.available_from', '<=', $moveInDate);
+            });
+        }
+
+        if (! empty($filters['rental_duration_months'])) {
+            $months = (int) $filters['rental_duration_months'];
+            $query->where(static function (Builder $q) use ($months): void {
+                $q->whereNull('ads.min_rental_months')
+                    ->orWhere('ads.min_rental_months', '<=', $months);
+            });
+        }
+
+        if ($this->isTruthyFilter($filters, 'pets_allowed')) {
+            $query->where('ads.pets_allowed', true);
+        }
+
+        if ($this->isTruthyFilter($filters, 'has_parking')) {
+            $query->where('ads.has_parking', true);
+        }
+
+        if ($this->isTruthyFilter($filters, 'direct_owner_only')) {
+            $query->where(static function (Builder $q): void {
+                $q->where('ads.ownership_verified', true)
+                    ->orWhere('vendor_profiles.is_direct_owner_verified', true);
+            });
+        }
+
+        if ($this->isTruthyFilter($filters, 'for_expats') || $this->isTruthyFilter($filters, 'is_for_expats')) {
+            $query->where('ads.is_for_expats', true);
+        }
+
+        if ($this->isTruthyFilter($filters, 'for_students') || $this->isTruthyFilter($filters, 'is_for_students')) {
+            $query->where('ads.is_for_students', true);
+        }
+
+        if ($this->isTruthyFilter($filters, 'b2b_ready') || $this->isTruthyFilter($filters, 'is_b2b_ready')) {
+            $query->where('ads.is_b2b_ready', true);
+        }
+    }
+
+    protected function applySmartSorting(Builder $query, ?string $sort): void
+    {
+        match ($sort) {
+            'price_asc' => $query->orderBy('ads.price'),
+            'price_desc' => $query->orderByDesc('ads.price'),
+            default => $query->orderByDesc('ads.is_featured')->orderByDesc('ads.created_at'),
+        };
+    }
+
+    protected function normalizeAdCardItem(object $item): object
+    {
+        $item->main_image = StorageUrlHelper::url($item->main_image ?? null);
+
+        foreach ([
+            'is_featured',
+            'is_furnished',
+            'pets_allowed',
+            'has_parking',
+            'ownership_verified',
+            'is_direct_owner_verified',
+            'is_b2b_ready',
+            'is_for_expats',
+            'is_for_students',
+        ] as $booleanField) {
+            if (property_exists($item, $booleanField)) {
+                $item->{$booleanField} = (bool) $item->{$booleanField};
+            }
+        }
+
+        return $item;
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function isTruthyFilter(array $filters, string $key): bool
+    {
+        if (! array_key_exists($key, $filters) || $filters[$key] === null || $filters[$key] === '') {
+            return false;
+        }
+
+        return filter_var($filters[$key], FILTER_VALIDATE_BOOLEAN);
+    }
+}

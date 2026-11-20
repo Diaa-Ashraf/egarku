@@ -1,17 +1,75 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Enums\ReviewDirection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Review extends Model
 {
- protected $fillable = ['reviewer_id', 'vendor_profile_id', 'ad_id', 'rating', 'comment', 'is_approved'];
-    protected $casts    = ['is_approved' => 'boolean'];
+    protected $fillable = [
+        'reviewer_id',
+        'vendor_profile_id',
+        'ad_id',
+        'contract_id',
+        'reviewee_id',
+        'review_direction',
+        'rating',
+        'comment',
+        'criteria_scores',
+        'is_verified_deal',
+        'published_at',
+        'is_approved',
+    ];
 
-    public function reviewer()      { return $this->belongsTo(User::class, 'reviewer_id'); }
-    public function vendorProfile() { return $this->belongsTo(VendorProfile::class); }
-    public function ad()            { return $this->belongsTo(Ad::class); }
+    protected $casts = [
+        'review_direction' => ReviewDirection::class,
+        'criteria_scores' => 'array',
+        'is_verified_deal' => 'boolean',
+        'published_at' => 'datetime',
+        'is_approved' => 'boolean',
+    ];
 
-    public function scopeApproved($q) { return $q->where('is_approved', true); }
+    public function reviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewer_id');
+    }
+
+    public function reviewee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reviewee_id');
+    }
+
+    public function vendorProfile(): BelongsTo
+    {
+        return $this->belongsTo(VendorProfile::class);
+    }
+
+    public function ad(): BelongsTo
+    {
+        return $this->belongsTo(Ad::class);
+    }
+
+    public function contract(): BelongsTo
+    {
+        return $this->belongsTo(RentalContract::class, 'contract_id');
+    }
+
+    public function scopeApproved($q)
+    {
+        return $q->where('is_approved', true);
+    }
+
+    public function scopePublished($q)
+    {
+        return $q->where('is_approved', true)->whereNotNull('published_at');
+    }
+
+    public function scopeVerifiedDeal($q)
+    {
+        return $q->where('is_verified_deal', true);
+    }
 }

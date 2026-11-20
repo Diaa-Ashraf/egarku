@@ -2,27 +2,61 @@
 
 namespace App\Http\Requests\Ad;
 
+use App\Enums\FinishingType;
+use App\Enums\PropertyType;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateAdRequest extends FormRequest
 {
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
         return [
-            'title'         => 'sometimes|string|max:255',
-            'description'   => 'sometimes|string|max:5000',
-            'price'         => 'sometimes|numeric|min:0',
-            'price_unit'    => 'nullable|in:daily,weekly,monthly,yearly',
-            'area_id'         => 'sometimes|exists:areas,id',
-            'is_for_expats'   => 'boolean',
+            'title' => 'sometimes|string|max:255',
+            'description' => 'sometimes|string|max:5000',
+            'price' => 'sometimes|numeric|min:0',
+            'weekly_price' => 'nullable|numeric|min:0',
+            'price_unit' => 'nullable|in:daily,weekly,monthly,yearly',
+            'area_id' => 'sometimes|exists:areas,id',
+            'is_for_expats' => 'boolean',
             'is_for_students' => 'boolean',
-            'latitude'        => 'nullable|numeric',
-            'longitude'     => 'nullable|numeric',
-            'address'       => 'nullable|string|max:255',
-            'fields'        => 'nullable|array',
-            'amenities'     => 'nullable|array',
+            'available_from' => 'nullable|date',
+            'available_to' => 'nullable|date|after_or_equal:available_from',
+            'property_type' => ['nullable', Rule::enum(PropertyType::class)],
+            'bedrooms_count' => 'nullable|integer|min:0|max:50',
+            'bathrooms_count' => 'nullable|integer|min:0|max:50',
+            'area_sqm' => 'nullable|integer|min:1|max:50000',
+            'finishing_type' => ['nullable', Rule::enum(FinishingType::class)],
+            'is_furnished' => 'boolean',
+            'min_rental_months' => 'nullable|integer|min:1|max:120',
+            'pets_allowed' => 'boolean',
+            'has_parking' => 'boolean',
+            'is_b2b_ready' => 'boolean',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+            'address' => 'nullable|string|max:255',
+            'fields' => 'nullable|array',
+            'amenities' => 'nullable|array',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'weekly_price.numeric' => 'السعر الأسبوعي يجب أن يكون رقماً',
+            'available_from.date' => 'تاريخ التوفر غير صالح',
+            'available_to.after_or_equal' => 'تاريخ نهاية التوفر يجب أن يكون مساوياً أو بعد تاريخ البداية',
+            'property_type.enum' => 'نوع العقار غير صالح',
+            'finishing_type.enum' => 'نوع التشطيب غير صالح',
+            'bedrooms_count.integer' => 'عدد الغرف يجب أن يكون رقماً صحيحاً',
+            'bathrooms_count.integer' => 'عدد الحمامات يجب أن يكون رقماً صحيحاً',
+            'area_sqm.integer' => 'المساحة يجب أن تكون رقماً صحيحاً',
+            'min_rental_months.integer' => 'الحد الأدنى لمدة الإيجار يجب أن يكون رقماً صحيحاً',
         ];
     }
 }

@@ -3,18 +3,18 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Models\UserNotification as Notification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Laravel\Sanctum\HasApiTokens;
-use App\Models\UserNotification as Notification;
-use App\Models\VendorProfile;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, HasRoles;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable, SoftDeletes;
 
     protected $guard_name = 'web';
 
@@ -40,8 +40,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password'          => 'hashed',
-            'is_expat'          => 'boolean',
+            'password' => 'hashed',
+            'is_expat' => 'boolean',
         ];
     }
 
@@ -84,15 +84,26 @@ class User extends Authenticatable
         return $this->hasMany(Notification::class);
     }
 
+    public function matchProfiles(): HasMany
+    {
+        return $this->hasMany(TenantMatchProfile::class);
+    }
+
+    public function receivedMatchInvitations(): HasMany
+    {
+        return $this->hasMany(AdMatchInvitation::class, 'tenant_id');
+    }
+
     // ── Helpers ───────────────────────────────────────────────
 
     public function getAvatarUrlAttribute(): ?string
     {
-        if (!$this->avatar) {
+        if (! $this->avatar) {
             return null;
         }
         // المسار مخزن كاملاً مع storage/، يحول للـ URL
         $path = str_replace('storage/', '', $this->avatar);
+
         return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
     }
 
@@ -104,6 +115,36 @@ class User extends Authenticatable
     public function hasUnreadNotifications(): bool
     {
         return $this->notifications()->where('is_read', false)->exists();
+    }
+
+    public function creditProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(UserCreditProfile::class, 'user_id');
+    }
+
+    public function creditScoreEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CreditScoreEvent::class, 'user_id');
+    }
+
+    public function roomListings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(RoomListing::class, 'host_user_id');
+    }
+
+    public function roomApplications(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(RoomApplication::class, 'applicant_id');
+    }
+
+    public function receivedReviews(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Review::class, 'reviewee_id');
+    }
+
+    public function corporateAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CorporateAccount::class, 'owner_user_id');
     }
 
     protected static function booted(): void

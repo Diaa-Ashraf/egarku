@@ -22,10 +22,12 @@ class DatabaseSeeder extends Seeder
         //     'email' => 'test@example.com',
         // ]);
 
-            $this->call([
-                EgyptLoacationSeeder::class,
-                AdminSeeder::class,
-                RoleSeeder::class,
-            ]);
+        $this->call([
+            EgyptLoacationSeeder::class,
+            AdminSeeder::class,
+            RoleSeeder::class,
+            FeatureFlagSeeder::class,
+            BusinessPlanSeeder::class,
+        ]);
     }
 }

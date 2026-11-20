@@ -21,10 +21,10 @@ class AdRepository implements AdRepositoryInterface
                 'marketplace:id,name,slug',
                 'amenities:id,marketplace_id,name,icon',
                 'fieldValues.field:id,marketplace_id,key,name,type',
-                'vendorProfile:id,user_id,marketplace_id,display_name,company_name,whatsapp,work_phone,bio,avg_rating,reviews_count,is_verified,vendor_type',
+                'vendorProfile:id,user_id,marketplace_id,display_name,company_name,whatsapp,work_phone,bio,avg_rating,reviews_count,is_verified,vendor_type,advertiser_role,is_direct_owner_verified,verification_level',
                 'vendorProfile.user:id,name,avatar,created_at',
                 'user:id,name,avatar,phone,created_at',
-                'reviews' => fn($q) => $q->where('is_approved', true)->with('reviewer:id,name,avatar')->latest(),
+                'reviews' => fn ($q) => $q->where('is_approved', true)->with('reviewer:id,name,avatar')->latest(),
             ])
             ->first();
     }
@@ -38,6 +38,7 @@ class AdRepository implements AdRepositoryInterface
     {
         $ad = Ad::findOrFail($id);
         $ad->update($data);
+
         return $ad->fresh();
     }
 

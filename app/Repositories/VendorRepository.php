@@ -23,6 +23,7 @@ class VendorRepository implements VendorRepositoryInterface
                 'user_id',
                 'marketplace_id',
                 'vendor_type',
+                'advertiser_role',
                 'display_name',
                 'company_name',
                 'work_phone',
@@ -30,7 +31,10 @@ class VendorRepository implements VendorRepositoryInterface
                 'bio',
                 'website',
                 'is_verified',
+                'is_direct_owner_verified',
+                'owner_verified_at',
                 'verification_status',
+                'verification_level',
                 'avg_rating',
                 'reviews_count',
                 'created_at',
@@ -42,7 +46,24 @@ class VendorRepository implements VendorRepositoryInterface
     {
         return VendorProfile::where('user_id', $userId)
             ->with(['marketplace:id,name,slug', 'activeSubscription.plan'])
-            ->select(['id', 'user_id', 'marketplace_id', 'vendor_type', 'display_name', 'company_name', 'work_phone', 'whatsapp', 'bio', 'website', 'is_verified', 'verification_status'])
+            ->select([
+                'id',
+                'user_id',
+                'marketplace_id',
+                'vendor_type',
+                'advertiser_role',
+                'display_name',
+                'company_name',
+                'work_phone',
+                'whatsapp',
+                'bio',
+                'website',
+                'is_verified',
+                'is_direct_owner_verified',
+                'owner_verified_at',
+                'verification_status',
+                'verification_level',
+            ])
             ->first();
     }
 
@@ -50,6 +71,7 @@ class VendorRepository implements VendorRepositoryInterface
     {
         $vendor = VendorProfile::findOrFail($id);
         $vendor->update($data);
+
         return $vendor->fresh();
     }
 
@@ -70,9 +92,12 @@ class VendorRepository implements VendorRepositoryInterface
             ->select([
                 'ads.id',
                 'ads.title',
+                'ads.share_slug',
                 'ads.price',
                 'ads.price_unit',
                 'ads.is_featured',
+                'ads.ownership_verified',
+                'ads.availability_status',
                 'ads.created_at',
                 'areas.name as area_name',
                 'cities.name as city_name',
@@ -82,35 +107,35 @@ class VendorRepository implements VendorRepositoryInterface
             ]);
 
         // فلترة المدينة
-        if (!empty($filters['city_id'])) {
+        if (! empty($filters['city_id'])) {
             $query->where('cities.id', $filters['city_id']);
         }
 
         // فلترة المنطقة
-        if (!empty($filters['area_id'])) {
+        if (! empty($filters['area_id'])) {
             $query->where('ads.area_id', $filters['area_id']);
         }
 
         // فلترة التصنيف / نوع العقار
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('ads.category_id', $filters['category_id']);
         }
 
         // فلترة نظام الإيجار (يومي، شهري، سنوي...)
-        if (!empty($filters['price_unit'])) {
+        if (! empty($filters['price_unit'])) {
             $query->where('ads.price_unit', $filters['price_unit']);
         }
 
         // فلترة نطاق السعر
-        if (!empty($filters['price_min'])) {
+        if (! empty($filters['price_min'])) {
             $query->where('ads.price', '>=', $filters['price_min']);
         }
-        if (!empty($filters['price_max'])) {
+        if (! empty($filters['price_max'])) {
             $query->where('ads.price', '<=', $filters['price_max']);
         }
 
         // فلاتر الحقول الإضافية (مثل: غرف النوم، المساحة، نوع الفرش)
-        if (!empty($filters['fields']) && is_array($filters['fields'])) {
+        if (! empty($filters['fields']) && is_array($filters['fields'])) {
             foreach ($filters['fields'] as $key => $value) {
                 $query->whereExists(function ($q) use ($key, $value) {
                     $q->select(DB::raw(1))
@@ -126,10 +151,10 @@ class VendorRepository implements VendorRepositoryInterface
         // الترتيب
         $sort = $filters['sort'] ?? 'latest';
         match ($sort) {
-            'price_asc'   => $query->orderBy('ads.price'),
-            'price_desc'  => $query->orderByDesc('ads.price'),
+            'price_asc' => $query->orderBy('ads.price'),
+            'price_desc' => $query->orderByDesc('ads.price'),
             'most_viewed' => $query->orderByDesc('ads.views_count'),
-            default       => $query->orderByDesc('ads.is_featured')->orderByDesc('ads.created_at'),
+            default => $query->orderByDesc('ads.is_featured')->orderByDesc('ads.created_at'),
         };
 
         $result = $query->paginate(12);
@@ -137,6 +162,8 @@ class VendorRepository implements VendorRepositoryInterface
         // تحويل صور الإعلانات
         collect($result->items())->transform(function ($item) {
             $item->main_image = StorageUrlHelper::url($item->main_image);
+            $item->ownership_verified = (bool) $item->ownership_verified;
+
             return $item;
         });
 

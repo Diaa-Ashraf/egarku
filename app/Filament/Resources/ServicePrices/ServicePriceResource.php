@@ -5,7 +5,6 @@ namespace App\Filament\Resources\ServicePrices;
 use App\Filament\Resources\ServicePrices\Pages\ManageServicePrices;
 use App\Models\ServicePrice;
 use BackedEnum;
-use UnitEnum;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -14,19 +13,25 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use UnitEnum;
 
 class ServicePriceResource extends Resource
 {
     protected static ?string $model = ServicePrice::class;
+
     protected static ?string $navigationLabel = 'أسعار الخدمات';
+
     protected static ?string $modelLabel = 'خدمة';
+
     protected static ?string $pluralModelLabel = 'أسعار الخدمات';
+
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-currency-dollar';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعداد';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
     protected static ?string $recordTitleAttribute = 'service_type';
 
     public static function form(Schema $schema): Schema
@@ -36,9 +41,10 @@ class ServicePriceResource extends Resource
                 \Filament\Forms\Components\Select::make('service_type')
                     ->label('نوع الخدمة')
                     ->options([
-                        'feature_ad'      => 'تمييز إعلان',
+                        'feature_ad' => 'تمييز إعلان',
                         'feature_company' => 'تمييز شركة',
-                        'add_banner'      => 'إضافة بانر',
+                        'add_banner' => 'إضافة بانر',
+                        'vacant_marketing' => 'باقة تسويق وتأجير الوحدة الفاضية',
                     ])
                     ->required(),
                 TextInput::make('duration_days')
@@ -67,10 +73,11 @@ class ServicePriceResource extends Resource
                 TextColumn::make('service_type')
                     ->label('الخدمة')
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'feature_ad'      => 'تمييز إعلان',
+                        'feature_ad' => 'تمييز إعلان',
                         'feature_company' => 'تمييز شركة',
-                        'add_banner'      => 'إضافة بانر',
-                        default           => $state,
+                        'add_banner' => 'إضافة بانر',
+                        'vacant_marketing' => 'باقة تسويق وتأجير الوحدة الفاضية',
+                        default => $state,
                     })
                     ->searchable(),
                 TextColumn::make('duration_days')

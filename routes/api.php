@@ -1,29 +1,43 @@
 <?php
 
+use App\Http\Controllers\Api\AdController;
+use App\Http\Controllers\Api\AdReportController;
+use App\Http\Controllers\Api\B2bHousingController;
+use App\Http\Controllers\Api\ChatController;
+use App\Http\Controllers\Api\ContractController;
+use App\Http\Controllers\Api\ContractReviewController;
+use App\Http\Controllers\Api\CreditScoreController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\FeatureConfigController;
+use App\Http\Controllers\Api\FeaturedAdsController;
+use App\Http\Controllers\Api\HomeController;
+use App\Http\Controllers\Api\LocationController;
+use App\Http\Controllers\Api\MarketingOrderController;
+use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MatchingController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\Phase2\DepositEscrowController;
+use App\Http\Controllers\Api\Phase2\GuaranteedRentController;
+use App\Http\Controllers\Api\Phase2\LeaseTransferController;
+use App\Http\Controllers\Api\Phase2\ManagedPropertyController;
+use App\Http\Controllers\Api\RoomRentalController;
+use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\ServiceController;
+use App\Http\Controllers\Api\SinglePlayerController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VendorController;
+use App\Http\Controllers\Api\VerificationRequestController;
 use App\Http\Controllers\AuthUserController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\{
-    HomeController,
-    MarketplaceController,
-    LocationController,
-    AdController,
-    VendorController,
-    UserController,
-    DashboardController,
-    PaymentController,
-    ServiceController,
-    NotificationController,
-    FeaturedAdsController,
-    SearchController,
-    ChatController,
-};
 
 // ── Public ───────────────────────────────────────────────────
+Route::get('/config/features', [FeatureConfigController::class, 'index']);
+Route::post('/waitlist', [FeatureConfigController::class, 'joinWaitlist']);
 Route::prefix('auth')->group(function () {
-    Route::post('/register',          [AuthUserController::class, 'register']);
-    Route::post('/login',             [AuthUserController::class, 'login']);
+    Route::post('/register', [AuthUserController::class, 'register']);
+    Route::post('/login', [AuthUserController::class, 'login']);
 });
-
 
 // ── Protected ────────────────────────────────────────────────
 Route::middleware('auth:sanctum')->group(function () {
@@ -31,54 +45,152 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/subscribe', [PaymentController::class, 'subscribe']);
     Route::post('/services/purchase', [ServiceController::class, 'purchase']);
 
-    Route::get('/notifications',              [NotificationController::class, 'index']);
+    Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
-    Route::post('/notifications/read-all',    [NotificationController::class, 'markAllRead']);
-    Route::post('/notifications/{id}/read',   [NotificationController::class, 'markRead']);
-    Route::delete('/notifications/{id}',      [NotificationController::class, 'destroy']);
-
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead']);
+    Route::delete('/notifications/{id}', [NotificationController::class, 'destroy']);
 
     Route::prefix('auth')->group(function () {
-        Route::post('/logout',        [AuthUserController::class, 'logout']);
-        Route::get('/me',             [AuthUserController::class, 'me']);
+        Route::post('/logout', [AuthUserController::class, 'logout']);
+        Route::get('/me', [AuthUserController::class, 'me']);
     });
-    Route::post('/ads',               [AdController::class, 'store']);
-    Route::get('/ads/saved-ads',      [AdController::class, 'savedAds']);
-    Route::post('/ads/{id}/contact',  [AdController::class, 'contact']);
-    Route::post('/ads/{id}/save',     [AdController::class, 'save']);
-    Route::get('/ads/{id}',           [AdController::class, 'show']);
-    Route::put('/ads/{id}',           [AdController::class, 'update']);
-    Route::delete('/ads/{id}',        [AdController::class, 'destroy']);
-    Route::put('/vendor/profile',     [VendorController::class, 'update']);
-    Route::get('/user/profile',       [UserController::class, 'profile']);
-    Route::put('/user/profile',       [UserController::class, 'updateProfile']);
-    Route::put('/user/password',      [UserController::class, 'updatePassword']);
-    Route::post('/user/avatar',       [UserController::class, 'updateAvatar']);
-    Route::delete('/user/account',    [UserController::class, 'deleteAccount']);
-    Route::post('/chat/vendor',       [ChatController::class, 'vendorAnalytics'])->middleware('permission:chat.vendor');
+    Route::post('/ads', [AdController::class, 'store']);
+    Route::get('/ads/saved-ads', [AdController::class, 'savedAds']);
+    Route::post('/ads/{id}/contact', [AdController::class, 'contact']);
+    Route::post('/ads/{id}/save', [AdController::class, 'save']);
+    Route::post('/ads/{id}/report', [AdReportController::class, 'store']);
+    Route::get('/ads/{id}', [AdController::class, 'show']);
+    Route::put('/ads/{id}', [AdController::class, 'update']);
+    Route::delete('/ads/{id}', [AdController::class, 'destroy']);
+    Route::put('/vendor/profile', [VendorController::class, 'update']);
+    Route::get('/vendor/verification-requests', [VerificationRequestController::class, 'index']);
+    Route::post('/vendor/verification-requests', [VerificationRequestController::class, 'store']);
+    Route::get('/user/profile', [UserController::class, 'profile']);
+    Route::put('/user/profile', [UserController::class, 'updateProfile']);
+    Route::put('/user/password', [UserController::class, 'updatePassword']);
+    Route::post('/user/avatar', [UserController::class, 'updateAvatar']);
+    Route::delete('/user/account', [UserController::class, 'deleteAccount']);
+    Route::post('/chat/vendor', [ChatController::class, 'vendorAnalytics'])->middleware('permission:chat.vendor');
 });
 Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
-    Route::get('/stats',              [DashboardController::class, 'stats']);
-    Route::get('/ads',                [DashboardController::class, 'myAds']);
-    Route::get('/subscription',       [DashboardController::class, 'subscription']);
-    Route::get('/transactions',       [DashboardController::class, 'transactions']);
-    Route::get('/interactions',       [DashboardController::class, 'interactions']);
-    Route::get('/analytics',          [DashboardController::class, 'analytics']);
-    Route::get('/reviews',            [DashboardController::class, 'reviews']);
+    Route::get('/stats', [DashboardController::class, 'stats']);
+    Route::get('/ads', [DashboardController::class, 'myAds']);
+    Route::get('/subscription', [DashboardController::class, 'subscription']);
+    Route::get('/transactions', [DashboardController::class, 'transactions']);
+    Route::get('/interactions', [DashboardController::class, 'interactions']);
+    Route::get('/analytics', [DashboardController::class, 'analytics']);
+    Route::get('/reviews', [DashboardController::class, 'reviews']);
 });
 
-Route::get('/home',                   [HomeController::class, 'index']);
-Route::get('/ads/{id}',               [AdController::class, 'show']);
-Route::get('/marketplaces',               [MarketplaceController::class, 'index']);
-Route::get('/marketplace/{slug}',     [MarketplaceController::class, 'show']);
+Route::middleware(['auth:sanctum', 'feature:smart_matching'])->group(function () {
+    Route::apiResource('/matching/profiles', MatchingController::class)->only(['index', 'store', 'show', 'update', 'destroy']);
+    Route::get('/matching/profiles/{id}/matches', [MatchingController::class, 'matches']);
+    Route::post('/matching/parse-prompt', [MatchingController::class, 'parsePrompt']);
+    Route::get('/matching/invitations', [MatchingController::class, 'invitations']);
+    Route::patch('/matching/invitations/{id}/respond', [MatchingController::class, 'respondInvitation']);
+    Route::get('/dashboard/ads/{id}/matching-tenants', [MatchingController::class, 'matchingTenants']);
+    Route::post('/dashboard/ads/{id}/invite-tenant', [MatchingController::class, 'inviteTenant']);
+});
+
+Route::middleware(['auth:sanctum', 'feature:single_player_mode'])->group(function () {
+    Route::patch('/dashboard/ads/{id}/availability', [SinglePlayerController::class, 'updateAvailability']);
+    Route::get('/dashboard/ads/{id}/share-kit', [SinglePlayerController::class, 'shareKit']);
+});
+
+Route::middleware('feature:vacant_marketing')->group(function () {
+    Route::get('/marketing-orders/catalog', [MarketingOrderController::class, 'catalog']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/marketing-orders', [MarketingOrderController::class, 'store']);
+        Route::get('/dashboard/marketing-orders', [MarketingOrderController::class, 'index']);
+        Route::get('/dashboard/marketing-orders/{id}', [MarketingOrderController::class, 'show']);
+    });
+});
+
+Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show']);
+
+Route::middleware('feature:room_rental')->group(function () {
+    Route::get('/rooms', [RoomRentalController::class, 'index']);
+    Route::get('/rooms/{id}', [RoomRentalController::class, 'show']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/rooms', [RoomRentalController::class, 'store']);
+        Route::post('/rooms/{id}/apply', [RoomRentalController::class, 'apply']);
+        Route::get('/rooms/applications/my', [RoomRentalController::class, 'myApplications']);
+        Route::get('/dashboard/rooms/applications', [RoomRentalController::class, 'hostApplications']);
+        Route::post('/dashboard/rooms/applications/{id}/accept', [RoomRentalController::class, 'accept']);
+        Route::post('/dashboard/rooms/applications/{id}/reject', [RoomRentalController::class, 'reject']);
+        Route::post('/rooms/payments/{paymentId}/pay', [RoomRentalController::class, 'pay']);
+    });
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/contracts', [ContractController::class, 'index']);
+    Route::get('/contracts/{id}', [ContractController::class, 'show']);
+    Route::post('/contracts/{id}/sign', [ContractController::class, 'sign']);
+    Route::post('/contracts/{id}/complete', [ContractController::class, 'complete']);
+    Route::post('/contract-payments/{paymentId}/mark-paid', [ContractController::class, 'markPaymentPaid']);
+
+    Route::post('/contracts/{id}/reviews', [ContractReviewController::class, 'store']);
+    Route::get('/contracts/{id}/reviews', [ContractReviewController::class, 'contractReviews']);
+});
+
+Route::get('/users/{userId}/reviews', [ContractReviewController::class, 'userReviews']);
+
+Route::middleware(['auth:sanctum', 'feature:credit_score'])->group(function () {
+    Route::get('/credit-score/me', [CreditScoreController::class, 'me']);
+    Route::get('/tenants/{userId}/trust-profile', [CreditScoreController::class, 'trustProfile']);
+});
+
+Route::middleware(['auth:sanctum', 'feature:b2b_housing'])->prefix('b2b')->group(function () {
+    Route::get('/accounts', [B2bHousingController::class, 'myAccounts']);
+    Route::post('/accounts', [B2bHousingController::class, 'registerCompany']);
+    Route::post('/requests', [B2bHousingController::class, 'storeRequest']);
+    Route::get('/accounts/{accountId}/requests', [B2bHousingController::class, 'requests']);
+    Route::get('/accounts/{accountId}/invoices', [B2bHousingController::class, 'invoices']);
+    Route::get('/invoices/{invoiceId}', [B2bHousingController::class, 'showInvoice']);
+    Route::post('/invoices/{invoiceId}/pay', [B2bHousingController::class, 'payInvoice']);
+});
+
+Route::prefix('phase2')->middleware('auth:sanctum')->group(function () {
+    Route::middleware('feature:guaranteed_rent')->prefix('guaranteed-rent')->group(function () {
+        Route::get('/enquiries', [GuaranteedRentController::class, 'index']);
+        Route::post('/enquiries', [GuaranteedRentController::class, 'store']);
+        Route::post('/enquiries/{id}/accept', [GuaranteedRentController::class, 'accept']);
+    });
+
+    Route::middleware('feature:lease_transfer')->prefix('lease-transfers')->group(function () {
+        Route::get('/', [LeaseTransferController::class, 'index']);
+        Route::post('/', [LeaseTransferController::class, 'store']);
+        Route::post('/{id}/request', [LeaseTransferController::class, 'requestTransfer']);
+        Route::post('/{id}/complete', [LeaseTransferController::class, 'complete']);
+    });
+
+    Route::middleware('feature:deposit_escrow')->prefix('deposit-escrow')->group(function () {
+        Route::post('/', [DepositEscrowController::class, 'store']);
+        Route::post('/{id}/fund', [DepositEscrowController::class, 'fund']);
+        Route::post('/{id}/inspection', [DepositEscrowController::class, 'inspection']);
+    });
+
+    Route::middleware('feature:managed_furnished')->prefix('managed-properties')->group(function () {
+        Route::get('/', [ManagedPropertyController::class, 'index']);
+        Route::post('/', [ManagedPropertyController::class, 'store']);
+        Route::get('/{id}', [ManagedPropertyController::class, 'show']);
+    });
+});
+Route::get('/home', [HomeController::class, 'index']);
+Route::get('/ads/{id}', [AdController::class, 'show']);
+Route::get('/marketplaces', [MarketplaceController::class, 'index']);
+Route::get('/marketplace/{slug}', [MarketplaceController::class, 'show']);
 Route::get('/marketplace/{slug}/ads', [MarketplaceController::class, 'ads']);
-Route::get('/cities',                 [LocationController::class, 'cities']);
-Route::get('/cities/{cityId}/areas',  [LocationController::class, 'areas']);
-Route::get('/vendors/{id}',           [VendorController::class, 'show']);
+Route::get('/cities', [LocationController::class, 'cities']);
+Route::get('/cities/{cityId}/areas', [LocationController::class, 'areas']);
+Route::get('/vendors/{id}', [VendorController::class, 'show']);
 Route::get('/plans', [PaymentController::class, 'plans']);
 Route::get('/services/pricing', [ServiceController::class, 'pricing']);
 Route::post('/payment/paymob/callback', [PaymentController::class, 'paymobCallback']);
-Route::post('/payment/fawry/callback',  [PaymentController::class, 'fawryCallback']);
+Route::post('/payment/fawry/callback', [PaymentController::class, 'fawryCallback']);
 Route::get('/featured-ads', [FeaturedAdsController::class, 'index']);
-Route::get('/search',       [SearchController::class, 'index']);
-Route::post('/chat',        [ChatController::class, 'search']);
+Route::get('/search', [SearchController::class, 'index']);
+Route::post('/chat', [ChatController::class, 'search']);

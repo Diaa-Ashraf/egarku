@@ -11,27 +11,38 @@ class SearchService implements SearchServiceInterface
         private SearchRepositoryInterface $searchRepository
     ) {}
 
-    public function search(string $query, int $perPage = 20): array
+    public function search(string $query, int $perPage = 20, array $filters = []): array
     {
         $rawQuery = trim($query);
-        $normalizedQuery = $this->normalizeArabic($rawQuery);
+        $normalizedQuery = $rawQuery !== '' ? $this->normalizeArabic($rawQuery) : '';
 
         $marketplaces = $this->searchRepository->getActiveMarketplaces();
-        $cities       = $this->searchRepository->getActiveCities();
-        $categories   = $this->searchRepository->getActiveCategories();
+        $cities = $this->searchRepository->getActiveCities();
+        $categories = $this->searchRepository->getActiveCategories();
 
         // 1. استخراج المدينة وتصفية الكلمات
-        [$detectedCity, $cleanQuery] = $this->extractCity($normalizedQuery, $rawQuery, $cities);
+        [$detectedCity, $cleanQuery] = $rawQuery !== ''
+            ? $this->extractCity($normalizedQuery, $rawQuery, $cities)
+            : [null, ''];
 
         // 2. فحص تطابق الكلمات مع سوق معين واستخراج السوق من الكلمات
-        [$matchedMarketplace, $keywordForAds] = $this->extractMarketplace($cleanQuery, $marketplaces);
+        [$matchedMarketplace, $keywordForAds] = $cleanQuery !== ''
+            ? $this->extractMarketplace($cleanQuery, $marketplaces)
+            : [null, ''];
 
-        // 3. تحديد بارامترات الاستعلام
-        $cityId = $detectedCity?->id;
-        $marketplaceId = $matchedMarketplace?->id;
+        // 3. تحديد بارامترات الاستعلام (الفلاتر الصريحة تتجاوز الاستنتاج التلقائي)
+        $cityId = isset($filters['city_id']) ? (int) $filters['city_id'] : $detectedCity?->id;
+        $marketplaceId = isset($filters['marketplace_id']) ? (int) $filters['marketplace_id'] : $matchedMarketplace?->id;
+
+        if (! $detectedCity && $cityId) {
+            $detectedCity = $cities->firstWhere('id', $cityId);
+        }
+        if (! $matchedMarketplace && $marketplaceId) {
+            $matchedMarketplace = $marketplaces->firstWhere('id', $marketplaceId);
+        }
 
         // 4. تنفيذ البحث عن الإعلانات
-        $adsPaginator = $this->searchRepository->searchAds($keywordForAds, $cityId, $marketplaceId, $perPage);
+        $adsPaginator = $this->searchRepository->searchAds($keywordForAds, $cityId, $marketplaceId, $perPage, $filters);
         $adsItems = $adsPaginator->items();
 
         // 5. اكتشاف السوق المقترح:
@@ -43,8 +54,8 @@ class SearchService implements SearchServiceInterface
             $suggestedMarketplace = $matchedMarketplace;
         } else {
             $suggestedMarketplace = $this->findMarketplaceFromCategories($cleanQuery, $categories, $marketplaces);
-            
-            if (!$suggestedMarketplace && !empty($adsItems)) {
+
+            if (! $suggestedMarketplace && ! empty($adsItems)) {
                 $suggestedMarketplace = $this->inferMarketplaceFromAds($adsItems, $marketplaces);
             }
         }
@@ -52,26 +63,26 @@ class SearchService implements SearchServiceInterface
         $suggestedMarketplaceData = null;
         if ($suggestedMarketplace) {
             $suggestedMarketplaceData = [
-                'id'   => $suggestedMarketplace->id,
+                'id' => $suggestedMarketplace->id,
                 'name' => $suggestedMarketplace->name,
                 'slug' => $suggestedMarketplace->slug,
                 'icon' => $suggestedMarketplace->icon,
-                'url'  => "/marketplace/{$suggestedMarketplace->slug}",
+                'url' => "/marketplace/{$suggestedMarketplace->slug}",
             ];
         }
 
         return [
-            'suggested_marketplace'  => $suggestedMarketplaceData,
-            'ads'                    => $adsItems,
-            'meta'                   => [
-                'total'        => $adsPaginator->total(),
+            'suggested_marketplace' => $suggestedMarketplaceData,
+            'ads' => $adsItems,
+            'meta' => [
+                'total' => $adsPaginator->total(),
                 'current_page' => $adsPaginator->currentPage(),
-                'last_page'    => $adsPaginator->lastPage(),
-                'per_page'     => $adsPaginator->perPage(),
+                'last_page' => $adsPaginator->lastPage(),
+                'per_page' => $adsPaginator->perPage(),
             ],
             'suggested_marketplaces' => $adsPaginator->isEmpty() ? $marketplaces : [],
-            'detected_city'          => $detectedCity ? ['id' => $detectedCity->id, 'name' => $detectedCity->name] : null,
-            'clean_query'            => !empty($keywordForAds) ? $keywordForAds : $rawQuery,
+            'detected_city' => $detectedCity ? ['id' => $detectedCity->id, 'name' => $detectedCity->name] : null,
+            'clean_query' => ! empty($keywordForAds) ? $keywordForAds : $rawQuery,
         ];
     }
 
@@ -84,13 +95,14 @@ class SearchService implements SearchServiceInterface
             $normCity = $this->normalizeArabic($city->name);
             $stemCity = preg_replace('/^ال/', '', $normCity);
 
-            if (str_contains($normalizedQuery, $normCity) || (!empty($stemCity) && str_contains($normalizedQuery, $stemCity))) {
+            if (str_contains($normalizedQuery, $normCity) || (! empty($stemCity) && str_contains($normalizedQuery, $stemCity))) {
                 $detectedCity = $city;
                 // إزالة اسم المدينة وحروف الجر الملتصقة بها
                 $cleanWords = array_filter($cleanWords, function ($word) use ($normCity, $stemCity) {
                     $normWord = $this->normalizeArabic($word);
                     $cleanWord = preg_replace('/^(في|بـ|ب|من|عن|ال)/u', '', $normWord);
-                    return !in_array($normWord, ['في', 'ب', 'من', 'عن'])
+
+                    return ! in_array($normWord, ['في', 'ب', 'من', 'عن'])
                         && $normWord !== $normCity
                         && $cleanWord !== $stemCity;
                 });
@@ -118,6 +130,7 @@ class SearchService implements SearchServiceInterface
                 // تنقية الكلمات من اسم السوق
                 $words = array_filter($words, function ($word) use ($normName, $slug) {
                     $normWord = $this->normalizeArabic($word);
+
                     return $normWord !== $normName && strtolower($word) !== $slug;
                 });
                 break;
@@ -138,14 +151,14 @@ class SearchService implements SearchServiceInterface
 
         foreach ($categories as $category) {
             $normCatName = $this->normalizeArabic($category->name);
-            $catSlug     = strtolower($category->slug);
+            $catSlug = strtolower($category->slug);
 
             $matched = false;
             if (str_contains($normQuery, $normCatName) || str_contains($normCatName, $normQuery)) {
                 $matched = true;
             }
 
-            if (!$matched) {
+            if (! $matched) {
                 foreach ($words as $word) {
                     if (mb_strlen($word) >= 3 && (str_contains($normCatName, $word) || str_contains($word, $normCatName) || str_contains($catSlug, $word))) {
                         $matched = true;
@@ -173,6 +186,7 @@ class SearchService implements SearchServiceInterface
         arsort($counts);
 
         $mostFrequentId = array_key_first($counts);
+
         return $marketplaces->firstWhere('id', $mostFrequentId);
     }
 
@@ -183,6 +197,7 @@ class SearchService implements SearchServiceInterface
         $text = preg_replace('/[ة]/u', 'ه', $text);
         $text = preg_replace('/[ى]/u', 'ي', $text);
         $text = preg_replace('/[ًٌٍَُِّْ]/u', '', $text);
+
         return trim($text);
     }
 }
