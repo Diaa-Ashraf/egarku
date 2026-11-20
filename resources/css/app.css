@@ -4,8 +4,42 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../**/*.jsx';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Cairo', ui-sans-serif, system-ui, sans-serif;
+
+    --color-brand-primary: #0F5132;
+    --color-brand-primary-hover: #0B3E26;
+    --color-brand-primary-soft: #E8F5EE;
+    --color-brand-accent: #D97706;
+    --color-brand-accent-hover: #B45309;
+    --color-brand-accent-soft: #FEF3C7;
+    --color-surface-bg: #FAF9F6;
+    --color-surface-card: #FFFFFF;
+    --color-surface-border: #E5E7EB;
+    --color-ink-primary: #18181B;
+    --color-ink-secondary: #52525B;
+    --color-ink-muted: #71717A;
+}
+
+@layer base {
+    html {
+        direction: rtl;
+        font-family: var(--font-sans);
+        background-color: var(--color-surface-bg);
+        color: var(--color-ink-primary);
+        -webkit-font-smoothing: antialiased;
+        scroll-behavior: smooth;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
 }
