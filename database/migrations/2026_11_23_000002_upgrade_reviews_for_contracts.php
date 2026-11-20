@@ -11,6 +11,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('reviews', function (Blueprint $table): void {
+            $table->index('reviewer_id');
+        });
+
+        Schema::table('reviews', function (Blueprint $table): void {
             $table->dropUnique(['reviewer_id', 'vendor_profile_id', 'ad_id']);
         });
 

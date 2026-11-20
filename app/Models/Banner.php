@@ -22,24 +22,28 @@ class Banner extends Model
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
-        'starts_at'  => 'datetime',
+        'is_active' => 'boolean',
+        'starts_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
+
     protected $appends = ['image_url'];
 
     public function marketplace()
     {
         return $this->belongsTo(Marketplace::class);
     }
+
     public function vendorProfile()
     {
         return $this->belongsTo(VendorProfile::class);
     }
+
     public function city()
     {
         return $this->belongsTo(City::class);
     }
+
     public function transactions()
     {
         return $this->hasMany(Transaction::class);
@@ -47,9 +51,10 @@ class Banner extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (!$this->image) {
+        if (! $this->image) {
             return null;
         }
+
         return \Illuminate\Support\Facades\Storage::disk('public')->url($this->image);
     }
 
@@ -57,6 +62,7 @@ class Banner extends Model
     {
         return $q->where('is_active', true)->where('expires_at', '>', now());
     }
+
     public function scopeInPosition($q, string $p)
     {
         return $q->where('position', $p);
@@ -65,11 +71,33 @@ class Banner extends Model
     protected static function booted(): void
     {
         $clearBannerCache = function (Banner $banner) {
-            \Illuminate\Support\Facades\Cache::forget("banners_{$banner->position}_{$banner->marketplace_id}");
-            \Illuminate\Support\Facades\Cache::forget("banner_middle_{$banner->marketplace_id}");
+            // مسح كاش الصفحة الرئيسية (أعلى ووسط)
             \Illuminate\Support\Facades\Cache::forget('banners_homepage_top_');
-            if ($banner->city_id) {
-                \Illuminate\Support\Facades\Cache::forget("banners_homepage_top_{$banner->city_id}");
+            \Illuminate\Support\Facades\Cache::forget('banners_homepage_mid_');
+
+            // مسح كاش كل المحافظات
+            $cityIds = \App\Models\City::pluck('id');
+            foreach ($cityIds as $cid) {
+                \Illuminate\Support\Facades\Cache::forget("banners_homepage_top_{$cid}");
+                \Illuminate\Support\Facades\Cache::forget("banners_homepage_mid_{$cid}");
+            }
+
+            // مسح كاش الأسواق
+            $positions = ['homepage_top', 'homepage_mid', 'search_page', 'sidebar'];
+            $marketplaceIds = \App\Models\Marketplace::pluck('id');
+
+            foreach ($marketplaceIds as $mid) {
+                foreach ($positions as $pos) {
+                    \Illuminate\Support\Facades\Cache::forget("banners_{$pos}_{$mid}");
+                }
+                \Illuminate\Support\Facades\Cache::forget("banner_middle_{$mid}");
+            }
+
+            if ($banner->marketplace_id) {
+                foreach ($positions as $pos) {
+                    \Illuminate\Support\Facades\Cache::forget("banners_{$pos}_{$banner->marketplace_id}");
+                }
+                \Illuminate\Support\Facades\Cache::forget("banner_middle_{$banner->marketplace_id}");
             }
         };
 

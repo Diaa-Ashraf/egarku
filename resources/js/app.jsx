@@ -1,6 +1,6 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { AppProvider } from './contexts/AppContext';
 import MainLayout from './layouts/MainLayout';
@@ -21,6 +21,16 @@ const Phase2WaitlistPage = lazy(() => import('./pages/features/Phase2WaitlistPag
 const ClientProfilePage = lazy(() => import('./pages/profile/ClientProfilePage'));
 const VendorDashboardPage = lazy(() => import('./pages/dashboard/VendorDashboardPage'));
 
+function ScrollToTop() {
+    const { pathname, search } = useLocation();
+
+    useEffect(() => {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    }, [pathname, search]);
+
+    return null;
+}
+
 function PageFallback() {
     return (
         <div className="mx-auto max-w-7xl px-4 py-16 text-center text-sm font-bold text-zinc-500">
@@ -32,6 +42,7 @@ function PageFallback() {
 function App() {
     return (
         <BrowserRouter>
+            <ScrollToTop />
             <AuthProvider>
                 <AppProvider>
                     <Suspense fallback={<PageFallback />}>

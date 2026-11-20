@@ -11,16 +11,17 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Cache;
 
-
 class MarketplacesTable
 {
-   public static function configure(Table $table): Table
+    public static function configure(Table $table): Table
     {
         return $table
             ->reorderable('sort_order')
             ->columns([
                 ImageColumn::make('image')
                     ->label('الصورة')
+                    ->disk('public')
+                    ->getStateUsing(fn ($record) => $record->image ? asset('storage/'.$record->image) : null)
                     ->circular(),
 
                 TextColumn::make('name')
@@ -47,12 +48,12 @@ class MarketplacesTable
             ])
             ->recordActions([
                 EditAction::make()
-                    ->after(fn() => Cache::forget('marketplaces_all')),
+                    ->after(fn () => Cache::forget('marketplaces_all')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        ->after(fn() => Cache::forget('marketplaces_all')),
+                        ->after(fn () => Cache::forget('marketplaces_all')),
                 ]),
             ]);
     }

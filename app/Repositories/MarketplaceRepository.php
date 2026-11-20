@@ -215,7 +215,10 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             })
             ->where('ads.marketplace_id', $marketplaceId)
             ->where('ads.status', 'active')
-            ->where('ads.availability_status', AvailabilityStatus::Available->value)
+            ->where(function ($q) {
+                $q->where('ads.availability_status', AvailabilityStatus::Available->value)
+                    ->orWhereNull('ads.availability_status');
+            })
             ->whereNull('ads.deleted_at')
             ->select([
                 'ads.id',
