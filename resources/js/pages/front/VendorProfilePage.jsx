@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { BadgeCheck, ShieldCheck, Star } from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
@@ -39,22 +39,22 @@ export default function VendorProfilePage() {
                             <h1 className="text-2xl font-extrabold text-[#18181B]">
                                 {vendor?.display_name || 'ملف المعلن'}
                             </h1>
-                            {vendor?.is_verified && <BadgeCheck className="h-5 w-5 text-[#0F5132]" />}
+                            {vendor?.is_verified && <BadgeCheck className="h-5 w-5 text-[#19326A]" />}
                         </div>
                         {vendor?.is_direct_owner_verified && (
-                            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E8F5EE] px-3 py-1 text-xs font-bold text-[#0F5132]">
+                            <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
                                 <ShieldCheck className="h-3.5 w-3.5" />
                                 مالك مباشر موثق
                             </span>
                         )}
                     </div>
                     <div className="flex gap-4 text-center tabular-nums">
-                        <div className="rounded-xl bg-[#FAF9F6] px-4 py-2">
-                            <p className="text-lg font-extrabold text-[#0F5132]">{ads.length}</p>
+                        <div className="rounded-xl bg-[#F8F9FC] px-4 py-2">
+                            <p className="text-lg font-extrabold text-[#19326A]">{ads.length}</p>
                             <p className="text-xs text-zinc-500">إعلان</p>
                         </div>
-                        <div className="rounded-xl bg-[#FAF9F6] px-4 py-2">
-                            <p className="flex items-center justify-center gap-1 text-lg font-extrabold text-[#D97706]">
+                        <div className="rounded-xl bg-[#F8F9FC] px-4 py-2">
+                            <p className="flex items-center justify-center gap-1 text-lg font-extrabold text-[#E68A2E]">
                                 <Star className="h-4 w-4 fill-current" />
                                 {vendor?.rating || '4.8'}
                             </p>

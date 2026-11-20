@@ -9,13 +9,14 @@
 @theme {
     --font-sans: 'Cairo', ui-sans-serif, system-ui, sans-serif;
 
-    --color-brand-primary: #0F5132;
-    --color-brand-primary-hover: #0B3E26;
-    --color-brand-primary-soft: #E8F5EE;
-    --color-brand-accent: #D97706;
-    --color-brand-accent-hover: #B45309;
-    --color-brand-accent-soft: #FEF3C7;
-    --color-surface-bg: #FAF9F6;
+    --color-brand-primary: #19326A;
+    --color-brand-primary-hover: #122550;
+    --color-brand-primary-soft: #EEF2FA;
+    --color-brand-accent: #E68A2E;
+    --color-brand-accent-hover: #C9731C;
+    --color-brand-accent-soft: #FFF4E5;
+    --color-brand-footer: #0E1B3D;
+    --color-surface-bg: #F8F9FC;
     --color-surface-card: #FFFFFF;
     --color-surface-border: #E5E7EB;
     --color-ink-primary: #18181B;

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bot, Send, Sparkles, X, ArrowUpLeft } from 'lucide-react';
+import { ArrowUpLeft, Bot, Send, Sparkles, X } from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
 
 export default function AiChatWidget() {
@@ -61,14 +61,14 @@ export default function AiChatWidget() {
                         transition={{ duration: 0.2 }}
                         className="mb-3 flex h-[480px] w-[min(370px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl"
                     >
-                        <div className="flex items-center justify-between bg-[#0F5132] px-4 py-3 text-white">
+                        <div className="flex items-center justify-between bg-[#19326A] px-4 py-3 text-white">
                             <div className="flex items-center gap-2">
                                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15">
-                                    <Bot className="h-4 w-4" />
+                                    <Bot className="h-4 w-4 text-[#FBBF24]" />
                                 </span>
                                 <div>
                                     <h3 className="text-sm font-bold">مساعد إيجاركو الذكي</h3>
-                                    <p className="text-[11px] text-emerald-100">بحث فوري بالذكاء الاصطناعي</p>
+                                    <p className="text-[11px] text-slate-200">بحث فوري بالذكاء الاصطناعي</p>
                                 </div>
                             </div>
                             <button
@@ -81,16 +81,13 @@ export default function AiChatWidget() {
                             </button>
                         </div>
 
-                        <div className="flex-1 space-y-3 overflow-y-auto bg-[#FAF9F6] p-3">
+                        <div className="flex-1 space-y-3 overflow-y-auto bg-[#F8F9FC] p-3">
                             {messages.map((msg, idx) => (
-                                <div
-                                    key={idx}
-                                    className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}
-                                >
+                                <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}>
                                     <div
                                         className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                                             msg.role === 'user'
-                                                ? 'bg-[#0F5132] text-white'
+                                                ? 'bg-[#19326A] text-white'
                                                 : 'border border-[#E5E7EB] bg-white text-[#18181B]'
                                         }`}
                                     >
@@ -104,15 +101,15 @@ export default function AiChatWidget() {
                                                     key={ad.id}
                                                     to={`/ads/${ad.id}`}
                                                     onClick={() => setOpen(false)}
-                                                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-white p-2 text-xs transition hover:border-[#0F5132]"
+                                                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-white p-2 text-xs transition hover:border-[#19326A]"
                                                 >
                                                     <div className="min-w-0">
                                                         <p className="truncate font-bold text-[#18181B]">{ad.title}</p>
-                                                        <p className="text-[11px] font-semibold text-[#0F5132] tabular-nums">
+                                                        <p className="text-[11px] font-semibold text-[#19326A] tabular-nums">
                                                             {Number(ad.price || 0).toLocaleString('ar-EG')} ج.م
                                                         </p>
                                                     </div>
-                                                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#D97706]" />
+                                                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#E68A2E]" />
                                                 </Link>
                                             ))}
                                         </div>
@@ -135,12 +132,12 @@ export default function AiChatWidget() {
                                 value={input}
                                 onChange={(e) => setInput(e.target.value)}
                                 placeholder="مثال: شقة مفروشة في التجمع بـ 15 ألف..."
-                                className="flex-1 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 py-2 text-xs outline-none focus:border-[#0F5132]"
+                                className="flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-2 text-xs outline-none focus:border-[#19326A]"
                             />
                             <button
                                 type="submit"
                                 disabled={loading || !input.trim()}
-                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F5132] text-white transition hover:bg-[#0B3E26] disabled:opacity-50"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white transition hover:bg-[#122550] disabled:opacity-50"
                             >
                                 <Send className="h-4 w-4" />
                             </button>
@@ -152,9 +149,9 @@ export default function AiChatWidget() {
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
-                className="flex items-center gap-2 rounded-full bg-[#0F5132] px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-[#0B3E26]"
+                className="flex items-center gap-2 rounded-full bg-[#19326A] px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-[#122550]"
             >
-                <Sparkles className="h-4 w-4 text-[#F59E0B]" />
+                <Sparkles className="h-4 w-4 text-[#FBBF24]" />
                 <span>اسأل الذكاء الاصطناعي</span>
             </button>
         </div>

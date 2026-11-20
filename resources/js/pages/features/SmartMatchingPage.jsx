@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Sparkles, Wand2 } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
@@ -55,12 +55,12 @@ export default function SmartMatchingPage() {
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <div className="rounded-2xl bg-[#0F5132] p-6 text-white sm:p-8">
+            <div className="rounded-2xl bg-[#19326A] p-6 text-white sm:p-8">
                 <h1 className="flex items-center gap-2 text-2xl font-extrabold sm:text-3xl">
-                    <Sparkles className="h-6 w-6 text-[#FDE68A]" />
+                    <Sparkles className="h-6 w-6 text-[#FBBF24]" />
                     محرك التطابق الذكي
                 </h1>
-                <p className="mt-1 text-sm text-emerald-100">
+                <p className="mt-1 text-sm text-slate-200">
                     قول أنت عايز إيه بالعربي، وهنوريّك أنسب 10 شقق بنسبة التطابق % ونبعتلك تنبيه أول ما ينزل إعلان جديد مطابق.
                 </p>
 
@@ -75,17 +75,17 @@ export default function SmartMatchingPage() {
                     <button
                         type="submit"
                         disabled={loading || !user}
-                        className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#D97706] px-6 text-sm font-bold text-white transition hover:bg-[#B45309] disabled:opacity-60"
+                        className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#E68A2E] px-6 text-sm font-bold text-white transition hover:bg-[#C9731C] disabled:opacity-60"
                     >
                         <Wand2 className="h-4 w-4" />
                         <span>{loading ? 'جاري التحليل...' : 'طابق الآن'}</span>
                     </button>
                 </form>
-                {!user && <p className="mt-2 text-xs text-[#FDE68A]">سجل الدخول لحفظ ملفات التطابق وتلقي التنبيهات.</p>}
+                {!user && <p className="mt-2 text-xs text-[#FBBF24]">سجل الدخول لحفظ ملفات التطابق وتلقي التنبيهات.</p>}
             </div>
 
             {message && (
-                <div className="mt-4 rounded-xl bg-[#E8F5EE] px-4 py-3 text-sm font-bold text-[#0F5132]">
+                <div className="mt-4 rounded-xl bg-[#EEF2FA] px-4 py-3 text-sm font-bold text-[#19326A]">
                     {message}
                 </div>
             )}
@@ -97,7 +97,7 @@ export default function SmartMatchingPage() {
                             key={p.id}
                             type="button"
                             onClick={() => featuresApi.getProfileMatches(p.id).then((m) => setMatches(m?.data || []))}
-                            className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 hover:border-[#0F5132] hover:text-[#0F5132]"
+                            className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 hover:border-[#19326A] hover:text-[#19326A]"
                         >
                             {p.title}
                         </button>
@@ -109,7 +109,7 @@ export default function SmartMatchingPage() {
                 {matches.map((item, idx) => (
                     <div key={item.id || idx} className="relative">
                         {item.match_score !== undefined && (
-                            <span className="absolute start-3 top-3 z-10 rounded-full bg-[#D97706] px-2.5 py-1 text-xs font-extrabold text-white shadow">
+                            <span className="absolute start-3 top-3 z-10 rounded-full bg-[#E68A2E] px-2.5 py-1 text-xs font-extrabold text-white shadow">
                                 تطابق {item.match_score}%
                             </span>
                         )}

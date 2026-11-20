@@ -6,7 +6,10 @@ import {
     KeyRound,
     LayoutDashboard,
     LogIn,
+    Mail,
+    MapPin,
     Menu,
+    Phone,
     PlusCircle,
     ShieldCheck,
     Sparkles,
@@ -24,15 +27,15 @@ export default function MainLayout() {
     const [marketsOpen, setMarketsOpen] = useState(false);
 
     return (
-        <div className="flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B]">
+        <div className="flex min-h-screen flex-col bg-[#F8F9FC] text-[#18181B]">
             <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
                 <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                     <div className="flex items-center gap-6">
-                        <Link to="/" className="flex items-center gap-2.5">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F5132] text-white">
+                        <Link to="/" className="flex items-center gap-2">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white shadow-xs">
                                 <KeyRound className="h-5 w-5" />
                             </span>
-                            <span className="text-xl font-extrabold tracking-tight text-[#0F5132]">إيجاركو</span>
+                            <span className="text-xl font-extrabold tracking-tight text-[#19326A]">إيجاركو</span>
                         </Link>
 
                         <nav className="hidden items-center gap-1 lg:flex">
@@ -40,7 +43,7 @@ export default function MainLayout() {
                                 to="/"
                                 className={({ isActive }) =>
                                     `rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                                        isActive ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-700 hover:bg-zinc-100'
+                                        isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                     }`
                                 }
                             >
@@ -57,7 +60,7 @@ export default function MainLayout() {
                                     onClick={() => setMarketsOpen((v) => !v)}
                                     className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
                                 >
-                                    <span>الأسواق والفئات</span>
+                                    <span>الفئات الشائعة</span>
                                     <ChevronDown className="h-4 w-4" />
                                 </button>
 
@@ -68,7 +71,7 @@ export default function MainLayout() {
                                                 key={mp.id}
                                                 to={`/m/${mp.slug}`}
                                                 onClick={() => setMarketsOpen(false)}
-                                                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+                                                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
                                             >
                                                 <span>{mp.name}</span>
                                                 {mp.ads_count !== undefined && (
@@ -85,7 +88,7 @@ export default function MainLayout() {
                                     to="/rooms"
                                     className={({ isActive }) =>
                                         `rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                                            isActive ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-700 hover:bg-zinc-100'
+                                            isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
                                 >
@@ -98,11 +101,11 @@ export default function MainLayout() {
                                     to="/matching"
                                     className={({ isActive }) =>
                                         `flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                                            isActive ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-700 hover:bg-zinc-100'
+                                            isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
                                 >
-                                    <Sparkles className="h-3.5 w-3.5 text-[#D97706]" />
+                                    <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
                                     <span>التطابق الذكي</span>
                                 </NavLink>
                             )}
@@ -112,11 +115,11 @@ export default function MainLayout() {
                                     to="/b2b"
                                     className={({ isActive }) =>
                                         `flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                                            isActive ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-700 hover:bg-zinc-100'
+                                            isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
                                 >
-                                    <Building2 className="h-3.5 w-3.5 text-[#0F5132]" />
+                                    <Building2 className="h-3.5 w-3.5 text-[#19326A]" />
                                     <span>سكن الشركات</span>
                                 </NavLink>
                             )}
@@ -125,7 +128,7 @@ export default function MainLayout() {
                                 to="/coming-soon"
                                 className={({ isActive }) =>
                                     `rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                                        isActive ? 'bg-[#FEF3C7] text-[#B45309]' : 'text-zinc-700 hover:bg-zinc-100'
+                                        isActive ? 'bg-[#FFF4E5] text-[#C9731C]' : 'text-zinc-700 hover:bg-zinc-100'
                                     }`
                                 }
                             >
@@ -134,10 +137,19 @@ export default function MainLayout() {
                         </nav>
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-3">
+                        <a
+                            href="tel:+201234567890"
+                            className="hidden items-center gap-1.5 text-xs font-bold text-zinc-600 hover:text-[#19326A] xl:inline-flex"
+                            dir="ltr"
+                        >
+                            <Phone className="h-3.5 w-3.5 text-[#19326A]" />
+                            <span>+20 123 456 7890</span>
+                        </a>
+
                         <Link
-                            to={user ? '/dashboard/create-ad' : '/login'}
-                            className="hidden items-center gap-1.5 rounded-xl bg-[#0F5132] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#0B3E26] sm:inline-flex"
+                            to={user ? '/dashboard' : '/login'}
+                            className="hidden items-center gap-1.5 rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
                         >
                             <PlusCircle className="h-4 w-4" />
                             <span>أضف إعلانك</span>
@@ -147,25 +159,25 @@ export default function MainLayout() {
                             <div className="hidden items-center gap-2 sm:flex">
                                 <Link
                                     to="/dashboard"
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:border-[#0F5132] hover:text-[#0F5132]"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
                                 >
-                                    <LayoutDashboard className="h-4 w-4" />
+                                    <LayoutDashboard className="h-3.5 w-3.5" />
                                     <span>لوحة المعلن</span>
                                 </Link>
                                 <Link
                                     to="/profile"
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:border-[#0F5132] hover:text-[#0F5132]"
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
                                 >
-                                    <User className="h-4 w-4" />
+                                    <User className="h-3.5 w-3.5" />
                                     <span>{user.name?.split(' ')[0]}</span>
                                 </Link>
                             </div>
                         ) : (
                             <Link
                                 to="/login"
-                                className="hidden items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-sm font-semibold text-zinc-700 transition hover:border-[#0F5132] hover:text-[#0F5132] sm:inline-flex"
+                                className="hidden items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] sm:inline-flex"
                             >
-                                <LogIn className="h-4 w-4" />
+                                <LogIn className="h-3.5 w-3.5" />
                                 <span>تسجيل الدخول</span>
                             </Link>
                         )}
@@ -192,7 +204,7 @@ export default function MainLayout() {
                                     key={mp.id}
                                     to={`/m/${mp.slug}`}
                                     onClick={() => setMobileOpen(false)}
-                                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-[#E8F5EE] hover:text-[#0F5132]"
+                                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-[#EEF2FA] hover:text-[#19326A]"
                                 >
                                     {mp.name}
                                 </Link>
@@ -206,10 +218,13 @@ export default function MainLayout() {
                             <Link to="/b2b" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
                                 سكن الشركات B2B
                             </Link>
+                            <Link to="/contracts" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                عقودي والتقييم المتبادل
+                            </Link>
                             <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3">
                                 {user ? (
                                     <>
-                                        <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#0F5132] px-4 py-2.5 text-center text-sm font-bold text-white">
+                                        <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
                                             لوحة المعلن
                                         </Link>
                                         <Link to="/profile" onClick={() => setMobileOpen(false)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-center text-sm font-semibold">
@@ -220,7 +235,7 @@ export default function MainLayout() {
                                         </button>
                                     </>
                                 ) : (
-                                    <Link to="/login" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#0F5132] px-4 py-2.5 text-center text-sm font-bold text-white">
+                                    <Link to="/login" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
                                         تسجيل الدخول / حساب جديد
                                     </Link>
                                 )}
@@ -234,21 +249,34 @@ export default function MainLayout() {
                 <Outlet />
             </main>
 
-            <footer className="mt-16 border-t border-[#E5E7EB] bg-[#14201A] text-zinc-300">
+            <footer className="mt-16 bg-[#0E1B3D] text-slate-300">
                 <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
                     <div>
                         <div className="flex items-center gap-2 text-white">
-                            <KeyRound className="h-5 w-5 text-[#F59E0B]" />
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0E1B3D]">
+                                <KeyRound className="h-4 w-4" />
+                            </span>
                             <span className="text-lg font-extrabold">إيجاركو</span>
                         </div>
-                        <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                            منصة متخصصة في الإيجارات فقط: عقارات، غرف، سكن شركات، سيارات، فنادق، ومشروعات، بتوثيق كامل وتقييم ائتماني.
+                        <p className="mt-3 text-xs leading-relaxed text-slate-400">
+                            منصة متخصصة في الإيجارات فقط: عقارات، فنادق، سيارات، سكن للمغتربين، غرف بضمان، وسكن شركات.
                         </p>
                     </div>
 
                     <div>
-                        <h4 className="text-sm font-bold text-white">الأسواق الرئيسية</h4>
-                        <ul className="mt-3 space-y-2 text-sm">
+                        <h4 className="text-sm font-bold text-white">خدمات إيجاركو</h4>
+                        <ul className="mt-3 space-y-2 text-xs">
+                            <li><Link to="/rooms" className="hover:text-white">سوق إيجار بالغرفة</Link></li>
+                            <li><Link to="/matching" className="hover:text-white">محرك التطابق الذكي</Link></li>
+                            <li><Link to="/b2b" className="hover:text-white">سكن الشركات B2B</Link></li>
+                            <li><Link to="/credit-score" className="hover:text-white">التقييم الائتماني الإيجاري</Link></li>
+                            <li><Link to="/contracts" className="hover:text-white">عقودي والتقييم المتبادل</Link></li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h4 className="text-sm font-bold text-white">الفئات والأسواق</h4>
+                        <ul className="mt-3 space-y-2 text-xs">
                             {marketplaces.slice(0, 6).map((mp) => (
                                 <li key={mp.id}>
                                     <Link to={`/m/${mp.slug}`} className="transition hover:text-white">
@@ -260,27 +288,25 @@ export default function MainLayout() {
                     </div>
 
                     <div>
-                        <h4 className="text-sm font-bold text-white">خدمات إيجاركو الذكية</h4>
-                        <ul className="mt-3 space-y-2 text-sm">
-                            <li><Link to="/rooms" className="hover:text-white">سوق إيجار بالغرفة</Link></li>
-                            <li><Link to="/matching" className="hover:text-white">محرك التطابق الذكي</Link></li>
-                            <li><Link to="/b2b" className="hover:text-white">سكن الشركات B2B</Link></li>
-                            <li><Link to="/credit-score" className="hover:text-white">التقييم الائتماني الإيجاري</Link></li>
-                            <li><Link to="/contracts" className="hover:text-white">عقودي والتقييم المتبادل</Link></li>
-                            <li><Link to="/coming-soon" className="hover:text-white">المرحلة الثانية (قريباً)</Link></li>
+                        <h4 className="text-sm font-bold text-white">تواصل معنا</h4>
+                        <ul className="mt-3 space-y-2.5 text-xs">
+                            <li className="flex items-center gap-2">
+                                <MapPin className="h-4 w-4 text-[#E68A2E]" />
+                                <span>القاهرة، مصر</span>
+                            </li>
+                            <li className="flex items-center gap-2" dir="ltr">
+                                <Phone className="h-4 w-4 text-[#E68A2E]" />
+                                <span>+20 123 456 7890</span>
+                            </li>
+                            <li className="flex items-center gap-2" dir="ltr">
+                                <Mail className="h-4 w-4 text-[#E68A2E]" />
+                                <span>info@ejarku.com</span>
+                            </li>
                         </ul>
                     </div>
-
-                    <div>
-                        <h4 className="text-sm font-bold text-white">الثقة والأمان</h4>
-                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/10 bg-white/5 p-3 text-xs leading-relaxed">
-                            <ShieldCheck className="h-5 w-5 shrink-0 text-[#F59E0B]" />
-                            <span>إعلانات موثقة بشارة المالك المباشر وعقود إلكترونية تحفظ حقوق الطرفين.</span>
-                        </div>
-                    </div>
                 </div>
-                <div className="border-t border-white/10 py-4 text-center text-xs text-zinc-500">
-                    جميع الحقوق محفوظة لمنصة إيجاركو © {new Date().getFullYear()}
+                <div className="border-t border-white/10 py-4 text-center text-xs text-slate-400">
+                    © {new Date().getFullYear()} إيجاركو. جميع الحقوق محفوظة.
                 </div>
             </footer>
 

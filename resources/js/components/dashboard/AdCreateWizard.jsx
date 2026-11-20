@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
@@ -81,7 +81,7 @@ export default function AdCreateWizard({ onCreated }) {
                     {[1, 2, 3, 4].map((n) => (
                         <span
                             key={n}
-                            className={`h-2 w-8 rounded-full ${step >= n ? 'bg-[#0F5132]' : 'bg-zinc-200'}`}
+                            className={`h-2 w-8 rounded-full ${step >= n ? 'bg-[#19326A]' : 'bg-zinc-200'}`}
                         />
                     ))}
                 </div>
@@ -96,7 +96,7 @@ export default function AdCreateWizard({ onCreated }) {
                             required
                             value={form.marketplace_id}
                             onChange={(e) => setForm({ ...form, marketplace_id: e.target.value, category_id: '' })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm font-semibold"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                         >
                             <option value="">اختر السوق (عقارات، غرف، سيارات، أتيليهات...)</option>
                             {marketplaces.map((m) => (
@@ -109,7 +109,7 @@ export default function AdCreateWizard({ onCreated }) {
                                 required
                                 value={form.category_id}
                                 onChange={(e) => setForm({ ...form, category_id: e.target.value })}
-                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm font-semibold"
+                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                             >
                                 <option value="">اختر الفئة الفرعية</option>
                                 {categories.map((c) => (
@@ -124,7 +124,7 @@ export default function AdCreateWizard({ onCreated }) {
                             placeholder="عنوان الإعلان"
                             value={form.title}
                             onChange={(e) => setForm({ ...form, title: e.target.value })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                         />
 
                         <div className="grid grid-cols-2 gap-3">
@@ -134,12 +134,12 @@ export default function AdCreateWizard({ onCreated }) {
                                 placeholder="السعر (ج.م)"
                                 value={form.price}
                                 onChange={(e) => setForm({ ...form, price: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm"
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                             />
                             <select
                                 value={form.price_unit}
                                 onChange={(e) => setForm({ ...form, price_unit: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm font-semibold"
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                             >
                                 <option value="daily">يومي</option>
                                 <option value="weekly">أسبوعي</option>
@@ -156,7 +156,7 @@ export default function AdCreateWizard({ onCreated }) {
                             required
                             value={form.city_id}
                             onChange={(e) => setForm({ ...form, city_id: e.target.value, area_id: '' })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm font-semibold"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                         >
                             <option value="">اختر المدينة</option>
                             {cities.map((c) => (
@@ -167,7 +167,7 @@ export default function AdCreateWizard({ onCreated }) {
                             required
                             value={form.area_id}
                             onChange={(e) => setForm({ ...form, area_id: e.target.value })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm font-semibold"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                         >
                             <option value="">اختر المنطقة</option>
                             {areas.map((a) => (
@@ -185,7 +185,7 @@ export default function AdCreateWizard({ onCreated }) {
                             placeholder="اكتب وصفاً تفصيلياً للإعلان..."
                             value={form.description}
                             onChange={(e) => setForm({ ...form, description: e.target.value })}
-                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3.5 text-sm"
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5 text-sm"
                         />
                         <div className="grid grid-cols-2 gap-3">
                             <input
@@ -193,12 +193,12 @@ export default function AdCreateWizard({ onCreated }) {
                                 placeholder="عدد الغرف (اختياري)"
                                 value={form.rooms_count}
                                 onChange={(e) => setForm({ ...form, rooms_count: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm"
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
                             <select
                                 value={form.finishing_type}
                                 onChange={(e) => setForm({ ...form, finishing_type: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm"
+                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             >
                                 <option value="">التشطيب (اختياري)</option>
                                 <option value="super_lux">سوبر لوكس</option>
@@ -225,9 +225,9 @@ export default function AdCreateWizard({ onCreated }) {
 
                 {step === 4 && (
                     <div className="space-y-3">
-                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0F5132]/40 bg-[#E8F5EE]/40 p-8 text-center">
-                            <Upload className="h-8 w-8 text-[#0F5132]" />
-                            <span className="mt-2 text-sm font-bold text-[#0F5132]">اختر صور الإعلان</span>
+                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#19326A]/40 bg-[#EEF2FA]/40 p-8 text-center">
+                            <Upload className="h-8 w-8 text-[#19326A]" />
+                            <span className="mt-2 text-sm font-bold text-[#19326A]">اختر صور الإعلان</span>
                             <span className="mt-1 text-xs text-zinc-500">تم اختيار {images.length} صورة</span>
                             <input
                                 type="file"
@@ -256,7 +256,7 @@ export default function AdCreateWizard({ onCreated }) {
                         <button
                             type="button"
                             onClick={() => setStep((s) => s + 1)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#0F5132] px-5 py-2 text-sm font-bold text-white"
+                            className="inline-flex items-center gap-1 rounded-xl bg-[#19326A] px-5 py-2 text-sm font-bold text-white"
                         >
                             التالي
                             <ChevronLeft className="h-4 w-4" />
@@ -265,7 +265,7 @@ export default function AdCreateWizard({ onCreated }) {
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D97706] px-6 py-2.5 text-sm font-bold text-white"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E68A2E] px-6 py-2.5 text-sm font-bold text-white"
                         >
                             <CheckCircle2 className="h-4 w-4" />
                             {submitting ? 'جاري النشر...' : 'نشر الإعلان'}

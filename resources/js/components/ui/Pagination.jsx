@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 export default function Pagination({ meta, onPageChange }) {
@@ -22,7 +22,7 @@ export default function Pagination({ meta, onPageChange }) {
                 type="button"
                 disabled={current <= 1}
                 onClick={() => onPageChange(current - 1)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-700 transition hover:border-[#0F5132] hover:text-[#0F5132] disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] disabled:opacity-40"
             >
                 <ChevronRight className="h-4 w-4" />
             </button>
@@ -34,8 +34,8 @@ export default function Pagination({ meta, onPageChange }) {
                     onClick={() => onPageChange(page)}
                     className={`h-10 min-w-10 rounded-xl px-3 text-sm font-bold tabular-nums transition ${
                         page === current
-                            ? 'bg-[#0F5132] text-white shadow-sm'
-                            : 'border border-[#E5E7EB] bg-white text-zinc-700 hover:border-[#0F5132] hover:text-[#0F5132]'
+                            ? 'bg-[#19326A] text-white shadow-sm'
+                            : 'border border-[#E5E7EB] bg-white text-zinc-700 hover:border-[#19326A] hover:text-[#19326A]'
                     }`}
                 >
                     {page}
@@ -46,7 +46,7 @@ export default function Pagination({ meta, onPageChange }) {
                 type="button"
                 disabled={current >= last}
                 onClick={() => onPageChange(current + 1)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-700 transition hover:border-[#0F5132] hover:text-[#0F5132] disabled:opacity-40"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] disabled:opacity-40"
             >
                 <ChevronLeft className="h-4 w-4" />
             </button>

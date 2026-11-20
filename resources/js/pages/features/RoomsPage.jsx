@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { BedDouble, CheckCircle2, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
@@ -43,19 +43,19 @@ export default function RoomsPage() {
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-            <div className="rounded-2xl bg-[#0F5132] p-6 text-white">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#FDE68A]">
+            <div className="rounded-2xl bg-[#19326A] p-6 text-white">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#FBBF24]">
                     <ShieldCheck className="h-3.5 w-3.5" />
                     بضمان منصة إيجاركو
                 </span>
                 <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">سوق إيجار بالغرفة</h1>
-                <p className="mt-1 text-sm text-emerald-100">
+                <p className="mt-1 text-sm text-slate-200">
                     غرف خاصة ومشتركة للطلبة والموظفين مع حساب نسبة التوافق وإصدار عقد إلكتروني موثق.
                 </p>
             </div>
 
             {feedback && (
-                <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#E8F5EE] px-4 py-3 text-sm font-bold text-[#0F5132]">
+                <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-4 py-3 text-sm font-bold text-[#19326A]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>{feedback}</span>
                 </div>
@@ -70,25 +70,25 @@ export default function RoomsPage() {
                                   <h3 className="text-base font-extrabold text-[#18181B]">
                                       {room.ad?.title || 'غرفة للإيجار'}
                                   </h3>
-                                  <span className="rounded-lg bg-[#E8F5EE] px-2.5 py-1 text-xs font-bold text-[#0F5132]">
+                                  <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
                                       {room.room_type}
                                   </span>
                               </div>
-                              <p className="mt-2 text-xl font-extrabold text-[#0F5132] tabular-nums">
+                              <p className="mt-2 text-xl font-extrabold text-[#19326A] tabular-nums">
                                   {Number(room.monthly_rent || 0).toLocaleString('ar-EG')} <span className="text-xs font-semibold text-zinc-500">ج.م / شهر</span>
                               </p>
                               <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-600">
                                   <span className="inline-flex items-center gap-1">
-                                      <BedDouble className="h-3.5 w-3.5 text-[#D97706]" />
+                                      <BedDouble className="h-3.5 w-3.5 text-[#E68A2E]" />
                                       {room.bed_count} سرير
                                   </span>
                                   <span className="inline-flex items-center gap-1">
-                                      <Users className="h-3.5 w-3.5 text-[#D97706]" />
+                                      <Users className="h-3.5 w-3.5 text-[#E68A2E]" />
                                       أقل مدة {room.min_stay_months} شهر
                                   </span>
                                   {room.ad?.area?.name && (
                                       <span className="inline-flex items-center gap-1">
-                                          <MapPin className="h-3.5 w-3.5 text-[#D97706]" />
+                                          <MapPin className="h-3.5 w-3.5 text-[#E68A2E]" />
                                           {room.ad.area.name}
                                       </span>
                                   )}
@@ -96,7 +96,7 @@ export default function RoomsPage() {
                               <button
                                   type="button"
                                   onClick={() => setSelectedRoom(room)}
-                                  className="mt-5 rounded-xl bg-[#0F5132] py-2.5 text-sm font-bold text-white transition hover:bg-[#0B3E26]"
+                                  className="mt-5 rounded-xl bg-[#19326A] py-2.5 text-sm font-bold text-white transition hover:bg-[#122550]"
                               >
                                   تقديم طلب سكن
                               </button>
@@ -113,7 +113,7 @@ export default function RoomsPage() {
                             required
                             value={applyForm.move_in_date}
                             onChange={(e) => setApplyForm({ ...applyForm, move_in_date: e.target.value })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                         />
                         <input
                             type="number"
@@ -122,14 +122,14 @@ export default function RoomsPage() {
                             placeholder="مدة الإقامة بالأشهر"
                             value={applyForm.stay_months}
                             onChange={(e) => setApplyForm({ ...applyForm, stay_months: Number(e.target.value) })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                         />
                         <input
                             type="text"
                             placeholder="المهنة / الدراسة"
                             value={applyForm.occupation}
                             onChange={(e) => setApplyForm({ ...applyForm, occupation: e.target.value })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                         />
                         <div className="flex gap-4 text-xs font-bold">
                             <label className="flex items-center gap-1.5">
@@ -154,10 +154,10 @@ export default function RoomsPage() {
                             placeholder="رسالة قصيرة للمضيف..."
                             value={applyForm.message}
                             onChange={(e) => setApplyForm({ ...applyForm, message: e.target.value })}
-                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 text-sm"
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
                         />
                         <div className="flex gap-2 pt-2">
-                            <button type="submit" className="flex-1 rounded-xl bg-[#0F5132] py-2.5 text-sm font-bold text-white">
+                            <button type="submit" className="flex-1 rounded-xl bg-[#19326A] py-2.5 text-sm font-bold text-white">
                                 إرسال الطلب
                             </button>
                             <button type="button" onClick={() => setSelectedRoom(null)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-bold">

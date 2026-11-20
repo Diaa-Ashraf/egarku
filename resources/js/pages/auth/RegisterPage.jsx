@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { UserPlus } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -51,7 +51,7 @@ export default function RegisterPage() {
                         placeholder="الاسم الكامل"
                         value={form.name}
                         onChange={(e) => setForm({ ...form, name: e.target.value })}
-                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                     />
                     <input
                         type="tel"
@@ -59,7 +59,7 @@ export default function RegisterPage() {
                         placeholder="رقم الهاتف (مثال: 01012345678)"
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                     />
                     <input
                         type="email"
@@ -67,7 +67,7 @@ export default function RegisterPage() {
                         placeholder="البريد الإلكتروني"
                         value={form.email}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                     />
                     <input
                         type="password"
@@ -75,7 +75,7 @@ export default function RegisterPage() {
                         placeholder="كلمة المرور"
                         value={form.password}
                         onChange={(e) => setForm({ ...form, password: e.target.value })}
-                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                     />
                     <input
                         type="password"
@@ -83,12 +83,12 @@ export default function RegisterPage() {
                         placeholder="تأكيد كلمة المرور"
                         value={form.password_confirmation}
                         onChange={(e) => setForm({ ...form, password_confirmation: e.target.value })}
-                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                     />
                     <button
                         type="submit"
                         disabled={loading}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] text-sm font-bold text-white transition hover:bg-[#0B3E26] disabled:opacity-60"
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
                     >
                         <UserPlus className="h-4 w-4" />
                         <span>{loading ? 'جاري التسجيل...' : 'إنشاء الحساب'}</span>
@@ -97,7 +97,7 @@ export default function RegisterPage() {
 
                 <p className="mt-5 text-center text-xs text-zinc-500">
                     لديك حساب بالفعل؟{' '}
-                    <Link to="/login" className="font-bold text-[#0F5132] hover:underline">
+                    <Link to="/login" className="font-bold text-[#19326A] hover:underline">
                         تسجيل الدخول
                     </Link>
                 </p>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { CheckCircle2, FileSignature, Star } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
@@ -68,18 +68,18 @@ export default function ContractsPage() {
 
     return (
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
-            <div className="rounded-2xl bg-[#0F5132] p-6 text-white">
+            <div className="rounded-2xl bg-[#19326A] p-6 text-white">
                 <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-                    <FileSignature className="h-6 w-6 text-[#FDE68A]" />
+                    <FileSignature className="h-6 w-6 text-[#FBBF24]" />
                     عقود الإيجار والتقييم المتبادل
                 </h1>
-                <p className="mt-1 text-sm text-emerald-100">
+                <p className="mt-1 text-sm text-slate-200">
                     متابعة العقود، التوقيع الإلكتروني، الدفعات المجدولة، والتقييم المتبادل الموثق بعد الصفقة.
                 </p>
             </div>
 
             {msg && (
-                <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#E8F5EE] px-4 py-3 text-sm font-bold text-[#0F5132]">
+                <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-4 py-3 text-sm font-bold text-[#19326A]">
                     <CheckCircle2 className="h-4 w-4" />
                     {msg}
                 </div>
@@ -97,7 +97,7 @@ export default function ContractsPage() {
                         <div key={c.id} className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div>
-                                    <span className="text-xs font-bold text-[#D97706] tabular-nums">{c.contract_number}</span>
+                                    <span className="text-xs font-bold text-[#E68A2E] tabular-nums">{c.contract_number}</span>
                                     <h3 className="text-base font-extrabold text-[#18181B]">
                                         {c.ad?.title || 'عقد إيجار'}
                                     </h3>
@@ -106,14 +106,14 @@ export default function ContractsPage() {
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <span className="rounded-xl bg-[#E8F5EE] px-3 py-1 text-xs font-bold text-[#0F5132]">
+                                    <span className="rounded-xl bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
                                         {c.status}
                                     </span>
                                     {c.status === 'pending_signatures' && (
                                         <button
                                             type="button"
                                             onClick={() => handleSign(c.id)}
-                                            className="rounded-xl bg-[#0F5132] px-3.5 py-1.5 text-xs font-bold text-white"
+                                            className="rounded-xl bg-[#19326A] px-3.5 py-1.5 text-xs font-bold text-white"
                                         >
                                             توقيع العقد
                                         </button>
@@ -122,7 +122,7 @@ export default function ContractsPage() {
                                         <button
                                             type="button"
                                             onClick={() => handleComplete(c.id)}
-                                            className="rounded-xl border border-[#0F5132] px-3.5 py-1.5 text-xs font-bold text-[#0F5132]"
+                                            className="rounded-xl border border-[#19326A] px-3.5 py-1.5 text-xs font-bold text-[#19326A]"
                                         >
                                             إتمام العقد
                                         </button>
@@ -131,7 +131,7 @@ export default function ContractsPage() {
                                         <button
                                             type="button"
                                             onClick={() => setReviewModal(c)}
-                                            className="inline-flex items-center gap-1 rounded-xl bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-bold text-[#B45309]"
+                                            className="inline-flex items-center gap-1 rounded-xl bg-[#FFF4E5] px-3.5 py-1.5 text-xs font-bold text-[#C9731C]"
                                         >
                                             <Star className="h-3.5 w-3.5" />
                                             تقييم الطرف الآخر
@@ -156,7 +156,7 @@ export default function ContractsPage() {
                                     type="button"
                                     onClick={() => setRating(n)}
                                     className={`flex h-10 w-10 items-center justify-center rounded-xl border font-bold ${
-                                        rating >= n ? 'border-[#D97706] bg-[#FEF3C7] text-[#B45309]' : 'border-[#E5E7EB]'
+                                        rating >= n ? 'border-[#E68A2E] bg-[#FFF4E5] text-[#C9731C]' : 'border-[#E5E7EB]'
                                     }`}
                                 >
                                     {n}
@@ -169,10 +169,10 @@ export default function ContractsPage() {
                             value={comment}
                             onChange={(e) => setComment(e.target.value)}
                             placeholder="اكتب تقييمك الموضوعي..."
-                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] p-3 text-sm"
+                            className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
                         />
                         <div className="flex gap-2">
-                            <button type="submit" className="flex-1 rounded-xl bg-[#0F5132] py-2.5 text-sm font-bold text-white">
+                            <button type="submit" className="flex-1 rounded-xl bg-[#19326A] py-2.5 text-sm font-bold text-white">
                                 إرسال التقييم
                             </button>
                             <button type="button" onClick={() => setReviewModal(null)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-bold">

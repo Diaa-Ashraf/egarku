@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Bell, Heart, Lock, LogOut, Settings, User } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
 import { adsApi } from '../../api/modules/adsApi';
@@ -52,7 +52,7 @@ export default function ClientProfilePage() {
 
     return (
         <div>
-            <div className="bg-[#0F5132] py-10 text-center text-white">
+            <div className="bg-[#19326A] py-10 text-center text-white">
                 <h1 className="text-2xl font-extrabold sm:text-3xl">الملف الشخصي</h1>
             </div>
 
@@ -75,7 +75,7 @@ export default function ClientProfilePage() {
                                     type="button"
                                     onClick={() => { setTab(item.id); setMsg(''); }}
                                     className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
-                                        tab === item.id ? 'bg-[#E8F5EE] text-[#0F5132]' : 'text-zinc-600 hover:bg-zinc-50'
+                                        tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
                                     }`}
                                 >
                                     <item.icon className="h-4 w-4" />
@@ -94,14 +94,14 @@ export default function ClientProfilePage() {
                     </aside>
 
                     <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 lg:col-span-9">
-                        {msg && <div className="mb-4 rounded-xl bg-[#E8F5EE] px-4 py-2.5 text-xs font-bold text-[#0F5132]">{msg}</div>}
+                        {msg && <div className="mb-4 rounded-xl bg-[#EEF2FA] px-4 py-2.5 text-xs font-bold text-[#19326A]">{msg}</div>}
 
                         {tab === 'account' && (
                             <form onSubmit={handleSaveProfile} className="max-w-lg space-y-4">
                                 <h2 className="text-xl font-extrabold">المعلومات الشخصية</h2>
-                                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm" placeholder="الاسم" />
-                                <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm" placeholder="رقم الهاتف" />
-                                <button type="submit" className="rounded-xl bg-[#0F5132] px-6 py-2.5 text-sm font-bold text-white">حفظ التعديلات</button>
+                                <input type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm" placeholder="الاسم" />
+                                <input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm" placeholder="رقم الهاتف" />
+                                <button type="submit" className="rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white">حفظ التعديلات</button>
                             </form>
                         )}
 
@@ -121,13 +121,13 @@ export default function ClientProfilePage() {
                                     <button
                                         type="button"
                                         onClick={() => authApi.markAllRead().then(() => setMsg('تم تحديد الكل كمقروء.'))}
-                                        className="text-xs font-bold text-[#0F5132] hover:underline"
+                                        className="text-xs font-bold text-[#19326A] hover:underline"
                                     >
                                         تحديد الكل كمقروء
                                     </button>
                                 </div>
                                 {notifications.map((n) => (
-                                    <div key={n.id} className="rounded-xl border border-zinc-100 bg-[#FAF9F6] p-3.5 text-sm">
+                                    <div key={n.id} className="rounded-xl border border-zinc-100 bg-[#F8F9FC] p-3.5 text-sm">
                                         <p className="font-bold">{n.title}</p>
                                         <p className="mt-0.5 text-xs text-zinc-600">{n.body}</p>
                                     </div>
@@ -138,13 +138,13 @@ export default function ClientProfilePage() {
                         {tab === 'settings' && (
                             <form onSubmit={handlePasswordUpdate} className="max-w-lg space-y-4">
                                 <h2 className="flex items-center gap-2 text-xl font-extrabold">
-                                    <Lock className="h-5 w-5 text-[#0F5132]" />
+                                    <Lock className="h-5 w-5 text-[#19326A]" />
                                     الأمان وكلمة المرور
                                 </h2>
-                                <input type="password" required placeholder="كلمة المرور الحالية" value={pwdForm.current_password} onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm" />
-                                <input type="password" required placeholder="كلمة المرور الجديدة" value={pwdForm.password} onChange={(e) => setPwdForm({ ...pwdForm, password: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm" />
-                                <input type="password" required placeholder="تأكيد كلمة المرور الجديدة" value={pwdForm.password_confirmation} onChange={(e) => setPwdForm({ ...pwdForm, password_confirmation: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm" />
-                                <button type="submit" className="rounded-xl bg-[#0F5132] px-6 py-2.5 text-sm font-bold text-white">تحديث كلمة المرور</button>
+                                <input type="password" required placeholder="كلمة المرور الحالية" value={pwdForm.current_password} onChange={(e) => setPwdForm({ ...pwdForm, current_password: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm" />
+                                <input type="password" required placeholder="كلمة المرور الجديدة" value={pwdForm.password} onChange={(e) => setPwdForm({ ...pwdForm, password: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm" />
+                                <input type="password" required placeholder="تأكيد كلمة المرور الجديدة" value={pwdForm.password_confirmation} onChange={(e) => setPwdForm({ ...pwdForm, password_confirmation: e.target.value })} className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm" />
+                                <button type="submit" className="rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white">تحديث كلمة المرور</button>
                             </form>
                         )}
                     </div>

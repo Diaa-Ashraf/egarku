@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Search, Sparkles } from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
@@ -85,12 +85,12 @@ export default function SearchPage() {
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                     placeholder="ابحث بالكلمات المفتاحية أو المنطقة..."
-                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132] sm:col-span-4"
+                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A] sm:col-span-4"
                 />
                 <select
                     value={marketplaceId}
                     onChange={(e) => setMarketplaceId(e.target.value)}
-                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm outline-none sm:col-span-3"
+                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-3"
                 >
                     <option value="">كل الأسواق</option>
                     {marketplaces.map((m) => (
@@ -100,7 +100,7 @@ export default function SearchPage() {
                 <select
                     value={cityId}
                     onChange={(e) => setCityId(e.target.value)}
-                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm outline-none sm:col-span-2"
+                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-2"
                 >
                     <option value="">كل المدن</option>
                     {cities.map((c) => (
@@ -112,11 +112,11 @@ export default function SearchPage() {
                     value={priceMax}
                     onChange={(e) => setPriceMax(e.target.value)}
                     placeholder="أقصى ميزانية"
-                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3 text-sm outline-none sm:col-span-2"
+                    className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-2"
                 />
                 <button
                     type="submit"
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#0F5132] px-4 text-sm font-bold text-white hover:bg-[#0B3E26] sm:col-span-1"
+                    className="flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-sm font-bold text-white hover:bg-[#122550] sm:col-span-1"
                 >
                     <Search className="h-4 w-4" />
                 </button>
@@ -129,7 +129,7 @@ export default function SearchPage() {
                 <button
                     type="button"
                     onClick={saveAsMatchProfile}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#D97706] bg-[#FEF3C7] px-3.5 py-2 text-xs font-bold text-[#B45309] transition hover:bg-[#FDE68A]"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E68A2E] bg-[#FFF4E5] px-3.5 py-2 text-xs font-bold text-[#C9731C] transition hover:bg-[#FDE68A]"
                 >
                     <Sparkles className="h-4 w-4" />
                     حفظ البحث وتفعيل تنبيهات النزول
@@ -137,7 +137,7 @@ export default function SearchPage() {
             </div>
 
             {savedMsg && (
-                <div className="mt-3 rounded-xl bg-[#E8F5EE] px-4 py-2.5 text-xs font-bold text-[#0F5132]">
+                <div className="mt-3 rounded-xl bg-[#EEF2FA] px-4 py-2.5 text-xs font-bold text-[#19326A]">
                     {savedMsg}
                 </div>
             )}

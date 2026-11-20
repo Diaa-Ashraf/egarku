@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+﻿import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, LogIn } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -29,7 +29,7 @@ export default function LoginPage() {
         <div className="mx-auto flex min-h-[75vh] max-w-md items-center px-4 py-12">
             <div className="w-full rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:p-8">
                 <div className="mb-6 text-center">
-                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E8F5EE] text-[#0F5132]">
+                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EEF2FA] text-[#19326A]">
                         <KeyRound className="h-6 w-6" />
                     </span>
                     <h1 className="mt-3 text-2xl font-extrabold text-[#18181B]">تسجيل الدخول</h1>
@@ -50,7 +50,7 @@ export default function LoginPage() {
                             required
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                         />
                     </div>
                     <div>
@@ -60,13 +60,13 @@ export default function LoginPage() {
                             required
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#FAF9F6] px-3.5 text-sm outline-none focus:border-[#0F5132]"
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                         />
                     </div>
                     <button
                         type="submit"
                         disabled={loading}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F5132] text-sm font-bold text-white transition hover:bg-[#0B3E26] disabled:opacity-60"
+                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
                     >
                         <LogIn className="h-4 w-4" />
                         <span>{loading ? 'جاري الدخول...' : 'دخول'}</span>
@@ -75,7 +75,7 @@ export default function LoginPage() {
 
                 <p className="mt-5 text-center text-xs text-zinc-500">
                     ليس لديك حساب؟{' '}
-                    <Link to="/register" className="font-bold text-[#0F5132] hover:underline">
+                    <Link to="/register" className="font-bold text-[#19326A] hover:underline">
                         إنشاء حساب جديد
                     </Link>
                 </p>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, ShieldCheck, TrendingUp } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
@@ -40,7 +40,7 @@ export default function CreditScorePage() {
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
                 <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
                     <div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F5EE] px-3 py-1 text-xs font-bold text-[#0F5132]">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
                             <Award className="h-4 w-4" />
                             الفئة: {profile?.tier_label || 'فضي'}
                         </span>
@@ -48,30 +48,30 @@ export default function CreditScorePage() {
                         <p className="mt-1 text-sm text-zinc-500">كل عقد ناجح وسداد في الموعد يرفع نقاطك ويمنحك خصومات ومزايا.</p>
                     </div>
                     <div className="text-center">
-                        <div className="text-4xl font-extrabold text-[#0F5132] tabular-nums">{score}</div>
+                        <div className="text-4xl font-extrabold text-[#19326A] tabular-nums">{score}</div>
                         <div className="text-xs font-bold text-zinc-400 tabular-nums">من 850 نقطة</div>
                     </div>
                 </div>
 
                 <div className="mt-6 h-3 w-full overflow-hidden rounded-full bg-zinc-100">
-                    <div className="h-full rounded-full bg-[#0F5132] transition-all duration-500" style={{ width: `${pct}%` }} />
+                    <div className="h-full rounded-full bg-[#19326A] transition-all duration-500" style={{ width: `${pct}%` }} />
                 </div>
 
                 <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-xl bg-[#FAF9F6] p-4">
+                    <div className="rounded-xl bg-[#F8F9FC] p-4">
                         <p className="text-xs text-zinc-500">خصم رسوم المنصة</p>
-                        <p className="mt-1 text-xl font-extrabold text-[#0F5132] tabular-nums">{profile?.fee_discount_pct ?? 0}%</p>
+                        <p className="mt-1 text-xl font-extrabold text-[#19326A] tabular-nums">{profile?.fee_discount_pct ?? 0}%</p>
                     </div>
-                    <div className="rounded-xl bg-[#FAF9F6] p-4">
+                    <div className="rounded-xl bg-[#F8F9FC] p-4">
                         <p className="text-xs text-zinc-500">تقسيط التأمين</p>
                         <p className="mt-1 flex items-center gap-1.5 text-sm font-extrabold text-[#18181B]">
-                            <CheckCircle2 className={`h-4 w-4 ${profile?.deposit_installments_eligible ? 'text-[#0F5132]' : 'text-zinc-300'}`} />
+                            <CheckCircle2 className={`h-4 w-4 ${profile?.deposit_installments_eligible ? 'text-[#19326A]' : 'text-zinc-300'}`} />
                             {profile?.deposit_installments_eligible ? 'مؤهل (الفئة البلاتينية)' : 'يتاح عند 780 نقطة'}
                         </p>
                     </div>
-                    <div className="rounded-xl bg-[#FAF9F6] p-4">
+                    <div className="rounded-xl bg-[#F8F9FC] p-4">
                         <p className="text-xs text-zinc-500">الدفعات المنتظمة</p>
-                        <p className="mt-1 text-xl font-extrabold text-[#D97706] tabular-nums">
+                        <p className="mt-1 text-xl font-extrabold text-[#E68A2E] tabular-nums">
                             {profile?.stats?.on_time_payments_count ?? 0}
                         </p>
                     </div>
@@ -80,7 +80,7 @@ export default function CreditScorePage() {
 
             <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-6">
                 <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#18181B]">
-                    <TrendingUp className="h-5 w-5 text-[#0F5132]" />
+                    <TrendingUp className="h-5 w-5 text-[#19326A]" />
                     سجل النقاط الأخير
                 </h2>
                 <div className="mt-4 divide-y divide-zinc-100">
@@ -90,7 +90,7 @@ export default function CreditScorePage() {
                                 <p className="font-bold text-[#18181B]">{ev.reason || ev.event_label}</p>
                                 <p className="text-xs text-zinc-400">{ev.created_at?.slice(0, 10)}</p>
                             </div>
-                            <span className={`font-extrabold tabular-nums ${ev.delta >= 0 ? 'text-[#0F5132]' : 'text-rose-600'}`}>
+                            <span className={`font-extrabold tabular-nums ${ev.delta >= 0 ? 'text-[#19326A]' : 'text-rose-600'}`}>
                                 {ev.delta >= 0 ? `+${ev.delta}` : ev.delta}
                             </span>
                         </div>
