@@ -172,6 +172,18 @@ export default function MarketplacePage() {
     const dynamicFields = metaData?.fields || [];
     const topBanner = metaData?.top_banners?.[0];
 
+    // Filter out redundant custom fields (e.g. text input for "شقق" / rooms) that already have dedicated native filters
+    const filterableDynamicFields = useMemo(() => {
+        const excludedKeys = ['rooms', 'bedrooms', 'bathrooms', 'price', 'area'];
+        return dynamicFields.filter((f) => {
+            const key = (f.key || '').toLowerCase();
+            const name = (f.name || f.label || '').trim();
+            if (excludedKeys.includes(key)) return false;
+            if (name === 'شقق' || name === 'غرف') return false;
+            return true;
+        });
+    }, [dynamicFields]);
+
     const partners = useMemo(() => {
         const apiPartners = metaData?.featured_partners || [];
         if (apiPartners.length > 0) {
@@ -332,7 +344,7 @@ export default function MarketplacePage() {
             </div>
 
             {/* Dynamic Marketplace Custom Fields */}
-            {dynamicFields.map((field) => (
+            {filterableDynamicFields.map((field) => (
                 <div key={field.key}>
                     <label className="mb-1.5 block text-xs font-bold text-zinc-700">{field.name || field.label}</label>
                     {Array.isArray(field.options) && field.options.length > 0 ? (
@@ -612,8 +624,8 @@ export default function MarketplacePage() {
 
                 {/* Grid Layout: Sidebar on Right (start), Results on Left (end) */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                    {/* Desktop Sidebar */}
-                    <aside className="hidden lg:col-span-3 lg:block">{FilterPanel}</aside>
+                    {/* Desktop Sidebar (Sticky while scrolling) */}
+                    <aside className="hidden lg:col-span-3 lg:block sticky top-24 self-start max-h-[calc(100vh-7rem)] overflow-y-auto scrollbar-none">{FilterPanel}</aside>
 
                     {/* Main Results Container */}
                     <section className="lg:col-span-9">
@@ -672,7 +684,7 @@ export default function MarketplacePage() {
 
                         {/* Ads Content Area */}
                         {loading ? (
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                 {Array.from({ length: 6 }).map((_, i) => (
                                     <SkeletonCard key={i} />
                                 ))}
@@ -694,7 +706,7 @@ export default function MarketplacePage() {
                                 </button>
                             </div>
                         ) : (
-                            <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3' : 'space-y-4'}>
+                            <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-4'}>
                                 {ads.map((ad, idx) => (
                                     <AdCard
                                         key={ad.id}
@@ -704,6 +716,7 @@ export default function MarketplacePage() {
                                             marketplace_slug: slug,
                                         }}
                                         index={idx}
+                                        viewMode={viewMode}
                                     />
                                 ))}
                             </div>

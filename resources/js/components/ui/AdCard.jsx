@@ -31,7 +31,7 @@ const BADGE_PALETTE = {
     ateliers: 'bg-[#7C3AED]',
 };
 
-export default function AdCard({ ad, index = 0 }) {
+export default function AdCard({ ad, index = 0, viewMode = 'grid' }) {
     const reduceMotion = useReducedMotion();
     const { user } = useAuth();
     const [saved, setSaved] = useState(Boolean(ad?.is_saved));
@@ -175,6 +175,148 @@ export default function AdCard({ ad, index = 0 }) {
             setSaving(false);
         }
     };
+
+    if (viewMode === 'list') {
+        return (
+            <motion.article
+                initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: Math.min(index * 0.035, 0.25), ease: [0.22, 1, 0.36, 1] }}
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-row"
+            >
+                {/* Image Section (Fixed width on desktop, 4/3 on mobile) */}
+                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-100 sm:aspect-auto sm:w-72 sm:min-w-[280px]">
+                    <Link to={`/ads/${ad.id}`} className="block h-full w-full">
+                        <img
+                            src={imageSrc}
+                            alt={ad.title}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                        />
+                    </Link>
+
+                    {/* Featured Ribbon */}
+                    {Boolean(ad.is_featured) && (
+                        <span className="absolute start-0 top-0 inline-flex items-center gap-1 rounded-ee-2xl bg-gradient-to-l from-[#F59E0B] to-[#E68A2E] px-3.5 py-1 text-[11px] font-extrabold text-white shadow">
+                            <Sparkles className="h-3 w-3" />
+                            مميز
+                        </span>
+                    )}
+
+                    {/* Heart Button */}
+                    <button
+                        type="button"
+                        onClick={handleSave}
+                        aria-label="حفظ الإعلان"
+                        className={`absolute end-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-sm transition hover:scale-105 ${
+                            saved ? 'text-rose-600' : 'text-zinc-700'
+                        }`}
+                    >
+                        <Heart className={`h-4 w-4 ${saved ? 'fill-current' : ''}`} />
+                    </button>
+
+                    {/* Category Pill */}
+                    <span
+                        className={`absolute bottom-3 start-3 inline-flex items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold text-white shadow ${categoryBadgeColor}`}
+                    >
+                        <Building2 className="h-3 w-3" />
+                        {ad.marketplace_name || ad.category_name || 'عقارات'}
+                    </span>
+                </div>
+
+                {/* Body Section */}
+                <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+                    <div>
+                        {/* Title & Direct Owner Badge */}
+                        <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Link
+                                        to={`/ads/${ad.id}`}
+                                        className="text-base font-extrabold text-[#18181B] transition hover:text-[#19326A] sm:text-lg"
+                                    >
+                                        {ad.title}
+                                    </Link>
+                                    {isDirectOwner && (
+                                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#E8F5EE] px-2.5 py-0.5 text-[11px] font-bold text-[#0F5132]">
+                                            <ShieldCheck className="h-3 w-3" />
+                                            مالك مباشر
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="mt-1.5 flex items-center gap-2 text-xs text-zinc-500">
+                                    <MapPin className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                                    <span>{[ad.area_name, ad.city_name].filter(Boolean).join('، ') || 'القاهرة'}</span>
+                                    <span className="text-zinc-300">•</span>
+                                    <span className="tabular-nums">{ad.created_at ? String(ad.created_at).slice(0, 10) : 'حديثاً'}</span>
+                                </div>
+                            </div>
+
+                            {/* Price */}
+                            <div className="text-end shrink-0">
+                                <div className="flex items-baseline gap-1 text-[#4F46E5]">
+                                    <span className="text-xl font-extrabold tabular-nums">{priceLabel}</span>
+                                    <span className="text-xs font-bold text-zinc-600">ج.م</span>
+                                </div>
+                                <span className="text-[11px] font-semibold text-zinc-400">لكل {unitLabel}</span>
+                            </div>
+                        </div>
+
+                        {/* Owner Info */}
+                        <div className="mt-3 flex items-center gap-2 text-xs font-bold text-zinc-600">
+                            <div className="relative flex h-6 w-6 items-center justify-center overflow-hidden rounded-full bg-[#EEF2FA] text-[10px] text-[#19326A]">
+                                {ownerAvatar ? (
+                                    <img src={ownerAvatar} alt={ownerName} className="h-full w-full object-cover" loading="lazy" />
+                                ) : (
+                                    <span>{ownerName[0]}</span>
+                                )}
+                            </div>
+                            <span className="truncate">{ownerName}</span>
+                            {isVerified && <BadgeCheck className="h-3.5 w-3.5 text-[#2563EB]" />}
+                        </div>
+                    </div>
+
+                    {/* Bottom Specs & Actions Bar */}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3">
+                        {/* Dynamic Specs */}
+                        {specs.length > 0 && (
+                            <div className="flex items-center gap-4 text-xs font-semibold text-zinc-600 tabular-nums">
+                                {specs.slice(0, 3).map((spec) => {
+                                    const IconComponent = spec.icon;
+                                    return (
+                                        <span key={spec.id} className="inline-flex items-center gap-1.5">
+                                            <IconComponent className="h-4 w-4 text-[#5B5CE2]" />
+                                            {spec.label}
+                                        </span>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Contact & Compare Buttons */}
+                        <div className="flex items-center gap-2">
+                            <Link
+                                to={`/ads/${ad.id}#contact`}
+                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550]"
+                            >
+                                <Phone className="h-3.5 w-3.5" />
+                                <span>اتصال</span>
+                            </Link>
+                            <Link
+                                to={`/ads/${ad.id}`}
+                                aria-label="التفاصيل"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A] transition hover:bg-[#DCE4F5]"
+                            >
+                                <ArrowLeftRight className="h-4 w-4" />
+                            </Link>
+                        </div>
+                    </div>
+                </div>
+            </motion.article>
+        );
+    }
 
     return (
         <motion.article
