@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" fill="none">
+  <!-- Stylized Mountain Icon -->
+  <path d="M26 44 L40 16 L54 44 Z" fill="#19326A"/>
+  <path d="M44 44 L54 26 L64 44 Z" fill="#0284C7"/>
+  <path d="M35 34 L40 24 L45 34 Z" fill="#FFFFFF"/>
+  <!-- Typography -->
+  <text x="80" y="30" font-family="'Cairo', sans-serif" font-weight="900" font-size="18" letter-spacing="1" fill="#19326A">MOUNTAIN VIEW</text>
+  <text x="80" y="44" font-family="'Cairo', sans-serif" font-weight="700" font-size="10" letter-spacing="2" fill="#E68A2E">DEVELOPMENTS</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" fill="none">
+  <!-- Diamond star icon -->
+  <path d="M30 16 L38 24 L30 32 L22 24 Z" fill="#DC2626"/>
+  <path d="M40 26 L48 34 L40 42 L32 34 Z" fill="#B91C1C"/>
+  <!-- Typography -->
+  <text x="60" y="30" font-family="'Cairo', sans-serif" font-weight="900" font-size="18" letter-spacing="1" fill="#19326A">PALM HILLS</text>
+  <text x="60" y="44" font-family="'Cairo', sans-serif" font-weight="700" font-size="9" letter-spacing="2" fill="#E68A2E">DEVELOPMENTS</text>
+</svg>

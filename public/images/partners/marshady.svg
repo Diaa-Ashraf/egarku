@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 60" width="220" height="60" fill="none">
+  <!-- M Emblem -->
+  <path d="M18 42 L18 18 L28 32 L38 18 L38 42" stroke="#19326A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Typography -->
+  <text x="50" y="32" font-family="'Cairo', sans-serif" font-weight="900" font-size="16" fill="#19326A">معمار المرشدى</text>
+  <text x="50" y="46" font-family="'Cairo', sans-serif" font-weight="700" font-size="9" letter-spacing="1" fill="#E68A2E">DEGLA DEVELOPMENTS</text>
+</svg>

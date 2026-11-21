@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             FeatureFlagSeeder::class,
             BusinessPlanSeeder::class,
+            HomeBannersAndPartnersSeeder::class,
         ]);
     }
 }

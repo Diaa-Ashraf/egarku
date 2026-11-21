@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 60" width="240" height="60" fill="none">
+  <!-- Pillar icon -->
+  <rect x="24" y="16" width="5" height="28" rx="2" fill="#19326A"/>
+  <rect x="33" y="12" width="6" height="32" rx="2" fill="#E68A2E"/>
+  <rect x="43" y="16" width="5" height="28" rx="2" fill="#19326A"/>
+  <!-- Typography -->
+  <text x="60" y="30" font-family="'Cairo', sans-serif" font-weight="900" font-size="17" letter-spacing="1" fill="#19326A">HASSAN ALLAM</text>
+  <text x="60" y="44" font-family="'Cairo', sans-serif" font-weight="700" font-size="10" letter-spacing="3" fill="#64748B">HOLDING</text>
+</svg>

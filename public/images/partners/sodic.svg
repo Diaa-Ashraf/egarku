@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60" width="200" height="60" fill="none">
+  <!-- Geometric S icon -->
+  <circle cx="28" cy="30" r="14" stroke="#19326A" stroke-width="4" stroke-dasharray="16 6"/>
+  <!-- Typography -->
+  <text x="54" y="36" font-family="'Cairo', sans-serif" font-weight="900" font-size="24" letter-spacing="3" fill="#19326A">SODIC</text>
+</svg>
