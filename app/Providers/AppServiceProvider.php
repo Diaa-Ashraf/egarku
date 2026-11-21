@@ -2,22 +2,20 @@
 
 namespace App\Providers;
 
+use App\Interfaces\AdRepositoryInterface;
+use App\Interfaces\LocationRepositoryInterface;
 use App\Interfaces\MarketplaceRepositoryInterface;
+use App\Interfaces\NotificationRepositoryInterface;
+use App\Interfaces\Services\AdServiceInterface;
 use App\Interfaces\Services\HomeServiceInterface;
 use App\Interfaces\Services\MarketplaceServiceInterface;
-use App\Interfaces\HomeRepositoryInterface;
-use App\Repositories\HomeRepository;
-use App\Repositories\MarketplaceRepository;
-use App\Services\HomeService;
-use Illuminate\Support\ServiceProvider;
-use App\Interfaces\LocationRepositoryInterface;
-use App\Repositories\LocationRepository;
-use App\Services\MarketplaceService;
-use App\Interfaces\AdRepositoryInterface;
-use App\Interfaces\NotificationRepositoryInterface;
 use App\Repositories\AdRepository;
-use App\Interfaces\Services\AdServiceInterface;
+use App\Repositories\LocationRepository;
+use App\Repositories\MarketplaceRepository;
 use App\Services\AdService;
+use App\Services\HomeService;
+use App\Services\MarketplaceService;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -78,7 +76,6 @@ class AppServiceProvider extends ServiceProvider
             \App\Services\PaymentService::class
         );
 
-
         $this->app->bind(
             NotificationRepositoryInterface::class,
             \App\Repositories\NotificationRepository::class
@@ -108,6 +105,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        \Illuminate\Database\Eloquent\Model::shouldBeStrict(! $this->app->isProduction());
+
+        \App\Models\Ad::observe(\App\Observers\AdObserver::class);
+        \App\Models\Banner::observe(\App\Observers\BannerObserver::class);
     }
 }

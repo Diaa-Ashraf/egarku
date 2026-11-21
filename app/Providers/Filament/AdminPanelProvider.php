@@ -24,19 +24,13 @@ class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        // قراءة اللوجو والفافيكون من الإعدادات المحفوظة في قاعدة البيانات
-        $siteName = $this->getSetting('site_name', 'إيجاركو');
-        $logo     = $this->getSettingUrl('site_logo');
-        $logoDark = $this->getSettingUrl('site_logo_dark');
-        $favicon  = $this->getSettingUrl('site_favicon');
-
         $panel = $panel
             ->default()
             ->id('admin')
             ->path('admin')
             ->authGuard('admin')
             ->login()
-            ->brandName($siteName)
+            ->brandName(fn () => $this->getSetting('site_name', 'إيجاركو'))
             ->colors(['primary' => Color::Sky])
             ->renderHook(
                 PanelsRenderHook::USER_MENU_BEFORE,
@@ -79,6 +73,10 @@ class AdminPanelProvider extends PanelProvider
      */
     private function getSetting(string $key, mixed $default = null): mixed
     {
+        if (! request()->is('admin*')) {
+            return $default;
+        }
+
         try {
             return Setting::get($key, $default);
         } catch (\Throwable) {
@@ -91,10 +89,14 @@ class AdminPanelProvider extends PanelProvider
      */
     private function getSettingUrl(string $key): ?string
     {
+        if (! request()->is('admin*')) {
+            return null;
+        }
+
         try {
             $path = Setting::get($key);
-            if (!empty($path)) {
-                return asset('storage/' . ltrim($path, '/'));
+            if (! empty($path)) {
+                return asset('storage/'.ltrim($path, '/'));
             }
         } catch (\Throwable) {
             // تجاهل في حالة عدم توفر الاتصال بالقاعدة

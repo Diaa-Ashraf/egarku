@@ -115,16 +115,8 @@ class HomeRepository implements HomeRepositoryInterface
     public function getFeaturedAds(): object
     {
         return Cache::remember('home_featured_ads', now()->addMinutes(10), function () {
-
-            // جيب الأسواق النشطة
-            $marketplaces = DB::table('marketplaces')
-                ->where('is_active', true)
-                ->select(['id', 'name', 'slug', 'icon', 'image'])
-                ->orderBy('sort_order')
-                ->get();
-
-            StorageUrlHelper::transformCollection($marketplaces, 'icon');
-            StorageUrlHelper::transformCollection($marketplaces, 'image');
+            // جيب الأسواق النشطة من الكاش الموحد لمنع الاستعلامات المكررة
+            $marketplaces = collect($this->getMarketplaces())->map(fn ($m) => clone $m);
 
             // جيب كل الإعلانات المميزة النشطة
             $ads = DB::table('ads')
@@ -182,17 +174,8 @@ class HomeRepository implements HomeRepositoryInterface
     public function getAdsByMarketplace(): object
     {
         return Cache::remember('home_ads_by_marketplace', now()->addMinutes(10), function () {
-
-            // جيب الأسواق النشطة
-            $marketplaces = DB::table('marketplaces')
-                ->where('is_active', true)
-                ->select(['id', 'name', 'slug', 'icon', 'image'])
-                ->orderBy('sort_order')
-                ->get();
-
-            // تحويل أيقونات وصور الأسواق
-            StorageUrlHelper::transformCollection($marketplaces, 'icon');
-            StorageUrlHelper::transformCollection($marketplaces, 'image');
+            // جيب الأسواق النشطة من الكاش الموحد لمنع الاستعلامات المكررة
+            $marketplaces = collect($this->getMarketplaces())->map(fn ($m) => clone $m);
 
             // جيب أحدث 4 إعلانات لكل سوق — JOIN في query واحدة
             // بنستخدم ROW_NUMBER() عشان نحدد 4 لكل سوق

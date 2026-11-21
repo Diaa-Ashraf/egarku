@@ -171,6 +171,13 @@ export default function HomePage() {
         return FALLBACK_PARTNERS;
     }, [homeData]);
 
+    const duplicatedPartners = useMemo(() => {
+        if (!partners || partners.length === 0) return [];
+        // Ensure at least 16 cards per track so total width is > 3,200px (covers up to 4K displays with zero gap)
+        const repeats = Math.max(2, Math.ceil(16 / partners.length));
+        return Array.from({ length: repeats }, () => partners).flat();
+    }, [partners]);
+
     const topBanner = homeData?.top_banners?.[0] || {
         image: '/images/promo-banner.png',
         link: '/m/real-estate',
@@ -399,10 +406,10 @@ export default function HomePage() {
                 <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-16 bg-gradient-to-l from-[#FAF8F2] to-transparent sm:w-28" />
 
                 {/* Continuous Dual-Track Infinite Loop — Never Gaps */}
-                <div className="marquee-container flex overflow-hidden py-2">
+                <div className="marquee-container flex overflow-hidden py-2" dir="ltr">
                     {/* Track 1 */}
-                    <div className="animate-marquee-loop flex items-center gap-6 pe-6">
-                        {partners.map((partner, idx) => (
+                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6">
+                        {duplicatedPartners.map((partner, idx) => (
                             <Link
                                 key={`t1-${partner.id || partner.name}-${idx}`}
                                 to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
@@ -425,8 +432,8 @@ export default function HomePage() {
                     </div>
 
                     {/* Track 2 (Immediately follows Track 1 for seamless infinite stream) */}
-                    <div className="animate-marquee-loop flex items-center gap-6 pe-6" aria-hidden="true">
-                        {partners.map((partner, idx) => (
+                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6" aria-hidden="true">
+                        {duplicatedPartners.map((partner, idx) => (
                             <Link
                                 key={`t2-${partner.id || partner.name}-${idx}`}
                                 to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
