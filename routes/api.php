@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AdController;
 use App\Http\Controllers\Api\AdReportController;
+use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\B2bHousingController;
 use App\Http\Controllers\Api\ChatController;
 use App\Http\Controllers\Api\ContractController;
@@ -37,6 +38,11 @@ Route::post('/waitlist', [FeatureConfigController::class, 'joinWaitlist']);
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthUserController::class, 'register']);
     Route::post('/login', [AuthUserController::class, 'login']);
+
+    // Google OAuth
+    Route::get('/google/url', [GoogleAuthController::class, 'getAuthUrl']);
+    Route::get('/google/redirect', [GoogleAuthController::class, 'redirect']);
+    Route::get('/google/callback', [GoogleAuthController::class, 'callback']);
 });
 
 // ── Protected ────────────────────────────────────────────────

@@ -25,6 +25,7 @@ class User extends Authenticatable
         'email',
         'phone',
         'password',
+        'google_id',
         'avatar',
         'is_expat',
         'nationality',
@@ -100,6 +101,9 @@ class User extends Authenticatable
     {
         if (! $this->avatar) {
             return null;
+        }
+        if (str_starts_with($this->avatar, 'http://') || str_starts_with($this->avatar, 'https://')) {
+            return $this->avatar;
         }
         // المسار مخزن كاملاً مع storage/، يحول للـ URL
         $path = str_replace('storage/', '', $this->avatar);

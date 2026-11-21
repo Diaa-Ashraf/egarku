@@ -8,6 +8,7 @@ export const authApi = {
         }
         return res.data;
     },
+    getGoogleAuthUrl: () => apiClient.get('/auth/google/url').then((r) => r.data),
     register: async (payload) => {
         const res = await apiClient.post('/auth/register', payload);
         if (res.data?.data?.token) {

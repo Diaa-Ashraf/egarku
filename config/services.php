@@ -36,16 +36,16 @@ return [
     ],
 
     'paymob' => [
-        'api_key'        => env('PAYMOB_API_KEY'),
+        'api_key' => env('PAYMOB_API_KEY'),
         'integration_id' => env('PAYMOB_INTEGRATION_ID'),
-        'iframe_id'      => env('PAYMOB_IFRAME_ID'),
-        'hmac_secret'    => env('PAYMOB_HMAC_SECRET'),
+        'iframe_id' => env('PAYMOB_IFRAME_ID'),
+        'hmac_secret' => env('PAYMOB_HMAC_SECRET'),
     ],
 
     'fawry' => [
         'merchant_code' => env('FAWRY_MERCHANT_CODE'),
-        'secure_key'    => env('FAWRY_SECURE_KEY'),
-        'base_url'      => env('FAWRY_BASE_URL', 'https://www.atfawry.com'),
+        'secure_key' => env('FAWRY_SECURE_KEY'),
+        'base_url' => env('FAWRY_BASE_URL', 'https://www.atfawry.com'),
     ],
 
     'payment' => [
@@ -54,9 +54,15 @@ return [
     ],
 
     'glm' => [
-        'api_key'  => env('GLM_API_KEY', ''),
+        'api_key' => env('GLM_API_KEY', ''),
         'base_url' => 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
-        'model'    => 'glm-4-plus',
+        'model' => 'glm-4-plus',
+    ],
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', env('APP_URL', 'http://127.0.0.1:8000').'/api/auth/google/callback'),
     ],
 
 ];

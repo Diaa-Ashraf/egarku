@@ -2,6 +2,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound, LogIn } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import GoogleLoginButton from '../../components/auth/GoogleLoginButton';
 
 export default function LoginPage() {
     const navigate = useNavigate();
@@ -42,36 +43,48 @@ export default function LoginPage() {
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="space-y-4">
-                    <div>
-                        <label className="mb-1.5 block text-xs font-bold text-zinc-700">البريد الإلكتروني</label>
-                        <input
-                            type="email"
-                            required
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
-                        />
+                <div className="space-y-4">
+                    {/* Google OAuth Login Button */}
+                    <GoogleLoginButton label="تسجيل الدخول بواسطة Google" onError={setError} />
+
+                    <div className="relative flex items-center justify-center py-1">
+                        <div className="w-full border-t border-zinc-200" />
+                        <span className="absolute bg-white px-3 text-[11px] font-bold text-zinc-400">
+                            أو عبر البريد الإلكتروني
+                        </span>
                     </div>
-                    <div>
-                        <label className="mb-1.5 block text-xs font-bold text-zinc-700">كلمة المرور</label>
-                        <input
-                            type="password"
-                            required
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
-                        />
-                    </div>
-                    <button
-                        type="submit"
-                        disabled={loading}
-                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
-                    >
-                        <LogIn className="h-4 w-4" />
-                        <span>{loading ? 'جاري الدخول...' : 'دخول'}</span>
-                    </button>
-                </form>
+
+                    <form onSubmit={handleSubmit} className="space-y-4">
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold text-zinc-700">البريد الإلكتروني</label>
+                            <input
+                                type="email"
+                                required
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
+                            />
+                        </div>
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold text-zinc-700">كلمة المرور</label>
+                            <input
+                                type="password"
+                                required
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
+                            />
+                        </div>
+                        <button
+                            type="submit"
+                            disabled={loading}
+                            className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                        >
+                            <LogIn className="h-4 w-4" />
+                            <span>{loading ? 'جاري الدخول...' : 'دخول'}</span>
+                        </button>
+                    </form>
+                </div>
 
                 <p className="mt-5 text-center text-xs text-zinc-500">
                     ليس لديك حساب؟{' '}
