@@ -1,11 +1,49 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, Filter, LayoutGrid, List, SlidersHorizontal, X } from 'lucide-react';
+import {
+    ArrowLeft,
+    Building2,
+    CheckCircle2,
+    ChevronLeft,
+    Filter,
+    LayoutGrid,
+    List,
+    MapPin,
+    RotateCcw,
+    Search,
+    ShieldCheck,
+    SlidersHorizontal,
+    Sparkles,
+    X,
+} from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 import Pagination from '../../components/ui/Pagination';
+
+const FALLBACK_PARTNERS = [
+    { id: 'p1', name: 'EMAAR', logo: '/images/partners/emaar.svg', website: 'https://emaar.com' },
+    { id: 'p2', name: 'MOUNTAIN VIEW', logo: '/images/partners/mountain-view.svg', website: 'https://mountainviewegypt.com' },
+    { id: 'p3', name: 'HASSAN ALLAM', logo: '/images/partners/hassan-allam.svg', website: 'https://hassanallam.com' },
+    { id: 'p4', name: 'CITY EDGE', logo: '/images/partners/city-edge.svg', website: 'https://cityedgedevelopments.com' },
+    { id: 'p5', name: 'PALM HILLS', logo: '/images/partners/palm-hills.svg', website: 'https://palmhillsdevelopments.com' },
+    { id: 'p6', name: 'OUD الشرقيون', logo: '/images/partners/oud.svg', website: 'https://oud-egypt.com' },
+    { id: 'p7', name: 'معمار المرشدى', logo: '/images/partners/marshady.svg', website: 'https://morshedy.com' },
+    { id: 'p8', name: 'SODIC', logo: '/images/partners/sodic.svg', website: 'https://sodic.com' },
+];
+
+const MARKETPLACE_TITLES = {
+    'real-estate': 'عقارات سكنية وتجارية',
+    real_estate: 'عقارات سكنية وتجارية',
+    apartments: 'شقق سكنية ومفروشة',
+    hotels: 'فنادق وشاليهات وقرى سياحية',
+    cars: 'سيارات ونقل وسياحة',
+    expats: 'سكن المغتربين والوافدين',
+    student_housing: 'سكن الطلبة وقريب من الجامعات',
+    projects: 'مشروعات تجارية وإدارية',
+    ateliers: 'أتيليهات وقاعات مناسبات',
+};
 
 export default function MarketplacePage() {
     const { slug } = useParams();
@@ -30,8 +68,6 @@ export default function MarketplacePage() {
         price_unit: searchParams.get('price_unit') || '',
         bedrooms: searchParams.get('bedrooms') || '',
         finishing_type: searchParams.get('finishing_type') || '',
-        move_in_date: searchParams.get('move_in_date') || '',
-        rental_duration_months: searchParams.get('rental_duration_months') || '',
         direct_owner_only: searchParams.get('direct_owner_only') === '1',
         is_for_expats: searchParams.get('is_for_expats') === '1',
         is_for_students: searchParams.get('is_for_students') === '1',
@@ -44,7 +80,12 @@ export default function MarketplacePage() {
 
     const [customFields, setCustomFields] = useState({});
 
-    // Fetch marketplace page data + ads
+    // 1. Scroll to top whenever page mounts or slug changes (prevents opening at footer)
+    useEffect(() => {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    }, [slug]);
+
+    // Fetch marketplace page metadata & ads
     const fetchMarketplaceAndAds = useCallback(async () => {
         setLoading(true);
         try {
@@ -112,8 +153,6 @@ export default function MarketplacePage() {
             price_unit: '',
             bedrooms: '',
             finishing_type: '',
-            move_in_date: '',
-            rental_duration_months: '',
             direct_owner_only: false,
             is_for_expats: false,
             is_for_students: false,
@@ -128,33 +167,55 @@ export default function MarketplacePage() {
     };
 
     const marketplace = metaData?.marketplace;
+    const marketplaceDisplayName = MARKETPLACE_TITLES[slug] || marketplace?.name || 'سوق العقارات';
     const categories = metaData?.categories || [];
     const dynamicFields = metaData?.fields || [];
-    const partners = metaData?.featured_partners?.length > 0
-        ? metaData.featured_partners
-        : [
-              { id: 'p1', name: 'MOUNTAIN VIEW' },
-              { id: 'p2', name: 'HASSAN ALLAM' },
-              { id: 'p3', name: 'EMAAR' },
-              { id: 'p4', name: 'OUD الشرقيون' },
-              { id: 'p5', name: 'CITY EDGE' },
-              { id: 'p6', name: 'PALM HILLS' },
-          ];
-    const featuredAds = metaData?.featured_ads || [];
     const topBanner = metaData?.top_banners?.[0];
 
+    const partners = useMemo(() => {
+        const apiPartners = metaData?.featured_partners || [];
+        if (apiPartners.length > 0) {
+            return apiPartners.map((p) => ({
+                ...p,
+                logo: p.logo || `/images/partners/${p.name.toLowerCase().replace(/\s+/g, '-')}.svg`,
+            }));
+        }
+        return FALLBACK_PARTNERS;
+    }, [metaData]);
+
+    const duplicatedPartners = useMemo(() => {
+        if (!partners || partners.length === 0) return [];
+        const repeats = Math.max(2, Math.ceil(16 / partners.length));
+        return Array.from({ length: repeats }, () => partners).flat();
+    }, [partners]);
+
+    // Fast filter pills below the Hero
+    const quickFeaturePills = [
+        { key: 'direct_owner_only', label: 'مالك مباشر فقط' },
+        { key: 'is_for_expats', label: 'سكن للمغتربين' },
+        { key: 'is_for_students', label: 'سكن للطلبة' },
+        { key: 'is_b2b_ready', label: 'جاهز للشركات B2B' },
+        { key: 'has_parking', label: 'موقف سيارات' },
+    ];
+
     const FilterPanel = (
-        <div className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-5">
+        <div className="space-y-5 rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-xs">
             <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-                <h3 className="flex items-center gap-2 text-base font-extrabold text-[#18181B]">
+                <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#19326A]">
                     <SlidersHorizontal className="h-4 w-4 text-[#19326A]" />
                     تصفية النتائج
                 </h3>
-                <button type="button" onClick={resetFilters} className="text-xs font-bold text-[#E68A2E] hover:underline">
+                <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="flex items-center gap-1 text-xs font-bold text-[#E68A2E] hover:underline"
+                >
+                    <RotateCcw className="h-3 w-3" />
                     مسح الكل
                 </button>
             </div>
 
+            {/* Price Range */}
             <div>
                 <label className="mb-1.5 block text-xs font-bold text-zinc-700">نطاق السعر (ج.م)</label>
                 <div className="grid grid-cols-2 gap-2">
@@ -163,51 +224,57 @@ export default function MarketplacePage() {
                         placeholder="من"
                         value={filters.price_min}
                         onChange={(e) => updateFilter('price_min', e.target.value)}
-                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs outline-none focus:border-[#19326A]"
+                        className="h-10 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                     />
                     <input
                         type="number"
                         placeholder="إلى"
                         value={filters.price_max}
                         onChange={(e) => updateFilter('price_max', e.target.value)}
-                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs outline-none focus:border-[#19326A]"
+                        className="h-10 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                     />
                 </div>
             </div>
 
+            {/* Location */}
             <div>
-                <label className="mb-1.5 block text-xs font-bold text-zinc-700">الموقع</label>
+                <label className="mb-1.5 block text-xs font-bold text-zinc-700">المحافظة / المدينة</label>
                 <select
                     value={filters.city_id}
                     onChange={(e) => {
                         updateFilter('city_id', e.target.value);
                         updateFilter('area_id', '');
                     }}
-                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
+                    className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs font-semibold outline-none transition focus:border-[#19326A]"
                 >
-                    <option value="">كل المدن</option>
+                    <option value="">كل المدن والمحافظات</option>
                     {cities.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
+                        <option key={c.id} value={c.id}>
+                            {c.name}
+                        </option>
                     ))}
                 </select>
             </div>
 
             {areas.length > 0 && (
                 <div>
-                    <label className="mb-1.5 block text-xs font-bold text-zinc-700">المنطقة</label>
+                    <label className="mb-1.5 block text-xs font-bold text-zinc-700">المنطقة / الحي</label>
                     <select
                         value={filters.area_id}
                         onChange={(e) => updateFilter('area_id', e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
+                        className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs font-semibold outline-none transition focus:border-[#19326A]"
                     >
                         <option value="">كل المناطق</option>
                         {areas.map((a) => (
-                            <option key={a.id} value={a.id}>{a.name}</option>
+                            <option key={a.id} value={a.id}>
+                                {a.name}
+                            </option>
                         ))}
                     </select>
                 </div>
             )}
 
+            {/* Rental Duration / Unit */}
             <div>
                 <label className="mb-1.5 block text-xs font-bold text-zinc-700">نظام الإيجار</label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -222,8 +289,8 @@ export default function MarketplacePage() {
                             onClick={() => updateFilter('price_unit', filters.price_unit === item.value ? '' : item.value)}
                             className={`rounded-xl py-2 text-xs font-bold transition ${
                                 filters.price_unit === item.value
-                                    ? 'bg-[#19326A] text-white'
-                                    : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
+                                    ? 'bg-[#19326A] text-white shadow-xs'
+                                    : 'border border-zinc-200 bg-[#F8F9FC] text-zinc-700 hover:bg-zinc-100'
                             }`}
                         >
                             {item.label}
@@ -232,47 +299,28 @@ export default function MarketplacePage() {
                 </div>
             </div>
 
-            {categories.length > 0 && (
-                <div>
-                    <label className="mb-1.5 block text-xs font-bold text-zinc-700">النوع / التصنيف</label>
-                    <div className="space-y-1.5">
-                        {categories.map((cat) => (
-                            <label key={cat.id} className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-zinc-700">
-                                <input
-                                    type="radio"
-                                    name="category_id"
-                                    checked={String(filters.category_id) === String(cat.id)}
-                                    onChange={() => updateFilter('category_id', String(cat.id))}
-                                    className="accent-[#19326A]"
-                                />
-                                <span>{cat.name}</span>
-                            </label>
-                        ))}
-                    </div>
-                </div>
-            )}
-
+            {/* Bedrooms count */}
             <div className="grid grid-cols-2 gap-2">
                 <div>
                     <label className="mb-1 block text-xs font-bold text-zinc-700">عدد الغرف</label>
                     <select
                         value={filters.bedrooms}
                         onChange={(e) => updateFilter('bedrooms', e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 text-xs outline-none"
+                        className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-2.5 text-xs outline-none transition focus:border-[#19326A]"
                     >
                         <option value="">الكل</option>
-                        <option value="1">1</option>
-                        <option value="2">2</option>
-                        <option value="3">3</option>
-                        <option value="4">+4</option>
+                        <option value="1">1 غرفة</option>
+                        <option value="2">غرفتان</option>
+                        <option value="3">3 غرف</option>
+                        <option value="4">+4 غرف</option>
                     </select>
                 </div>
                 <div>
-                    <label className="mb-1 block text-xs font-bold text-zinc-700">التشطيب</label>
+                    <label className="mb-1 block text-xs font-bold text-zinc-700">نوع التشطيب</label>
                     <select
                         value={filters.finishing_type}
                         onChange={(e) => updateFilter('finishing_type', e.target.value)}
-                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 text-xs outline-none"
+                        className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-2.5 text-xs outline-none transition focus:border-[#19326A]"
                     >
                         <option value="">الكل</option>
                         <option value="super_lux">سوبر لوكس</option>
@@ -283,6 +331,7 @@ export default function MarketplacePage() {
                 </div>
             </div>
 
+            {/* Dynamic Marketplace Custom Fields */}
             {dynamicFields.map((field) => (
                 <div key={field.key}>
                     <label className="mb-1.5 block text-xs font-bold text-zinc-700">{field.name || field.label}</label>
@@ -290,11 +339,13 @@ export default function MarketplacePage() {
                         <select
                             value={customFields[field.key] || ''}
                             onChange={(e) => setCustomFields((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs outline-none"
+                            className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                         >
                             <option value="">الكل</option>
                             {field.options.map((opt) => (
-                                <option key={opt} value={opt}>{opt}</option>
+                                <option key={opt} value={opt}>
+                                    {opt}
+                                </option>
                             ))}
                         </select>
                     ) : (
@@ -302,12 +353,13 @@ export default function MarketplacePage() {
                             type="text"
                             value={customFields[field.key] || ''}
                             onChange={(e) => setCustomFields((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs outline-none"
+                            className="h-10 w-full rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                         />
                     )}
                 </div>
             ))}
 
+            {/* Checkbox Toggles */}
             <div className="space-y-2 border-t border-zinc-100 pt-3">
                 {[
                     { key: 'direct_owner_only', label: 'مالك مباشر فقط (بدون وسيط)' },
@@ -317,7 +369,12 @@ export default function MarketplacePage() {
                     { key: 'pets_allowed', label: 'مسموح بالحيوانات الأليفة' },
                     { key: 'has_parking', label: 'يوجد موقف سيارة' },
                 ].map((toggle) => (
-                    <label key={toggle.key} className="flex cursor-pointer items-center justify-between rounded-xl bg-[#F8F9FC] px-3 py-2 text-xs font-bold text-zinc-700">
+                    <label
+                        key={toggle.key}
+                        className={`flex cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition ${
+                            filters[toggle.key] ? 'border border-[#19326A]/20 bg-[#EEF2FA] text-[#19326A]' : 'bg-[#F8F9FC] text-zinc-700 hover:bg-zinc-100'
+                        }`}
+                    >
                         <span>{toggle.label}</span>
                         <input
                             type="checkbox"
@@ -332,70 +389,246 @@ export default function MarketplacePage() {
     );
 
     return (
-        <div className="bg-[#F4F6FA]">
-            {/* Top Banner matching اتيليهات.png / مشروعات.png */}
-            <div className="relative h-64 sm:h-80 md:h-96 w-full overflow-hidden bg-[#19326A]">
-                <img
-                    src={topBanner?.image || '/images/promo-banner.png'}
-                    alt={marketplace?.name || slug}
-                    className="h-full w-full object-cover"
-                />
-                <div className="absolute bottom-4 end-8 flex items-center gap-1.5 opacity-80">
-                    <span className="h-1 w-6 rounded-full bg-white" />
-                    <span className="h-1 w-2 rounded-full bg-white/50" />
-                    <span className="h-1 w-2 rounded-full bg-white/50" />
-                </div>
-            </div>
+        <div className="min-h-screen bg-[#F4F6FA]">
+            {/* 1. HERO SECTION MATCHING HOME PAGE STYLE */}
+            <section className="relative overflow-hidden bg-gradient-to-b from-[#19326A] via-[#162B5B] to-[#122246] pb-12 pt-8 text-white sm:pb-16 sm:pt-10">
+                {/* Subtle Ambient Radial Light */}
+                <div className="pointer-events-none absolute -start-24 top-0 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
+                <div className="pointer-events-none absolute -end-24 bottom-0 h-96 w-96 rounded-full bg-[#E68A2E]/10 blur-3xl" />
 
-            {/* شركاؤنا المميزون matching اتيليهات.png */}
-            <section className="border-b border-[#E5E7EB] bg-[#FAF8F2] py-8">
-                <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <h2 className="text-center text-xl font-extrabold text-[#19326A] sm:text-2xl">
-                        <span className="text-[#E07A2E]">شركاؤنا</span> المميزون
-                    </h2>
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-                        {partners.slice(0, 6).map((p) => (
-                            <Link
-                                key={p.id}
-                                to={p.vendor_profile_id ? `/vendors/${p.vendor_profile_id}` : '#'}
-                                className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-black tracking-wider text-[#19326A] shadow-xs transition hover:shadow-md"
+                <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                    {/* Breadcrumbs */}
+                    <nav className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-white/70">
+                        <Link to="/" className="transition hover:text-white">
+                            الرئيسية
+                        </Link>
+                        <ChevronLeft className="h-3.5 w-3.5 text-white/40" />
+                        <span>الأسواق</span>
+                        <ChevronLeft className="h-3.5 w-3.5 text-white/40" />
+                        <span className="font-bold text-[#E68A2E]">{marketplaceDisplayName}</span>
+                    </nav>
+
+                    <div className="text-center">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs font-extrabold text-white shadow-xs backdrop-blur-xs">
+                            <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
+                            المنصة الأولى الموثقة للإيجارات
+                        </span>
+
+                        <h1 className="mt-3 text-2xl font-black text-white sm:text-4xl">
+                            {marketplaceDisplayName}
+                        </h1>
+                        <p className="mx-auto mt-2 max-w-2xl text-xs font-medium text-white/80 sm:text-sm">
+                            تصفح مئات الوحدات والخيارات المتاحة للإيجار المباشر بضمان منصة إيجاركو المعتمدة
+                        </p>
+                    </div>
+
+                    {/* Integrated Search Box inside Hero matching Home */}
+                    <div className="mx-auto mt-6 max-w-3xl rounded-2xl border border-white/20 bg-white/95 p-2 shadow-xl backdrop-blur-md">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                            <div className="relative flex-1">
+                                <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                                <input
+                                    type="text"
+                                    value={filters.q}
+                                    onChange={(e) => updateFilter('q', e.target.value)}
+                                    placeholder="ابحث بالمنطقة، اسم الكمبوند، أو نوع الوحدة..."
+                                    className="h-11 w-full rounded-xl bg-transparent pe-3 ps-9 text-xs font-bold text-zinc-900 outline-none placeholder:text-zinc-400"
+                                />
+                            </div>
+
+                            <div className="h-6 w-px bg-zinc-200 hidden sm:block" />
+
+                            <div className="flex items-center gap-2 sm:w-48">
+                                <MapPin className="h-4 w-4 shrink-0 text-zinc-400" />
+                                <select
+                                    value={filters.city_id}
+                                    onChange={(e) => {
+                                        updateFilter('city_id', e.target.value);
+                                        updateFilter('area_id', '');
+                                    }}
+                                    className="h-11 w-full rounded-xl bg-transparent px-2 text-xs font-bold text-zinc-800 outline-none"
+                                >
+                                    <option value="">كل المدن</option>
+                                    {cities.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={fetchMarketplaceAndAds}
+                                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#19326A] px-6 text-xs font-extrabold text-white transition hover:bg-[#122550]"
                             >
-                                {p.name}
+                                <Search className="h-3.5 w-3.5" />
+                                <span>بحث</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Quick Feature Pills below search matching Home */}
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                        {quickFeaturePills.map((pill) => {
+                            const active = Boolean(filters[pill.key]);
+                            return (
+                                <button
+                                    key={pill.key}
+                                    type="button"
+                                    onClick={() => updateFilter(pill.key, !active)}
+                                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold transition ${
+                                        active
+                                            ? 'bg-[#E68A2E] text-white shadow-xs'
+                                            : 'border border-white/20 bg-white/10 text-white/90 hover:bg-white/20'
+                                    }`}
+                                >
+                                    {active && <CheckCircle2 className="h-3 w-3" />}
+                                    <span>{pill.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            </section>
+
+            {/* 2. CATEGORY PILLS BAR (Quick Filters) */}
+            {categories.length > 0 && (
+                <div className="border-b border-zinc-200/70 bg-white py-3 shadow-2xs">
+                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-bold scrollbar-none">
+                            <button
+                                type="button"
+                                onClick={() => updateFilter('category_id', '')}
+                                className={`shrink-0 rounded-xl px-4 py-2 transition ${
+                                    !filters.category_id
+                                        ? 'bg-[#19326A] text-white shadow-xs'
+                                        : 'border border-zinc-200 bg-[#F8F9FC] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100'
+                                }`}
+                            >
+                                كل الفئات
+                            </button>
+                            {categories.map((cat) => (
+                                <button
+                                    key={cat.id}
+                                    type="button"
+                                    onClick={() => updateFilter('category_id', String(cat.id) === String(filters.category_id) ? '' : cat.id)}
+                                    className={`shrink-0 rounded-xl px-4 py-2 transition ${
+                                        String(filters.category_id) === String(cat.id)
+                                            ? 'bg-[#19326A] text-white shadow-xs'
+                                            : 'border border-zinc-200 bg-[#F8F9FC] text-zinc-700 hover:border-zinc-300 hover:bg-zinc-100'
+                                    }`}
+                                >
+                                    {cat.name}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* 3. SEAMLESS DUAL-TRACK INFINITE MARQUEE PARTNERS MATCHING HOME */}
+            <section className="relative overflow-hidden border-b border-zinc-200/60 bg-[#FAF8F2] py-7">
+                <div className="mb-4 text-center">
+                    <h2 className="text-lg font-black text-[#19326A] sm:text-xl">
+                        <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
+                    </h2>
+                    <p className="mt-0.5 text-xs font-semibold text-zinc-500">
+                        نعتز بشراكتنا مع كبرى شركات التطوير العقاري وإدارة الأصول في مصر
+                    </p>
+                </div>
+
+                {/* Fade edges */}
+                <div className="pointer-events-none absolute inset-y-0 start-0 z-10 w-16 bg-gradient-to-r from-[#FAF8F2] to-transparent sm:w-28" />
+                <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-16 bg-gradient-to-l from-[#FAF8F2] to-transparent sm:w-28" />
+
+                {/* Continuous Dual-Track Infinite Loop — Never Gaps */}
+                <div className="marquee-container flex overflow-hidden py-2" dir="ltr">
+                    {/* Track 1 */}
+                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6">
+                        {duplicatedPartners.map((partner, idx) => (
+                            <Link
+                                key={`mp-t1-${partner.id || partner.name}-${idx}`}
+                                to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
+                                target={partner.website ? '_blank' : '_self'}
+                                rel="noopener noreferrer"
+                                className="flex h-14 min-w-[170px] shrink-0 items-center justify-center rounded-xl border border-zinc-200/80 bg-white px-5 py-2 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19326A] hover:shadow-md"
+                            >
+                                {partner.logo ? (
+                                    <img
+                                        src={partner.logo}
+                                        alt={partner.name}
+                                        className="h-8 w-auto max-w-[130px] object-contain"
+                                        loading="lazy"
+                                    />
+                                ) : (
+                                    <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
+                                )}
+                            </Link>
+                        ))}
+                    </div>
+
+                    {/* Track 2 */}
+                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6" aria-hidden="true">
+                        {duplicatedPartners.map((partner, idx) => (
+                            <Link
+                                key={`mp-t2-${partner.id || partner.name}-${idx}`}
+                                to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
+                                target={partner.website ? '_blank' : '_self'}
+                                rel="noopener noreferrer"
+                                tabIndex={-1}
+                                className="flex h-14 min-w-[170px] shrink-0 items-center justify-center rounded-xl border border-zinc-200/80 bg-white px-5 py-2 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19326A] hover:shadow-md"
+                            >
+                                {partner.logo ? (
+                                    <img
+                                        src={partner.logo}
+                                        alt={partner.name}
+                                        className="h-8 w-auto max-w-[130px] object-contain"
+                                        loading="lazy"
+                                    />
+                                ) : (
+                                    <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
+                                )}
                             </Link>
                         ))}
                     </div>
                 </div>
             </section>
 
-            <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-                <div className="mb-6 text-center">
-                    <h1 className="text-2xl font-extrabold text-[#18181B] sm:text-3xl">
-                        {featuredAds.length > 0 ? 'إعلانات مميزة' : marketplace?.name || slug}
-                    </h1>
-                    <div className="mt-1.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-zinc-500">
-                        <Link to="/" className="hover:text-[#19326A]">الرئيسية</Link>
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                        <span>الإعلانات</span>
-                        <ChevronLeft className="h-3.5 w-3.5" />
-                        <span className="text-[#19326A]">{marketplace?.name || slug}</span>
+            {/* 4. MAIN ADS EXPLORER (Sidebar Filters + Results Grid) */}
+            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+                {/* Top Promo Banner if available */}
+                {topBanner && (
+                    <div className="mb-8 overflow-hidden rounded-2xl shadow-sm">
+                        <Link to={topBanner.link || '#'} className="block aspect-[16/5] w-full overflow-hidden sm:aspect-[21/6]">
+                            <img
+                                src={topBanner.image}
+                                alt="بانر ترويجي"
+                                className="h-full w-full object-cover transition hover:scale-[1.01]"
+                            />
+                        </Link>
                     </div>
-                </div>
+                )}
 
-                {/* RTL Grid: Filter Sidebar on Right (start), Ads Grid on Left (end) */}
+                {/* Grid Layout: Sidebar on Right (start), Results on Left (end) */}
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    {/* Desktop Sidebar */}
                     <aside className="hidden lg:col-span-3 lg:block">{FilterPanel}</aside>
 
-                    <div className="lg:col-span-9">
-                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3">
+                    {/* Main Results Container */}
+                    <section className="lg:col-span-9">
+                        {/* Results Toolbar */}
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200/80 bg-white px-4 py-3 shadow-xs">
                             <div className="flex items-center gap-3">
                                 <button
                                     type="button"
                                     onClick={() => setMobileFilters(true)}
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 py-1.5 text-xs font-bold lg:hidden"
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3.5 py-1.5 text-xs font-bold text-zinc-700 lg:hidden"
                                 >
                                     <Filter className="h-4 w-4" />
-                                    تصفية
+                                    <span>تصفية النتائج</span>
                                 </button>
+
                                 <span className="text-sm font-extrabold text-[#19326A] tabular-nums">
                                     {pagination?.total ?? ads.length} إعلان متاح
                                 </span>
@@ -405,7 +638,7 @@ export default function MarketplacePage() {
                                 <select
                                     value={filters.sort}
                                     onChange={(e) => updateFilter('sort', e.target.value)}
-                                    className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1.5 text-xs font-bold outline-none"
+                                    className="rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 py-1.5 text-xs font-bold text-zinc-800 outline-none"
                                 >
                                     <option value="latest">الترتيب: الأحدث</option>
                                     <option value="price_asc">الأقل سعراً</option>
@@ -416,14 +649,20 @@ export default function MarketplacePage() {
                                     <button
                                         type="button"
                                         onClick={() => setViewMode('grid')}
-                                        className={`rounded-lg p-1.5 ${viewMode === 'grid' ? 'bg-[#19326A] text-white' : 'text-zinc-500'}`}
+                                        aria-label="عرض شبكي"
+                                        className={`rounded-lg p-1.5 transition ${
+                                            viewMode === 'grid' ? 'bg-[#19326A] text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-700'
+                                        }`}
                                     >
                                         <LayoutGrid className="h-4 w-4" />
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setViewMode('list')}
-                                        className={`rounded-lg p-1.5 ${viewMode === 'list' ? 'bg-[#19326A] text-white' : 'text-zinc-500'}`}
+                                        aria-label="عرض قائمة"
+                                        className={`rounded-lg p-1.5 transition ${
+                                            viewMode === 'list' ? 'bg-[#19326A] text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-700'
+                                        }`}
                                     >
                                         <List className="h-4 w-4" />
                                     </button>
@@ -431,19 +670,27 @@ export default function MarketplacePage() {
                             </div>
                         </div>
 
+                        {/* Ads Content Area */}
                         {loading ? (
                             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                                {Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)}
+                                {Array.from({ length: 6 }).map((_, i) => (
+                                    <SkeletonCard key={i} />
+                                ))}
                             </div>
                         ) : ads.length === 0 ? (
-                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-12 text-center">
-                                <p className="text-base font-bold text-zinc-700">لا توجد إعلانات مطابقة لخيارات البحث الحالية</p>
+                            <div className="rounded-2xl border border-zinc-200/80 bg-white p-12 text-center shadow-xs">
+                                <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#FAF8F2] text-[#E68A2E]">
+                                    <Building2 className="h-7 w-7" />
+                                </div>
+                                <h3 className="text-base font-extrabold text-[#19326A]">لا توجد إعلانات مطابقة لخيارات البحث الحالية</h3>
+                                <p className="mt-1 text-xs text-zinc-500">جرب تعديل خيارات التصفية أو مسح الفلاتر لعرض كافة الوحدات</p>
                                 <button
                                     type="button"
                                     onClick={resetFilters}
-                                    className="mt-4 rounded-xl bg-[#19326A] px-6 py-2 text-sm font-bold text-white"
+                                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#19326A] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
                                 >
-                                    إعادة ضبط الفلاتر
+                                    <RotateCcw className="h-3.5 w-3.5" />
+                                    <span>إعادة ضبط الفلاتر</span>
                                 </button>
                             </div>
                         ) : (
@@ -451,28 +698,47 @@ export default function MarketplacePage() {
                                 {ads.map((ad, idx) => (
                                     <AdCard
                                         key={ad.id}
-                                        ad={{ ...ad, marketplace_name: marketplace?.name || slug, marketplace_slug: slug }}
+                                        ad={{
+                                            ...ad,
+                                            marketplace_name: marketplaceDisplayName,
+                                            marketplace_slug: slug,
+                                        }}
                                         index={idx}
                                     />
                                 ))}
                             </div>
                         )}
 
-                        <Pagination meta={pagination} onPageChange={(p) => updateFilter('page', p)} />
-                    </div>
+                        {/* Pagination */}
+                        <div className="mt-8">
+                            <Pagination meta={pagination} onPageChange={(p) => updateFilter('page', p)} />
+                        </div>
+                    </section>
                 </div>
-            </div>
+            </main>
 
+            {/* Mobile Filters Drawer */}
             {mobileFilters && (
-                <div className="fixed inset-0 z-50 flex justify-end bg-black/40 lg:hidden">
-                    <div className="h-full w-80 max-w-full overflow-y-auto bg-[#F8F9FC] p-4">
-                        <div className="mb-3 flex items-center justify-between">
-                            <span className="font-bold">تصفية النتائج</span>
-                            <button type="button" onClick={() => setMobileFilters(false)}>
-                                <X className="h-5 w-5" />
+                <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-2xs lg:hidden">
+                    <div className="h-full w-80 max-w-full overflow-y-auto bg-[#F8F9FC] p-4 shadow-xl">
+                        <div className="mb-4 flex items-center justify-between border-b border-zinc-200 pb-3">
+                            <span className="text-sm font-extrabold text-[#19326A]">تصفية النتائج</span>
+                            <button
+                                type="button"
+                                onClick={() => setMobileFilters(false)}
+                                className="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-200/60 text-zinc-600"
+                            >
+                                <X className="h-4 w-4" />
                             </button>
                         </div>
                         {FilterPanel}
+                        <button
+                            type="button"
+                            onClick={() => setMobileFilters(false)}
+                            className="mt-4 w-full rounded-xl bg-[#19326A] py-3 text-xs font-bold text-white shadow-xs"
+                        >
+                            تطبيق النتائج
+                        </button>
                     </div>
                 </div>
             )}

@@ -12,21 +12,21 @@ class AdObserver
 {
     public function saved(Ad $ad): void
     {
-        CacheVersion::bump('home', 'ads');
+        CacheVersion::bump('home', 'ads', 'marketplace');
         Cache::forget('home_featured_ads');
         Cache::forget('home_ads_by_marketplace');
     }
 
     public function deleted(Ad $ad): void
     {
-        CacheVersion::bump('home', 'ads');
+        CacheVersion::bump('home', 'ads', 'marketplace');
         Cache::forget('home_featured_ads');
         Cache::forget('home_ads_by_marketplace');
     }
 
     public function restored(Ad $ad): void
     {
-        CacheVersion::bump('home', 'ads');
+        CacheVersion::bump('home', 'ads', 'marketplace');
         Cache::forget('home_featured_ads');
         Cache::forget('home_ads_by_marketplace');
     }
