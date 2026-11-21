@@ -184,15 +184,15 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid' }) {
                 transition={{ duration: 0.24, delay: Math.min(index * 0.035, 0.25), ease: [0.22, 1, 0.36, 1] }}
                 className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:flex-row"
             >
-                {/* Image Section (Fixed width on desktop, 4/3 on mobile) */}
-                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-100 sm:aspect-auto sm:w-72 sm:min-w-[280px]">
-                    <Link to={`/ads/${ad.id}`} className="block h-full w-full">
+                {/* Image Section (Fixed 288x208 on desktop, 4/3 on mobile) */}
+                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-100 sm:w-72 sm:h-52 sm:min-w-[280px]">
+                    <Link to={`/ads/${ad.id}`} className="relative block h-full w-full">
                         <img
                             src={imageSrc}
                             alt={ad.title}
                             loading="lazy"
                             decoding="async"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                         />
                     </Link>
 
@@ -325,14 +325,14 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid' }) {
             transition={{ duration: 0.24, delay: Math.min(index * 0.035, 0.25), ease: [0.22, 1, 0.36, 1] }}
             className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg"
         >
-            <div className="relative">
-                <Link to={`/ads/${ad.id}`} className="block aspect-[4/3] overflow-hidden bg-zinc-100">
+            <div className="relative w-full">
+                <Link to={`/ads/${ad.id}`} className="relative block w-full aspect-[4/3] overflow-hidden bg-zinc-100">
                     <img
                         src={imageSrc}
                         alt={ad.title}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                     />
                 </Link>
 
