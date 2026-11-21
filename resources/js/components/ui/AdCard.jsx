@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
+    Armchair,
     ArrowLeftRight,
     BadgeCheck,
     Bath,
     BedDouble,
     Building2,
+    Car,
     Heart,
     MapPin,
     Maximize2,
@@ -50,9 +52,114 @@ export default function AdCard({ ad, index = 0 }) {
     const ownerName = ad?.vendor?.display_name || ad?.user?.name || 'معلن إيجاركو';
     const ownerAvatar = ad?.vendor?.logo || ad?.user?.avatar;
     const categoryBadgeColor = BADGE_PALETTE[ad?.marketplace_slug] || 'bg-[#5B5CE2]';
-    const bedrooms = ad?.bedrooms_count ?? ad?.rooms_count ?? 3;
-    const bathrooms = ad?.bathrooms_count ?? 2;
-    const areaSqm = ad?.area_sqm ? `${ad.area_sqm} م²` : '5x7 m²';
+
+    // Build dynamic specs list (up to 3 items)
+    const specs = [];
+    const isCar = ad?.marketplace_slug === 'cars' || ad?.category_slug === 'cars';
+
+    if (isCar) {
+        if (ad?.car_brand || ad?.brand) {
+            specs.push({
+                id: 'brand',
+                icon: Car,
+                label: String(ad.car_brand || ad.brand),
+            });
+        }
+        if (ad?.model_year || ad?.year) {
+            specs.push({
+                id: 'year',
+                icon: Sparkles,
+                label: `موديل ${ad.model_year || ad.year}`,
+            });
+        }
+        if (ad?.transmission) {
+            specs.push({
+                id: 'transmission',
+                icon: ShieldCheck,
+                label: ad.transmission === 'automatic' ? 'أوتوماتيك' : 'مانيوال',
+            });
+        }
+    } else {
+        const bedCount = Number(ad?.bedrooms_count ?? ad?.rooms_count ?? 0);
+        if (bedCount > 0) {
+            const isExpatOrStudent = Boolean(
+                ad?.is_for_expats ||
+                ad?.is_for_students ||
+                ad?.property_type === 'room' ||
+                ad?.marketplace_slug === 'expats' ||
+                ad?.marketplace_slug === 'student_housing'
+            );
+            const bedUnit = isExpatOrStudent ? 'سرير' : (bedCount > 2 && bedCount <= 10 ? 'غرف' : 'غرفة');
+            specs.push({
+                id: 'beds',
+                icon: BedDouble,
+                label: `${bedCount} ${bedUnit}`,
+            });
+        }
+
+        const bathCount = Number(ad?.bathrooms_count ?? 0);
+        if (bathCount > 0) {
+            specs.push({
+                id: 'baths',
+                icon: Bath,
+                label: `${bathCount} حمام`,
+            });
+        }
+
+        const areaNum = Number(ad?.area_sqm ?? 0);
+        if (areaNum > 0) {
+            specs.push({
+                id: 'area',
+                icon: Maximize2,
+                label: `${areaNum} م²`,
+            });
+        }
+
+        if (specs.length < 3 && ad?.is_furnished !== undefined && ad?.is_furnished !== null) {
+            specs.push({
+                id: 'furnished',
+                icon: Armchair,
+                label: ad.is_furnished ? 'مفروش' : 'غير مفروش',
+            });
+        }
+
+        if (specs.length < 3 && ad?.property_type) {
+            const propertyTypeLabels = {
+                apartment: 'شقة سكنية',
+                studio: 'استوديو',
+                villa: 'فيلا مستقلة',
+                duplex: 'دوبلكس',
+                room: 'غرفة خاصة',
+                chalet: 'شاليه',
+                office: 'مكتب إداري',
+                shop: 'محل تجاري',
+            };
+            const pLabel = propertyTypeLabels[ad.property_type] || ad.property_type;
+            specs.push({
+                id: 'property_type',
+                icon: Building2,
+                label: pLabel,
+            });
+        }
+    }
+
+    if (specs.length === 0) {
+        specs.push({
+            id: 'category',
+            icon: Building2,
+            label: ad?.marketplace_name || ad?.category_name || 'وحدة معتمدة',
+        });
+        specs.push({
+            id: 'location',
+            icon: MapPin,
+            label: ad?.city_name || 'مصر',
+        });
+        specs.push({
+            id: 'status',
+            icon: ShieldCheck,
+            label: 'متاح للحجز',
+        });
+    }
 
     const handleSave = async (e) => {
         e.preventDefault();
@@ -183,21 +290,20 @@ export default function AdCard({ ad, index = 0 }) {
                     </div>
                 </div>
 
-                {/* Bottom 3-Spec Footer Bar matching Home.png */}
-                <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 pt-2.5 text-[11px] font-semibold text-zinc-500 tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                        <BedDouble className="h-3.5 w-3.5 text-[#5B5CE2]" />
-                        {bedrooms} سرير
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                        <Bath className="h-3.5 w-3.5 text-[#5B5CE2]" />
-                        {bathrooms} حمام
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                        <Maximize2 className="h-3.5 w-3.5 text-[#5B5CE2]" />
-                        {areaSqm}
-                    </span>
-                </div>
+                {/* Bottom Dynamic Spec Footer Bar matching Home.png */}
+                {specs.length > 0 && (
+                    <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 pt-2.5 text-[11px] font-semibold text-zinc-500 tabular-nums">
+                        {specs.slice(0, 3).map((spec) => {
+                            const IconComponent = spec.icon;
+                            return (
+                                <span key={spec.id} className="inline-flex items-center gap-1">
+                                    <IconComponent className="h-3.5 w-3.5 text-[#5B5CE2]" />
+                                    {spec.label}
+                                </span>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
         </motion.article>
     );

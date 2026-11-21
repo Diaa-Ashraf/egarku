@@ -21,6 +21,7 @@ class HomeRepository implements HomeRepositoryInterface
 
             StorageUrlHelper::transformCollection($marketplaces, 'icon');
             StorageUrlHelper::transformCollection($marketplaces, 'image');
+
             return $marketplaces;
         });
     }
@@ -35,18 +36,19 @@ class HomeRepository implements HomeRepositoryInterface
                 ->where('is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
-                      ->orWhere('expires_at', '>', now());
+                        ->orWhere('expires_at', '>', now());
                 })
                 ->where('position', 'homepage_top')
                 ->where(function ($q) use ($cityId) {
                     $q->whereNull('city_id')
-                      ->orWhere('city_id', $cityId);
+                        ->orWhere('city_id', $cityId);
                 })
                 ->select(['id', 'image', 'link'])
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             StorageUrlHelper::transformCollection($banners, 'image');
+
             return $banners;
         });
     }
@@ -61,18 +63,19 @@ class HomeRepository implements HomeRepositoryInterface
                 ->where('is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('expires_at')
-                      ->orWhere('expires_at', '>', now());
+                        ->orWhere('expires_at', '>', now());
                 })
                 ->where('position', 'homepage_mid')
                 ->where(function ($q) use ($cityId) {
                     $q->whereNull('city_id')
-                      ->orWhere('city_id', $cityId);
+                        ->orWhere('city_id', $cityId);
                 })
                 ->select(['id', 'image', 'link'])
                 ->orderBy('created_at', 'desc')
                 ->get();
 
             StorageUrlHelper::transformCollection($banners, 'image');
+
             return $banners;
         });
     }
@@ -86,7 +89,7 @@ class HomeRepository implements HomeRepositoryInterface
                 ->where('featured_partners.is_active', true)
                 ->where(function ($q) {
                     $q->whereNull('featured_partners.expires_at')
-                      ->orWhere('featured_partners.expires_at', '>', now());
+                        ->orWhere('featured_partners.expires_at', '>', now());
                 })
                 ->select([
                     'featured_partners.id',
@@ -103,6 +106,7 @@ class HomeRepository implements HomeRepositoryInterface
                 ->get();
 
             StorageUrlHelper::transformCollection($partners, 'logo');
+
             return $partners;
         });
     }
@@ -128,13 +132,13 @@ class HomeRepository implements HomeRepositoryInterface
                 ->join('cities', 'areas.city_id', '=', 'cities.id')
                 ->leftJoin('ad_images', function ($join) {
                     $join->on('ad_images.ad_id', '=', 'ads.id')
-                         ->where('ad_images.is_main', true);
+                        ->where('ad_images.is_main', true);
                 })
                 ->where('ads.status', 'active')
                 ->where('ads.is_featured', true)
                 ->where(function ($q) {
                     $q->whereNull('ads.featured_until')
-                      ->orWhere('ads.featured_until', '>', now());
+                        ->orWhere('ads.featured_until', '>', now());
                 })
                 ->whereNull('ads.deleted_at')
                 ->select([
@@ -143,6 +147,15 @@ class HomeRepository implements HomeRepositoryInterface
                     'ads.price',
                     'ads.price_unit',
                     'ads.marketplace_id',
+                    'ads.bedrooms_count',
+                    'ads.bathrooms_count',
+                    'ads.area_sqm',
+                    'ads.property_type',
+                    'ads.is_furnished',
+                    'ads.is_for_expats',
+                    'ads.is_for_students',
+                    'ads.ownership_verified',
+                    'ads.availability_status',
                     'ads.created_at',
                     'areas.name as area_name',
                     'cities.name as city_name',
@@ -158,8 +171,9 @@ class HomeRepository implements HomeRepositoryInterface
 
             return $marketplaces->map(function ($marketplace) use ($grouped) {
                 $marketplace->ads = $grouped->get($marketplace->id, collect())->values();
+
                 return $marketplace;
-            })->filter(fn($marketplace) => $marketplace->ads->isNotEmpty())->values();
+            })->filter(fn ($marketplace) => $marketplace->ads->isNotEmpty())->values();
         });
     }
 
@@ -188,7 +202,7 @@ class HomeRepository implements HomeRepositoryInterface
                 ->join('marketplaces as m', 'ads.marketplace_id', '=', 'm.id')
                 ->leftJoin('ad_images', function ($join) {
                     $join->on('ad_images.ad_id', '=', 'ads.id')
-                         ->where('ad_images.is_main', true);
+                        ->where('ad_images.is_main', true);
                 })
                 ->where('ads.status', 'active')
                 ->where('m.is_active', true)
@@ -200,6 +214,15 @@ class HomeRepository implements HomeRepositoryInterface
                     'ads.price_unit',
                     'ads.marketplace_id',
                     'ads.is_featured',
+                    'ads.bedrooms_count',
+                    'ads.bathrooms_count',
+                    'ads.area_sqm',
+                    'ads.property_type',
+                    'ads.is_furnished',
+                    'ads.is_for_expats',
+                    'ads.is_for_students',
+                    'ads.ownership_verified',
+                    'ads.availability_status',
                     'ads.created_at',
                     'm.name as marketplace_name',
                     'm.slug as marketplace_slug',
@@ -221,8 +244,9 @@ class HomeRepository implements HomeRepositoryInterface
                 $marketplace->ads = $grouped->get($marketplace->id, collect())
                     ->take(4)
                     ->values();
+
                 return $marketplace;
-            })->filter(fn($marketplace) => $marketplace->ads->isNotEmpty())->values();
+            })->filter(fn ($marketplace) => $marketplace->ads->isNotEmpty())->values();
         });
     }
 
@@ -237,7 +261,7 @@ class HomeRepository implements HomeRepositoryInterface
                 ->join('cities', 'areas.city_id', '=', 'cities.id')
                 ->leftJoin('ad_images', function ($join) {
                     $join->on('ad_images.ad_id', '=', 'ads.id')
-                         ->where('ad_images.is_main', true);
+                        ->where('ad_images.is_main', true);
                 })
                 ->where('ads.status', 'active')
                 ->whereNull('ads.deleted_at')
@@ -248,6 +272,15 @@ class HomeRepository implements HomeRepositoryInterface
                     'ads.price_unit',
                     'ads.marketplace_id',
                     'ads.is_featured',
+                    'ads.bedrooms_count',
+                    'ads.bathrooms_count',
+                    'ads.area_sqm',
+                    'ads.property_type',
+                    'ads.is_furnished',
+                    'ads.is_for_expats',
+                    'ads.is_for_students',
+                    'ads.ownership_verified',
+                    'ads.availability_status',
                     'ads.created_at',
                     'areas.name as area_name',
                     'cities.name as city_name',
@@ -265,6 +298,7 @@ class HomeRepository implements HomeRepositoryInterface
                 ->get();
 
             StorageUrlHelper::transformCollection($ads, 'main_image');
+
             return $ads;
         });
     }
