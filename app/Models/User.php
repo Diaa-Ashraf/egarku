@@ -1,14 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Helpers\StorageUrlHelper;
 use App\Models\UserNotification as Notification;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -48,39 +56,39 @@ class User extends Authenticatable
 
     protected $appends = ['avatar_url'];
 
-    // ── Relations ────────────────────────────────────────────
+    // -- Relations --------------------------------------------
 
-    public function city()
+    public function city(): BelongsTo
     {
         return $this->belongsTo(City::class);
     }
 
-    public function vendorProfile()
+    public function vendorProfile(): HasOne
     {
         return $this->hasOne(VendorProfile::class);
     }
 
-    public function ads()
+    public function ads(): HasMany
     {
         return $this->hasMany(Ad::class);
     }
 
-    public function savedAds()
+    public function savedAds(): BelongsToMany
     {
         return $this->belongsToMany(Ad::class, 'saved_ads')->withTimestamps();
     }
 
-    public function reviews()
+    public function reviews(): HasMany
     {
         return $this->hasMany(Review::class, 'reviewer_id');
     }
 
-    public function contactLogs()
+    public function contactLogs(): HasMany
     {
         return $this->hasMany(ContactLog::class);
     }
 
-    public function notifications()
+    public function notifications(): HasMany
     {
         return $this->hasMany(Notification::class);
     }
@@ -95,20 +103,11 @@ class User extends Authenticatable
         return $this->hasMany(AdMatchInvitation::class, 'tenant_id');
     }
 
-    // ── Helpers ───────────────────────────────────────────────
+    // -- Helpers -----------------------------------------------
 
     public function getAvatarUrlAttribute(): ?string
     {
-        if (! $this->avatar) {
-            return null;
-        }
-        if (str_starts_with($this->avatar, 'http://') || str_starts_with($this->avatar, 'https://')) {
-            return $this->avatar;
-        }
-        // المسار مخزن كاملاً مع storage/، يحول للـ URL
-        $path = str_replace('storage/', '', $this->avatar);
-
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($path);
+        return StorageUrlHelper::url($this->attributes['avatar'] ?? null);
     }
 
     public function isVendor(): bool
@@ -121,41 +120,41 @@ class User extends Authenticatable
         return $this->notifications()->where('is_read', false)->exists();
     }
 
-    public function creditProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function creditProfile(): HasOne
     {
         return $this->hasOne(UserCreditProfile::class, 'user_id');
     }
 
-    public function creditScoreEvents(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function creditScoreEvents(): HasMany
     {
         return $this->hasMany(CreditScoreEvent::class, 'user_id');
     }
 
-    public function roomListings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function roomListings(): HasMany
     {
         return $this->hasMany(RoomListing::class, 'host_user_id');
     }
 
-    public function roomApplications(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function roomApplications(): HasMany
     {
         return $this->hasMany(RoomApplication::class, 'applicant_id');
     }
 
-    public function receivedReviews(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function receivedReviews(): HasMany
     {
         return $this->hasMany(Review::class, 'reviewee_id');
     }
 
-    public function corporateAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function corporateAccounts(): HasMany
     {
         return $this->hasMany(CorporateAccount::class, 'owner_user_id');
     }
 
     protected static function booted(): void
     {
-        $clearCache = function (User $user) {
-            \Illuminate\Support\Facades\Cache::forget("vendor_profile_{$user->id}");
-            \Illuminate\Support\Facades\Cache::forget('featured_partners_home');
+        $clearCache = static function (self $user): void {
+            CacheVersion::bump('vendors', 'ads', 'home', 'marketplace', 'search');
+            Cache::forget("vendor_profile_{$user->id}");
         };
 
         static::saved($clearCache);

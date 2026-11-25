@@ -15,24 +15,28 @@ import {
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import AdCard from '../../components/ui/AdCard';
+import PartnerMarquee from '../../components/ui/PartnerMarquee';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 
-const FALLBACK_PARTNERS = [
-    { id: 'p1', name: 'EMAAR', logo: '/images/partners/emaar.svg', website: 'https://emaar.com' },
-    { id: 'p2', name: 'MOUNTAIN VIEW', logo: '/images/partners/mountain-view.svg', website: 'https://mountainviewegypt.com' },
-    { id: 'p3', name: 'HASSAN ALLAM', logo: '/images/partners/hassan-allam.svg', website: 'https://hassanallam.com' },
-    { id: 'p4', name: 'CITY EDGE', logo: '/images/partners/city-edge.svg', website: 'https://cityedgedevelopments.com' },
-    { id: 'p5', name: 'PALM HILLS', logo: '/images/partners/palm-hills.svg', website: 'https://palmhillsdevelopments.com' },
-    { id: 'p6', name: 'OUD الشرقيون', logo: '/images/partners/oud.svg', website: 'https://oud-egypt.com' },
-    { id: 'p7', name: 'معمار المرشدى', logo: '/images/partners/marshady.svg', website: 'https://morshedy.com' },
-    { id: 'p8', name: 'SODIC', logo: '/images/partners/sodic.svg', website: 'https://sodic.com' },
-];
+const TAB_FALLBACK_ROUTES = {
+    all: '/search',
+    'real-estate': '/m/real-estate',
+    expats: '/search?is_for_expats=1',
+    rooms: '/rooms',
+    'direct-owner': '/search?direct_owner_only=1',
+};
 
 const CITY_CARDS = [
     { id: 1, name: 'القاهرة', image: '/images/cities/cairo.png', adsCount: '+1,234 إعلان متاح' },
     { id: 2, name: 'الأسكندرية', image: '/images/cities/alexandria.png', adsCount: '+1,234 إعلان متاح' },
     { id: 3, name: 'الجيزة', image: '/images/cities/giza.png', adsCount: '+1,234 إعلان متاح' },
 ];
+
+const isRoomListing = (ad) =>
+    ad.property_type === 'room' ||
+    ad.category_slug === 'rooms' ||
+    ad.marketplace_slug === 'rooms' ||
+    Boolean(ad.is_room_rental);
 
 export default function HomePage() {
     const navigate = useNavigate();
@@ -111,7 +115,7 @@ export default function HomePage() {
                     .map((ad) => ({ ...ad, is_featured: true }));
             } else if (activeMpSlug === 'rooms') {
                 list = allHomeAds
-                    .filter((ad) => ad.is_room_rental || ad.marketplace_slug === 'rooms')
+                    .filter(isRoomListing)
                     .map((ad) => ({ ...ad, is_featured: true }));
             } else if (activeMpSlug === 'direct-owner') {
                 list = allHomeAds
@@ -132,7 +136,7 @@ export default function HomePage() {
             } else if (activeMpSlug === 'expats') {
                 list = allHomeAds.filter((ad) => ad.is_for_expats || ad.is_for_students);
             } else if (activeMpSlug === 'rooms') {
-                list = allHomeAds.filter((ad) => ad.is_room_rental);
+                list = allHomeAds.filter(isRoomListing);
             } else if (activeMpSlug === 'direct-owner') {
                 list = allHomeAds.filter((ad) => ad.is_direct_owner_verified || ad.ownership_verified);
             } else {
@@ -148,7 +152,7 @@ export default function HomePage() {
                     if (existingIds.has(a.id)) return false;
                     if (activeMpSlug === 'all') return true;
                     if (activeMpSlug === 'expats') return a.is_for_expats || a.is_for_students;
-                    if (activeMpSlug === 'rooms') return a.is_room_rental;
+                    if (activeMpSlug === 'rooms') return isRoomListing(a);
                     if (activeMpSlug === 'direct-owner') return a.is_direct_owner_verified || a.ownership_verified;
                     return a.marketplace_slug === activeMpSlug;
                 })
@@ -159,24 +163,6 @@ export default function HomePage() {
         // EXACTLY 2 ROWS (8 ads in 4-column desktop layout)
         return list.slice(0, 8);
     }, [homeData, activeMpSlug, allHomeAds]);
-
-    const partners = useMemo(() => {
-        const apiPartners = homeData?.featured_partners || [];
-        if (apiPartners.length > 0) {
-            return apiPartners.map((p) => ({
-                ...p,
-                logo: p.logo || `/images/partners/${p.name.toLowerCase().replace(/\s+/g, '-')}.svg`,
-            }));
-        }
-        return FALLBACK_PARTNERS;
-    }, [homeData]);
-
-    const duplicatedPartners = useMemo(() => {
-        if (!partners || partners.length === 0) return [];
-        // Ensure at least 16 cards per track so total width is > 3,200px (covers up to 4K displays with zero gap)
-        const repeats = Math.max(2, Math.ceil(16 / partners.length));
-        return Array.from({ length: repeats }, () => partners).flat();
-    }, [partners]);
 
     const topBanner = homeData?.top_banners?.[0] || {
         image: '/images/promo-banner.png',
@@ -196,17 +182,22 @@ export default function HomePage() {
         if (fromApi.length > 0) return fromApi;
 
         return [
-            { slug: 'real-estate', name: 'العقارات السكنية', ads: allHomeAds.filter((a) => a.marketplace_slug === 'real-estate').slice(0, 4) },
-            { slug: 'hotels', name: 'الفنادق والمنتجعات', ads: allHomeAds.filter((a) => a.marketplace_slug === 'hotels').slice(0, 4) },
-            { slug: 'cars', name: 'السيارات ووسائل النقل', ads: allHomeAds.filter((a) => a.marketplace_slug === 'cars').slice(0, 4) },
-            { slug: 'expats', name: 'سكن للمغتربين والطلبة', ads: allHomeAds.filter((a) => a.is_for_expats || a.marketplace_slug === 'expats').slice(0, 4) },
+            { slug: 'real-estate', name: 'عقارات سكنية وتجارية', ads: allHomeAds.slice(0, 4) },
         ];
     }, [homeData, allHomeAds]);
+
+    const resolveShowMoreLink = (tabSlug) => {
+        if (TAB_FALLBACK_ROUTES[tabSlug]) {
+            return TAB_FALLBACK_ROUTES[tabSlug];
+        }
+        const exists = marketplaces.some((m) => m.slug === tabSlug);
+        return exists ? `/m/${tabSlug}` : `/search?q=${encodeURIComponent(tabSlug)}`;
+    };
 
     return (
         <div className="min-h-screen bg-[#F8F9FC]">
             {/* 1. COMPACT REAL PHOTOGRAPHY HERO SECTION */}
-            <section className="relative overflow-hidden bg-[#09152B] py-10 sm:py-14 text-white">
+            <section className="relative overflow-hidden bg-[#122550] py-10 text-white sm:py-14">
                 {/* High-Resolution Luxury Modern Villa Background */}
                 <img
                     src="/images/hero-bg.jpg"
@@ -214,13 +205,13 @@ export default function HomePage() {
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
                 />
-                {/* Sleek Dark Navy Overlay with Crisp Readability */}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#09152B]/85 via-[#0F2248]/80 to-[#19326A]/90 backdrop-blur-[0.5px]" />
+                {/* Sleek Brand Overlay with Crisp Readability */}
+                <div className="absolute inset-0 bg-gradient-to-b from-[#122550]/88 via-[#19326A]/82 to-[#19326A]/92 backdrop-blur-[0.5px]" />
 
                 <div className="relative z-10 mx-auto max-w-4xl px-4 text-center sm:px-6">
                     {/* Live Badge */}
                     <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-bold text-white shadow-md backdrop-blur-md">
-                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
                         <span>المنصة الأولى الموثقة للإيجارات فقط في مصر</span>
                     </div>
 
@@ -229,7 +220,7 @@ export default function HomePage() {
                         ابحث عن <span className="text-[#E68A2E]">أفضل الإيجارات</span> بسهولة
                     </h1>
                     <p className="mx-auto mt-2 max-w-2xl text-xs font-medium text-slate-200 sm:text-sm">
-                        منصتك الموثوقة للعثور على العقارات، الشاليهات، الغرف المستقلة، الفنادق، والسيارات
+                        منصتك الموثوقة للعثور على الشقق، الفيلات، الشاليهات، الغرف المستقلة، والمكاتب الإدارية
                     </p>
 
                     {/* Compact Unified Search Box */}
@@ -263,7 +254,7 @@ export default function HomePage() {
                                 type="text"
                                 value={searchQ}
                                 onChange={(e) => setSearchQ(e.target.value)}
-                                placeholder="المدينة، المنطقة (التجمع، زايد، المعادي...) أو اسم الوحدة"
+                                placeholder="المدينة، المنطقة أو اسم الوحدة..."
                                 className="h-10 w-full bg-transparent px-2.5 text-xs font-semibold text-zinc-800 placeholder-zinc-400 outline-none sm:text-sm"
                             />
                         </div>
@@ -280,6 +271,7 @@ export default function HomePage() {
 
                             <Link
                                 to="/matching"
+                                aria-label="التطابق الذكي"
                                 className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 text-xs font-extrabold text-[#C9731C] transition hover:bg-amber-100"
                                 title="ابحث بالمواصفات الطبيعية عبر الذكاء الاصطناعي"
                             >
@@ -312,8 +304,8 @@ export default function HomePage() {
                 </div>
             </section>
 
-            {/* 2. FULL-WIDTH FEATURED ADS — EXACTLY 2 ROWS (8 ADS) */}
-            <section className="w-full px-4 py-10 sm:px-8 md:px-12 lg:px-14 xl:px-16 2xl:px-20">
+            {/* 2. FEATURED ADS — EXACTLY 2 ROWS (8 ADS) */}
+            <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
                 <div className="text-center">
                     <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
                         الإعلانات <span className="text-[#E68A2E]">المميزة</span>
@@ -323,15 +315,13 @@ export default function HomePage() {
                     </p>
 
                     {/* Filter Tabs with Integrated New Features */}
-                    <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 bg-white p-1.5 shadow-xs">
+                    <div className="mt-5 inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-zinc-200/80 bg-white p-1.5 shadow-xs">
                         {[
                             { slug: 'all', name: 'كل الإعلانات' },
-                            { slug: 'real-estate', name: 'عقارات سكنية' },
+                            { slug: 'real-estate', name: 'عقارات سكنية وتجارية' },
                             { slug: 'expats', name: 'سكن للمغتربين والطلبة' },
                             { slug: 'rooms', name: 'إيجار بالغرفة' },
                             { slug: 'direct-owner', name: 'مالك مباشر فقط' },
-                            { slug: 'hotels', name: 'فنادق وشاليهات' },
-                            { slug: 'cars', name: 'سيارات' },
                         ].map((tab) => {
                             const isActive = activeMpSlug === tab.slug;
                             return (
@@ -361,7 +351,7 @@ export default function HomePage() {
 
                 <div className="mt-8 text-center">
                     <Link
-                        to={activeMpSlug !== 'all' ? `/m/${activeMpSlug}` : '/search'}
+                        to={resolveShowMoreLink(activeMpSlug)}
                         className="inline-flex items-center gap-2 rounded-xl bg-[#19326A] px-8 py-2.5 text-xs font-bold text-white shadow-md transition hover:bg-[#122550] sm:text-sm"
                     >
                         <span>عرض المزيد من الإعلانات</span>
@@ -371,10 +361,10 @@ export default function HomePage() {
             </section>
 
             {/* 3. TOP PROMOTIONAL BANNER */}
-            <section className="w-full px-4 py-3 sm:px-8 md:px-12 lg:px-14 xl:px-16 2xl:px-20">
+            <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
                 <Link
                     to={topBanner.link || '/m/real-estate'}
-                    className="group relative block h-56 w-full overflow-hidden rounded-2xl bg-[#19326A] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:h-72 md:h-80"
+                    className="group relative block aspect-[16/5] w-full overflow-hidden rounded-2xl bg-[#19326A] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:aspect-[21/6]"
                 >
                     <img
                         src={topBanner.image || '/images/promo-banner.png'}
@@ -391,8 +381,8 @@ export default function HomePage() {
             </section>
 
             {/* 4. SEAMLESS DUAL-TRACK INFINITE MARQUEE PARTNERS */}
-            <section className="relative overflow-hidden border-y border-zinc-200/60 bg-[#FAF8F2] py-8">
-                <div className="mb-5 text-center">
+            <section className="border-y border-zinc-200/60 bg-[#FAF8F2] py-8">
+                <div className="mx-auto mb-5 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
                     <h2 className="text-xl font-black text-[#19326A] sm:text-2xl">
                         <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
                     </h2>
@@ -401,66 +391,12 @@ export default function HomePage() {
                     </p>
                 </div>
 
-                {/* Fade edges */}
-                <div className="pointer-events-none absolute inset-y-0 start-0 z-10 w-16 bg-gradient-to-r from-[#FAF8F2] to-transparent sm:w-28" />
-                <div className="pointer-events-none absolute inset-y-0 end-0 z-10 w-16 bg-gradient-to-l from-[#FAF8F2] to-transparent sm:w-28" />
-
-                {/* Continuous Dual-Track Infinite Loop — Never Gaps */}
-                <div className="marquee-container flex overflow-hidden py-2" dir="ltr">
-                    {/* Track 1 */}
-                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6">
-                        {duplicatedPartners.map((partner, idx) => (
-                            <Link
-                                key={`t1-${partner.id || partner.name}-${idx}`}
-                                to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
-                                target={partner.website ? '_blank' : '_self'}
-                                rel="noopener noreferrer"
-                                className="flex h-16 min-w-[180px] shrink-0 items-center justify-center rounded-xl border border-zinc-200/80 bg-white px-5 py-2.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19326A] hover:shadow-md"
-                            >
-                                {partner.logo ? (
-                                    <img
-                                        src={partner.logo}
-                                        alt={partner.name}
-                                        className="h-9 w-auto max-w-[140px] object-contain"
-                                        loading="lazy"
-                                    />
-                                ) : (
-                                    <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
-                                )}
-                            </Link>
-                        ))}
-                    </div>
-
-                    {/* Track 2 (Immediately follows Track 1 for seamless infinite stream) */}
-                    <div className="animate-marquee-loop flex shrink-0 items-center gap-6 pe-6" aria-hidden="true">
-                        {duplicatedPartners.map((partner, idx) => (
-                            <Link
-                                key={`t2-${partner.id || partner.name}-${idx}`}
-                                to={partner.website || (partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search')}
-                                target={partner.website ? '_blank' : '_self'}
-                                rel="noopener noreferrer"
-                                tabIndex={-1}
-                                className="flex h-16 min-w-[180px] shrink-0 items-center justify-center rounded-xl border border-zinc-200/80 bg-white px-5 py-2.5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#19326A] hover:shadow-md"
-                            >
-                                {partner.logo ? (
-                                    <img
-                                        src={partner.logo}
-                                        alt={partner.name}
-                                        className="h-9 w-auto max-w-[140px] object-contain"
-                                        loading="lazy"
-                                    />
-                                ) : (
-                                    <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
-                                )}
-                            </Link>
-                        ))}
-                    </div>
-                </div>
+                <PartnerMarquee apiPartners={homeData?.featured_partners || []} keyPrefix="home" />
             </section>
 
-            {/* 5. FULL-WIDTH BROWSE BY CATEGORY */}
+            {/* 5. BROWSE BY CATEGORY */}
             {categorySections.length > 0 && (
-                <section className="w-full space-y-14 px-4 py-10 sm:px-8 md:px-12 lg:px-14 xl:px-16 2xl:px-20">
+                <section className="mx-auto max-w-7xl space-y-14 px-4 py-10 sm:px-6 lg:px-8">
                     <div className="text-center">
                         <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
                             تصفح <span className="text-[#E68A2E]">حسب الفئة</span>
@@ -517,10 +453,10 @@ export default function HomePage() {
             )}
 
             {/* 6. MID PROMOTIONAL BANNER */}
-            <section className="w-full px-4 py-3 sm:px-8 md:px-12 lg:px-14 xl:px-16 2xl:px-20">
+            <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
                 <Link
                     to={midBanner.link || '/search?is_for_expats=1'}
-                    className="group relative block h-56 w-full overflow-hidden rounded-2xl bg-[#0E1E45] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:h-72 md:h-80"
+                    className="group relative block aspect-[16/5] w-full overflow-hidden rounded-2xl bg-[#122550] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:aspect-[21/6]"
                 >
                     <img
                         src={midBanner.image || '/images/promo-banner.png'}
@@ -537,7 +473,7 @@ export default function HomePage() {
             </section>
 
             {/* 7. NEARBY REGIONS & CITIES */}
-            <section className="w-full px-4 py-12 sm:px-8 md:px-12 lg:px-14 xl:px-16 2xl:px-20">
+            <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
                 <div className="text-center">
                     <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
                         تصفح أحدث الإعلانات في <span className="text-[#E68A2E]">أقرب المناطق ليك</span>

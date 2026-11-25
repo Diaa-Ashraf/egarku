@@ -9,14 +9,31 @@ use Illuminate\Support\Facades\Cache;
 
 class CacheVersion
 {
+    /** @var array<string, int> */
+    private static array $localVersions = [];
+
+    public static function resetLocal(): void
+    {
+        self::$localVersions = [];
+    }
+
     public static function getVersion(string $module): int
     {
-        return (int) Cache::rememberForever(self::versionKey($module), static fn (): int => 1);
+        if (isset(self::$localVersions[$module])) {
+            return self::$localVersions[$module];
+        }
+
+        return self::$localVersions[$module] = (int) Cache::rememberForever(
+            self::versionKey($module),
+            static fn (): int => 1
+        );
     }
 
     public static function bump(string ...$modules): void
     {
         foreach (array_unique(array_filter($modules)) as $module) {
+            unset(self::$localVersions[$module]);
+
             if (self::supportsTags()) {
                 Cache::tags([$module])->flush();
 
@@ -26,6 +43,7 @@ class CacheVersion
             $key = self::versionKey($module);
             $next = self::getVersion($module) + 1;
             Cache::forever($key, $next);
+            self::$localVersions[$module] = $next;
         }
     }
 

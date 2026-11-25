@@ -66,7 +66,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/ads/{id}/contact', [AdController::class, 'contact']);
     Route::post('/ads/{id}/save', [AdController::class, 'save']);
     Route::post('/ads/{id}/report', [AdReportController::class, 'store']);
-    Route::get('/ads/{id}', [AdController::class, 'show']);
     Route::put('/ads/{id}', [AdController::class, 'update']);
     Route::delete('/ads/{id}', [AdController::class, 'destroy']);
     Route::put('/vendor/profile', [VendorController::class, 'update']);

@@ -1,22 +1,40 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
-use App\Enums\AvailabilityStatus;
 use App\Helpers\StorageUrlHelper;
 use App\Interfaces\MarketplaceRepositoryInterface;
+use App\Support\CacheVersion;
 use App\Traits\AppliesSmartAdFilters;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class MarketplaceRepository implements MarketplaceRepositoryInterface
 {
     use AppliesSmartAdFilters;
 
+    public function getActiveMarketplaces(): object
+    {
+        return CacheVersion::remember('marketplace', 'active_list', [], 86400, static function (): object {
+            $marketplaces = DB::table('marketplaces')
+                ->where('is_active', true)
+                ->select(['id', 'name', 'slug', 'icon', 'image'])
+                ->orderBy('sort_order')
+                ->limit(50)
+                ->get();
+
+            StorageUrlHelper::transformCollection($marketplaces, 'icon');
+            StorageUrlHelper::transformCollection($marketplaces, 'image');
+
+            return $marketplaces;
+        });
+    }
+
     // بيانات السوق — Cache يوم
     public function findBySlug(string $slug): ?object
     {
-        return Cache::remember("marketplace_slug_{$slug}", now()->addDay(), function () use ($slug) {
+        return CacheVersion::remember('marketplace', 'by_slug', ['slug' => $slug], 86400, static function () use ($slug): ?object {
             $marketplace = DB::table('marketplaces')
                 ->where('slug', $slug)
                 ->where('is_active', true)
@@ -35,11 +53,12 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // الكاتيجوريز — Cache يوم
     public function getCategories(int $marketplaceId): object
     {
-        return Cache::remember("categories_marketplace_{$marketplaceId}", now()->addDay(), function () use ($marketplaceId) {
+        return CacheVersion::remember('marketplace', 'categories', ['marketplace_id' => $marketplaceId], 86400, static function () use ($marketplaceId): object {
             $all = DB::table('categories')
                 ->where('marketplace_id', $marketplaceId)
                 ->select(['id', 'name', 'slug', 'icon', 'parent_id', 'sort_order'])
                 ->orderBy('sort_order')
+                ->limit(100)
                 ->get();
 
             StorageUrlHelper::transformCollection($all, 'icon');
@@ -47,7 +66,7 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             $parents = $all->whereNull('parent_id')->values();
             $children = $all->whereNotNull('parent_id')->groupBy('parent_id');
 
-            return $parents->map(function ($parent) use ($children) {
+            return $parents->map(static function (object $parent) use ($children): object {
                 $parent->children = $children->get($parent->id, collect())->values();
 
                 return $parent;
@@ -58,13 +77,14 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // الفيلدات الديناميكية — Cache يوم
     public function getFields(int $marketplaceId): object
     {
-        return Cache::remember("marketplace_fields_{$marketplaceId}", now()->addDay(), function () use ($marketplaceId) {
+        return CacheVersion::remember('marketplace', 'fields', ['marketplace_id' => $marketplaceId], 86400, static function () use ($marketplaceId): object {
             return DB::table('marketplace_fields')
                 ->where('marketplace_id', $marketplaceId)
                 ->select(['id', 'name', 'key', 'type', 'options', 'is_required', 'is_filterable'])
                 ->orderBy('sort_order')
+                ->limit(50)
                 ->get()
-                ->map(function ($field) {
+                ->map(static function (object $field): object {
                     $field->options = $field->options ? json_decode($field->options) : null;
 
                     return $field;
@@ -75,10 +95,11 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // المميزات — Cache يوم
     public function getAmenities(int $marketplaceId): object
     {
-        return Cache::remember("marketplace_amenities_{$marketplaceId}", now()->addDay(), function () use ($marketplaceId) {
+        return CacheVersion::remember('marketplace', 'amenities', ['marketplace_id' => $marketplaceId], 86400, static function () use ($marketplaceId): object {
             $amenities = DB::table('amenities')
                 ->where('marketplace_id', $marketplaceId)
                 ->select(['id', 'name', 'icon'])
+                ->limit(100)
                 ->get();
 
             StorageUrlHelper::transformCollection($amenities, 'icon');
@@ -90,20 +111,21 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // بانرات السوق — Cache 30 دقيقة
     public function getBanners(int $marketplaceId, string $position): object
     {
-        return Cache::remember("banners_{$position}_{$marketplaceId}", now()->addMinutes(30), function () use ($marketplaceId, $position) {
+        return CacheVersion::remember('marketplace', 'banners', ['marketplace_id' => $marketplaceId, 'position' => $position], 1800, static function () use ($marketplaceId, $position): object {
             $banners = DB::table('banners')
-                ->where(function ($q) use ($marketplaceId) {
+                ->where(function ($q) use ($marketplaceId): void {
                     $q->where('marketplace_id', $marketplaceId)
                         ->orWhereNull('marketplace_id');
                 })
                 ->where('position', $position)
                 ->where('is_active', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                 })
                 ->select(['id', 'image', 'link'])
                 ->orderBy('created_at', 'desc')
+                ->limit(10)
                 ->get();
 
             StorageUrlHelper::transformCollection($banners, 'image');
@@ -115,15 +137,15 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // بانر النص — أول بانر نشط في position = search_page
     public function getMiddleBanner(int $marketplaceId): ?object
     {
-        return Cache::remember("banner_middle_{$marketplaceId}", now()->addMinutes(30), function () use ($marketplaceId) {
+        return CacheVersion::remember('marketplace', 'banner_middle', ['marketplace_id' => $marketplaceId], 1800, static function () use ($marketplaceId): ?object {
             $banner = DB::table('banners')
-                ->where(function ($q) use ($marketplaceId) {
+                ->where(function ($q) use ($marketplaceId): void {
                     $q->where('marketplace_id', $marketplaceId)
                         ->orWhereNull('marketplace_id');
                 })
                 ->where('position', 'search_page')
                 ->where('is_active', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                 })
@@ -142,19 +164,20 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // الشركاء المميزون الخاصين بالسوق — Cache 30 دقيقة
     public function getFeaturedPartners(int $marketplaceId): object
     {
-        return Cache::remember("featured_partners_{$marketplaceId}", now()->addMinutes(30), function () use ($marketplaceId) {
+        return CacheVersion::remember('marketplace', 'partners', ['marketplace_id' => $marketplaceId], 1800, static function () use ($marketplaceId): object {
             $partners = DB::table('featured_partners')
-                ->where(function ($q) use ($marketplaceId) {
+                ->where(function ($q) use ($marketplaceId): void {
                     $q->where('marketplace_id', $marketplaceId)
-                        ->orWhereNull('marketplace_id'); // الشركاء اللي بيظهروا في كل الأسواق
+                        ->orWhereNull('marketplace_id');
                 })
                 ->where('is_active', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('expires_at')
                         ->orWhere('expires_at', '>', now());
                 })
                 ->select(['id', 'name', 'logo', 'website', 'marketplace_id'])
                 ->orderBy('sort_order')
+                ->limit(50)
                 ->get();
 
             StorageUrlHelper::transformCollection($partners, 'logo');
@@ -166,102 +189,36 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
     // الإعلانات المميزة الخاصة بالسوق — 6 إعلانات
     public function getFeaturedAds(int $marketplaceId): object
     {
-        return Cache::remember("featured_ads_marketplace_{$marketplaceId}", now()->addMinutes(10), function () use ($marketplaceId) {
-            $ads = DB::table('ads')
-                ->join('areas', 'ads.area_id', '=', 'areas.id')
-                ->join('cities', 'areas.city_id', '=', 'cities.id')
-                ->leftJoin('ad_images', function ($join) {
-                    $join->on('ad_images.ad_id', '=', 'ads.id')
-                        ->where('ad_images.is_main', true);
-                })
+        return CacheVersion::remember('marketplace', 'featured_ads', ['marketplace_id' => $marketplaceId], 600, function () use ($marketplaceId): object {
+            return $this->baseAdCardQuery()
                 ->where('ads.marketplace_id', $marketplaceId)
-                ->where('ads.status', 'active')
                 ->where('ads.is_featured', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('ads.featured_until')
                         ->orWhere('ads.featured_until', '>', now());
                 })
-                ->whereNull('ads.deleted_at')
-                ->select([
-                    'ads.id',
-                    'ads.title',
-                    'ads.price',
-                    'ads.price_unit',
-                    'ads.created_at',
-                    'areas.name as area_name',
-                    'cities.name as city_name',
-                    'ad_images.path as main_image',
-                ])
                 ->orderByDesc('ads.created_at')
                 ->limit(6)
-                ->get();
-
-            StorageUrlHelper::transformCollection($ads, 'main_image');
-
-            return $ads;
+                ->get()
+                ->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
         });
     }
 
     // الإعلانات مع الفلاتر — paginate 12
     public function getAds(int $marketplaceId, array $filters): object
     {
-        $query = DB::table('ads')
-            ->join('areas', 'ads.area_id', '=', 'areas.id')
-            ->join('cities', 'areas.city_id', '=', 'cities.id')
-            ->leftJoin('vendor_profiles', 'vendor_profiles.id', '=', 'ads.vendor_profile_id')
-            ->leftJoin('ad_images', function ($join) {
-                $join->on('ad_images.ad_id', '=', 'ads.id')
-                    ->where('ad_images.is_main', true);
-            })
-            ->where('ads.marketplace_id', $marketplaceId)
-            ->where('ads.status', 'active')
-            ->where(function ($q) {
-                $q->where('ads.availability_status', AvailabilityStatus::Available->value)
-                    ->orWhereNull('ads.availability_status');
-            })
-            ->whereNull('ads.deleted_at')
-            ->select([
-                'ads.id',
-                'ads.title',
-                'ads.share_slug',
-                'ads.price',
-                'ads.price_unit',
-                'ads.is_featured',
-                'ads.is_for_expats',
-                'ads.is_for_students',
-                'ads.availability_status',
-                'ads.property_type',
-                'ads.bedrooms_count',
-                'ads.bathrooms_count',
-                'ads.area_sqm',
-                'ads.finishing_type',
-                'ads.is_furnished',
-                'ads.available_from',
-                'ads.min_rental_months',
-                'ads.pets_allowed',
-                'ads.has_parking',
-                'ads.ownership_verified',
-                'ads.is_b2b_ready',
-                'ads.created_at',
-                'areas.id as area_id',
-                'areas.name as area_name',
-                'cities.id as city_id',
-                'cities.name as city_name',
-                'vendor_profiles.is_direct_owner_verified as is_direct_owner_verified',
-                'ad_images.path as main_image',
-            ]);
+        $query = $this->baseAdCardQuery()
+            ->where('ads.marketplace_id', $marketplaceId);
 
-        // ── فلاتر ──────────────────────────────────────────
         if (! empty($filters['city_id'])) {
             $query->where('cities.id', (int) $filters['city_id']);
         }
 
         $this->applySmartFilters($query, $filters);
 
-        // فلاتر الفيلدات الديناميكية: fields[rooms]=3&fields[furnished]=yes
         if (! empty($filters['fields']) && is_array($filters['fields'])) {
             foreach ($filters['fields'] as $key => $value) {
-                $query->whereExists(function ($q) use ($key, $value) {
+                $query->whereExists(static function ($q) use ($key, $value): void {
                     $q->select(DB::raw(1))
                         ->from('ad_field_values')
                         ->join('marketplace_fields', 'marketplace_fields.id', '=', 'ad_field_values.field_id')
@@ -272,12 +229,10 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             }
         }
 
-        // ── الترتيب ──────────────────────────────────────────
         $this->applySmartSorting($query, $filters['sort'] ?? 'latest');
 
-        $result = $query->paginate(12); // ← 12 في الصفحة
+        $result = $query->paginate(12);
 
-        // تحويل صور الإعلانات والحقول المنطقية
         collect($result->items())->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
 
         return $result;

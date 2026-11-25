@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
@@ -8,7 +10,8 @@ use App\Http\Requests\Ad\StoreAdRequest;
 use App\Http\Requests\Ad\UpdateAdRequest;
 use App\Interfaces\Services\AdServiceInterface;
 use App\Traits\ApiResponse;
-use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 
 class AdController extends Controller
 {
@@ -19,67 +22,67 @@ class AdController extends Controller
     ) {}
 
     // GET /api/ads/{id}
-    public function show(int $id, Request $request)
+    public function show(int $id): JsonResponse
     {
         try {
-            $data = $this->adService->show($id, auth()->id());
+            $data = $this->adService->show($id, auth('sanctum')->id());
 
             return $this->success($data);
-        } catch (\Exception $e) {
-            return $this->notFound($e->getMessage());
+        } catch (ModelNotFoundException) {
+            return $this->notFound('الإعلان غير موجود');
         }
     }
 
     // POST /api/ads
-    public function store(StoreAdRequest $request)
+    public function store(StoreAdRequest $request): JsonResponse
     {
-        try {
-            $ad = $this->adService->store($request->validated(), auth()->id());
+        $ad = $this->adService->store($request->validated(), (int) auth()->id());
 
-            return $this->created($ad, 'تم إرسال إعلانك للمراجعة');
-        } catch (\Exception $e) {
-            $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
-
-            return $this->error($e->getMessage(), $code);
-        }
+        return $this->created($ad, 'تم إرسال إعلانك للمراجعة');
     }
 
     // PUT /api/ads/{id}
-    public function update(UpdateAdRequest $request, int $id)
+    public function update(UpdateAdRequest $request, int $id): JsonResponse
     {
         try {
-            $ad = $this->adService->update($id, $request->validated(), auth()->id());
+            $ad = $this->adService->update($id, $request->validated(), (int) auth()->id());
 
             return $this->success($ad, 'تم التعديل وإعادة الإرسال للمراجعة');
+        } catch (ModelNotFoundException) {
+            return $this->notFound('الإعلان غير موجود');
         } catch (\Exception $e) {
-            $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
-
-            return $this->error($e->getMessage(), $code);
+            if ($e->getCode() === 403) {
+                return $this->error($e->getMessage(), 403);
+            }
+            throw $e;
         }
     }
 
     // DELETE /api/ads/{id}
-    public function destroy(int $id)
+    public function destroy(int $id): JsonResponse
     {
         try {
-            $this->adService->destroy($id, auth()->id());
+            $this->adService->destroy($id, (int) auth()->id());
 
             return $this->success(message: 'تم حذف الإعلان');
+        } catch (ModelNotFoundException) {
+            return $this->notFound('الإعلان غير موجود');
         } catch (\Exception $e) {
-            $code = in_array($e->getCode(), [400, 401, 403, 404, 422, 500]) ? $e->getCode() : 400;
-
-            return $this->error($e->getMessage(), $code);
+            if ($e->getCode() === 403) {
+                return $this->error($e->getMessage(), 403);
+            }
+            throw $e;
         }
     }
 
     // POST /api/ads/{id}/contact
-    public function contact(ContactAdRequest $request, int $id)
+    public function contact(ContactAdRequest $request, int $id): JsonResponse
     {
         $data = $this->adService->contact(
             $id,
             $request->type,
             auth()->id(),
-            $request->ip(),
+            (string) $request->ip(),
             $request->message,
             $request->boolean('wants_whatsapp_reply'),
             $request->input('source', $request->query('src'))
@@ -89,17 +92,17 @@ class AdController extends Controller
     }
 
     // POST /api/ads/{id}/save
-    public function save(int $id)
+    public function save(int $id): JsonResponse
     {
-        $result = $this->adService->toggleSave($id, auth()->id());
+        $result = $this->adService->toggleSave($id, (int) auth()->id());
 
         return $this->success($result);
     }
 
     // GET /api/saved-ads
-    public function savedAds()
+    public function savedAds(): JsonResponse
     {
-        $ads = $this->adService->getSaved(auth()->id());
+        $ads = $this->adService->getSaved((int) auth()->id());
 
         return $this->paginated($ads);
     }

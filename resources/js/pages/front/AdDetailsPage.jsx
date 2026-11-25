@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+    Armchair,
     BadgeCheck,
+    Bath,
     BedDouble,
+    Building2,
+    CheckCircle2,
     ChevronLeft,
     Flag,
+    Heart,
     Images,
     MapPin,
+    Maximize2,
     MessageSquare,
     Phone,
     Share2,
@@ -17,61 +23,135 @@ import {
 } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { useAuth } from '../../contexts/AuthContext';
+import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
+
+const FINISHING_LABELS = {
+    super_lux: 'سوبر لوكس',
+    lux: 'لوكس',
+    semi_finished: 'نصف تشطيب',
+    core_shell: 'على الطوب الأحمر',
+    furnished_modern: 'مفروش مودرن',
+    furnished_classic: 'مفروش كلاسيك',
+};
+
+const UNIT_LABELS = {
+    daily: 'يوم',
+    weekly: 'أسبوع',
+    monthly: 'شهر',
+    yearly: 'سنة',
+};
 
 export default function AdDetailsPage() {
     const { id } = useParams();
     const { user } = useAuth();
     const [ad, setAd] = useState(null);
+    const [similar, setSimilar] = useState([]);
+    const [isSaved, setIsSaved] = useState(false);
     const [loading, setLoading] = useState(true);
     const [activeImg, setActiveImg] = useState(0);
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [phoneShown, setPhoneShown] = useState(false);
+    const [contactData, setContactData] = useState({ phone: '', whatsapp: '' });
     const [contactMsg, setContactMsg] = useState('');
     const [wantWhatsapp, setWantWhatsapp] = useState(true);
     const [feedback, setFeedback] = useState('');
+    const [avatarError, setAvatarError] = useState(false);
 
     const [reportOpen, setReportOpen] = useState(false);
     const [reportReason, setReportReason] = useState('fake_listing');
     const [reportDetails, setReportDetails] = useState('');
 
     useEffect(() => {
+        let mounted = true;
         setLoading(true);
+        setActiveImg(0);
+        setPhoneShown(false);
+        setFeedback('');
+        setAvatarError(false);
+        setContactData({ phone: '', whatsapp: '' });
+
         adsApi
             .show(id)
-            .then((res) => setAd(res?.data || null))
-            .catch(() => setAd(null))
-            .finally(() => setLoading(false));
+            .then((res) => {
+                if (!mounted) return;
+                const payload = res?.data || {};
+                const adItem = payload?.ad || (payload?.id ? payload : null);
+                setAd(adItem);
+                setSimilar(Array.isArray(payload?.similar) ? payload.similar : []);
+                setIsSaved(Boolean(payload?.is_saved));
+            })
+            .catch(() => {
+                if (mounted) {
+                    setAd(null);
+                    setSimilar([]);
+                }
+            })
+            .finally(() => {
+                if (mounted) setLoading(false);
+            });
+
+        return () => {
+            mounted = false;
+        };
     }, [id]);
 
-    const handleContact = async (type) => {
+    const handleSave = async () => {
         if (!user) {
-            setFeedback('يرجى تسجيل الدخول أولاً للتواصل مع المعلن.');
+            setFeedback('يرجى تسجيل الدخول لحفظ الإعلان في المفضلة.');
             return;
         }
         try {
-            await adsApi.contact(id, {
+            const res = await adsApi.toggleSave(id);
+            setIsSaved(Boolean(res?.data?.saved ?? !isSaved));
+        } catch {
+            setFeedback('تعذر تحديث حالة المفضلة.');
+        }
+    };
+
+    const handleContact = async (type) => {
+        if (!user) {
+            setFeedback('يرجى تسجيل الدخول أولاً لعرض بيانات التواصل أو إرسال استفسار.');
+            return;
+        }
+        try {
+            const res = await adsApi.contact(id, {
                 type: type === 'call' ? 'phone' : 'inquiry',
                 message: type === 'message' ? contactMsg : undefined,
                 wants_whatsapp_reply: wantWhatsapp,
             });
+            const info = res?.data || {};
+            setContactData({
+                phone: info.phone || '',
+                whatsapp: info.whatsapp || '',
+            });
             if (type === 'call') setPhoneShown(true);
-            setFeedback(type === 'message' ? 'تم إرسال استفسارك للمعلن بنجاح.' : 'تم تسجيل التواصل.');
-            setContactMsg('');
+            setFeedback(type === 'message' ? 'تم إرسال استفسارك للمعلن بنجاح.' : 'تم إظهار بيانات التواصل بنجاح.');
+            if (type === 'message') setContactMsg('');
         } catch (err) {
             setFeedback(err?.response?.data?.message || 'تعذر إرسال التواصل.');
         }
     };
 
-    const handleShare = () => {
+    const handleShare = async () => {
         const shareUrl = ad?.share_slug ? `${window.location.origin}/u/${ad.share_slug}` : window.location.href;
-        navigator.clipboard?.writeText(shareUrl);
-        setFeedback('تم نسخ رابط المشاركة الاحترافي بنجاح.');
+        try {
+            if (!navigator.clipboard?.writeText) {
+                throw new Error('Clipboard unavailable');
+            }
+            await navigator.clipboard.writeText(shareUrl);
+            setFeedback('تم نسخ رابط المشاركة الاحترافي بنجاح.');
+        } catch {
+            setFeedback('تعذر نسخ الرابط تلقائياً، يمكنك نسخه من شريط المتصفح.');
+        }
     };
 
     const handleReport = async (e) => {
         e.preventDefault();
-        if (!user) return;
+        if (!user) {
+            setFeedback('يرجى تسجيل الدخول لإرسال بلاغ.');
+            return;
+        }
         try {
             await adsApi.report(id, { reason: reportReason, details: reportDetails });
             setReportOpen(false);
@@ -84,65 +164,129 @@ export default function AdDetailsPage() {
 
     if (loading) {
         return (
-            <div className="mx-auto max-w-6xl px-4 py-10">
-                <SkeletonCard />
+            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <div className="lg:col-span-8">
+                        <SkeletonCard />
+                    </div>
+                    <div className="lg:col-span-4">
+                        <SkeletonCard />
+                    </div>
+                </div>
             </div>
         );
     }
 
     if (!ad) {
         return (
-            <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-                <p className="text-lg font-bold text-zinc-700">الإعلان غير موجود أو تم حذفه</p>
-                <Link to="/" className="mt-4 inline-block rounded-xl bg-[#19326A] px-5 py-2.5 text-sm font-bold text-white">
-                    العودة للرئيسية
-                </Link>
+            <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-10 shadow-xs">
+                    <Building2 className="mx-auto h-12 w-12 text-[#E68A2E]" />
+                    <h1 className="mt-3 text-xl font-extrabold text-[#18181B]">الإعلان غير موجود أو تم حذفه</h1>
+                    <p className="mt-1 text-sm text-zinc-500">ربما انتهت صلاحية هذا الإعلان أو تم تأجير الوحدة.</p>
+                    <Link
+                        to="/"
+                        className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#122550]"
+                    >
+                        العودة للرئيسية
+                    </Link>
+                </div>
             </div>
         );
     }
 
-    const images = ad.images?.length ? ad.images.map((i) => i.url || i.path) : [ad.main_image || '/images/placeholder-unit.jpg'];
-    const isDirectOwner = Boolean(ad.ownership_verified || ad.vendor?.is_direct_owner_verified);
+    const vendor = ad.vendor_profile || ad.vendor || null;
+    const rawImages = ad.images?.length ? ad.images.map((i) => i.url || i.path).filter(Boolean) : [];
+    const images = rawImages.length > 0 ? rawImages : [ad.main_image || '/images/placeholder-unit.jpg'];
+    const isDirectOwner = Boolean(ad.ownership_verified || vendor?.is_direct_owner_verified);
+    const ownerName = vendor?.display_name || ad.user?.name || 'معلن إيجاركو';
+    const ownerAvatar = vendor?.logo_url || ad.user?.avatar_url;
     const reviews = ad.reviews || [];
+    const amenities = ad.amenities || [];
+    const priceFormatted = Number(ad.price || 0).toLocaleString('ar-EG');
+    const unitLabel = UNIT_LABELS[ad.price_unit] || 'شهر';
+
+    const handleImgError = (e) => {
+        e.currentTarget.onerror = null;
+        e.currentTarget.src = '/images/placeholder-unit.jpg';
+    };
+
+    const whatsappHref = contactData.whatsapp
+        ? `https://wa.me/${String(contactData.whatsapp).replace(/\D+/g, '').replace(/^01/, '201')}`
+        : null;
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
-                <div className="flex items-center gap-1.5 font-semibold">
+                <nav className="flex flex-wrap items-center gap-1.5 font-semibold">
                     <Link to="/" className="hover:text-[#19326A]">الرئيسية</Link>
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                    <span>{ad.category?.name || ad.category_name || 'إعلانات'}</span>
+                    {ad.marketplace?.slug && (
+                        <>
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            <Link to={`/m/${ad.marketplace.slug}`} className="hover:text-[#19326A]">
+                                {ad.marketplace.name}
+                            </Link>
+                        </>
+                    )}
+                    {ad.category?.name && (
+                        <>
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            <span>{ad.category.name}</span>
+                        </>
+                    )}
                     {ad.area?.name && (
                         <>
                             <ChevronLeft className="h-3.5 w-3.5" />
-                            <span>{ad.area.name}</span>
+                            <span className="font-bold text-[#19326A]">{ad.area.name}</span>
                         </>
                     )}
+                </nav>
+
+                <div className="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={handleSave}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-bold transition ${
+                            isSaved
+                                ? 'border-rose-200 bg-rose-50 text-rose-600'
+                                : 'border-[#E5E7EB] bg-white text-zinc-700 hover:border-[#19326A] hover:text-[#19326A]'
+                        }`}
+                    >
+                        <Heart className={`h-3.5 w-3.5 ${isSaved ? 'fill-current' : ''}`} />
+                        <span>{isSaved ? 'محفوظ' : 'حفظ'}</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={handleShare}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
+                    >
+                        <Share2 className="h-3.5 w-3.5" />
+                        <span>مشاركة</span>
+                    </button>
                 </div>
-                <button
-                    type="button"
-                    onClick={handleShare}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 font-bold text-zinc-700 hover:border-[#19326A] hover:text-[#19326A]"
-                >
-                    <Share2 className="h-3.5 w-3.5" />
-                    مشاركة الإعلان
-                </button>
             </div>
 
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 <div className="space-y-6 lg:col-span-8">
-                    <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-3">
+                    <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-xs">
                         <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-zinc-100">
-                            <img src={images[activeImg]} alt={ad.title} className="h-full w-full object-cover" />
+                            <img
+                                src={images[activeImg]}
+                                alt={ad.title}
+                                onError={handleImgError}
+                                className="h-full w-full object-cover"
+                            />
                             <button
                                 type="button"
                                 onClick={() => setLightboxOpen(true)}
-                                className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-md hover:bg-white"
+                                className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-md transition hover:bg-white"
                             >
                                 <Images className="h-4 w-4 text-[#19326A]" />
                                 شاهد جميع الصور ({images.length})
                             </button>
                         </div>
+
                         {images.length > 1 && (
                             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
                                 {images.map((img, idx) => (
@@ -150,73 +294,123 @@ export default function AdDetailsPage() {
                                         key={idx}
                                         type="button"
                                         onClick={() => setActiveImg(idx)}
-                                        className={`h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 ${
-                                            idx === activeImg ? 'border-[#19326A]' : 'border-transparent opacity-70'
+                                        className={`h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                                            idx === activeImg ? 'border-[#19326A]' : 'border-transparent opacity-70 hover:opacity-100'
                                         }`}
                                     >
-                                        <img src={img} alt="" className="h-full w-full object-cover" />
+                                        <img src={img} alt="" onError={handleImgError} className="h-full w-full object-cover" />
                                     </button>
                                 ))}
                             </div>
                         )}
                     </div>
 
-                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs">
                         <div className="flex flex-wrap items-center gap-2">
-                            {ad.is_featured && (
+                            {Boolean(ad.is_featured) && (
                                 <span className="rounded-full bg-[#FFF4E5] px-3 py-1 text-xs font-bold text-[#C9731C]">مميز</span>
                             )}
                             {isDirectOwner && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#E8F5EE] px-3 py-1 text-xs font-bold text-[#0F5132]">
                                     <ShieldCheck className="h-3.5 w-3.5" />
                                     مالك مباشر (بدون وسيط)
                                 </span>
                             )}
-                            {ad.vendor?.is_verified && (
+                            {Boolean(vendor?.is_verified) && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
                                     <BadgeCheck className="h-3.5 w-3.5" />
-                                    موثق
+                                    حساب موثق
                                 </span>
+                            )}
+                            {Boolean(ad.is_for_expats) && (
+                                <span className="rounded-full border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1 text-xs font-bold text-zinc-700">مناسب للمغتربين</span>
+                            )}
+                            {Boolean(ad.is_for_students) && (
+                                <span className="rounded-full border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1 text-xs font-bold text-zinc-700">سكن للطلبة</span>
                             )}
                         </div>
 
                         <div className="mt-3 flex flex-wrap items-baseline justify-between gap-4">
                             <h1 className="text-2xl font-extrabold text-[#18181B]">{ad.title}</h1>
                             <div className="text-2xl font-extrabold text-[#19326A] tabular-nums">
-                                {Number(ad.price || 0).toLocaleString('ar-EG')} <span className="text-sm font-semibold text-zinc-500">ج.م</span>
+                                {priceFormatted}{' '}
+                                <span className="text-sm font-semibold text-zinc-500">ج.م / {unitLabel}</span>
                             </div>
                         </div>
 
                         <p className="mt-2 flex items-center gap-1.5 text-sm text-zinc-500">
                             <MapPin className="h-4 w-4 text-[#E68A2E]" />
-                            {[ad.area?.name, ad.city?.name].filter(Boolean).join('، ') || 'مصر'}
+                            {[ad.area?.name, ad.area?.city?.name].filter(Boolean).join('، ') || 'مصر'}
                         </p>
 
-                        <div className="mt-6 border-t border-zinc-100 pt-5">
-                            <h2 className="text-base font-extrabold text-[#18181B]">الوصف والمواصفات</h2>
-                            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-zinc-600">{ad.description}</p>
+                        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-5 sm:grid-cols-3">
+                            {ad.bedrooms_count > 0 && (
+                                <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold">
+                                    <BedDouble className="h-4 w-4 text-[#E68A2E]" />
+                                    <span>{ad.bedrooms_count} غرف</span>
+                                </div>
+                            )}
+                            {ad.bathrooms_count > 0 && (
+                                <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold">
+                                    <Bath className="h-4 w-4 text-[#E68A2E]" />
+                                    <span>{ad.bathrooms_count} حمام</span>
+                                </div>
+                            )}
+                            {ad.area_sqm > 0 && (
+                                <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold tabular-nums">
+                                    <Maximize2 className="h-4 w-4 text-[#E68A2E]" />
+                                    <span>{ad.area_sqm} م²</span>
+                                </div>
+                            )}
+                            {ad.is_furnished !== null && ad.is_furnished !== undefined && (
+                                <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold">
+                                    <Armchair className="h-4 w-4 text-[#E68A2E]" />
+                                    <span>{ad.is_furnished ? 'مفروش' : 'غير مفروش'}</span>
+                                </div>
+                            )}
+                            {ad.finishing_type && (
+                                <div className="rounded-xl bg-[#F8F9FC] p-3 text-xs">
+                                    <span className="text-zinc-500">التشطيب: </span>
+                                    <span className="font-bold text-[#18181B]">
+                                        {FINISHING_LABELS[ad.finishing_type] || ad.finishing_type}
+                                    </span>
+                                </div>
+                            )}
+                            {(ad.field_values || []).map((fv, idx) => (
+                                <div key={idx} className="rounded-xl bg-[#F8F9FC] p-3 text-xs">
+                                    <span className="text-zinc-500">{fv.field?.name || fv.field?.label || fv.key}: </span>
+                                    <span className="font-bold text-[#18181B]">{fv.value}</span>
+                                </div>
+                            ))}
                         </div>
 
-                        {(ad.rooms_count || ad.field_values?.length > 0) && (
-                            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-zinc-100 pt-5 sm:grid-cols-3">
-                                {ad.rooms_count && (
-                                    <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold">
-                                        <BedDouble className="h-4 w-4 text-[#19326A]" />
-                                        {ad.rooms_count} غرف
-                                    </div>
-                                )}
-                                {(ad.field_values || []).map((fv, idx) => (
-                                    <div key={idx} className="rounded-xl bg-[#F8F9FC] p-3 text-xs">
-                                        <span className="text-zinc-500">{fv.field?.label || fv.key}: </span>
-                                        <span className="font-bold text-[#18181B]">{fv.value}</span>
-                                    </div>
-                                ))}
+                        {ad.description && (
+                            <div className="mt-6 border-t border-zinc-100 pt-5">
+                                <h2 className="text-base font-extrabold text-[#18181B]">الوصف والتفاصيل</h2>
+                                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-zinc-600">{ad.description}</p>
+                            </div>
+                        )}
+
+                        {amenities.length > 0 && (
+                            <div className="mt-6 border-t border-zinc-100 pt-5">
+                                <h2 className="text-base font-extrabold text-[#18181B]">المرافق والمميزات</h2>
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                    {amenities.map((am) => (
+                                        <span
+                                            key={am.id}
+                                            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1.5 text-xs font-bold text-zinc-700"
+                                        >
+                                            <CheckCircle2 className="h-3.5 w-3.5 text-[#0F766E]" />
+                                            {am.name}
+                                        </span>
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
 
                     {reviews.length > 0 && (
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs">
                             <h2 className="text-lg font-extrabold text-[#18181B]">التقييمات الموثقة</h2>
                             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 {reviews.map((rev) => (
@@ -238,17 +432,24 @@ export default function AdDetailsPage() {
 
                 <aside id="contact" className="space-y-4 lg:col-span-4">
                     <div className="sticky top-20 space-y-4">
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
                             <div className="flex items-center gap-3">
-                                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF2FA] text-lg font-extrabold text-[#19326A]">
-                                    {(ad.user?.name || ad.vendor?.display_name || 'م')[0]}
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#EEF2FA] text-lg font-extrabold text-[#19326A]">
+                                    {ownerAvatar && !avatarError ? (
+                                        <img
+                                            src={ownerAvatar}
+                                            alt={ownerName}
+                                            onError={() => setAvatarError(true)}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <span>{ownerName[0]}</span>
+                                    )}
                                 </div>
-                                <div>
-                                    <p className="text-sm font-extrabold text-[#18181B]">
-                                        {ad.vendor?.display_name || ad.user?.name || 'معلن إيجاركو'}
-                                    </p>
-                                    {ad.vendor?.id && (
-                                        <Link to={`/vendors/${ad.vendor.id}`} className="text-xs font-bold text-[#19326A] hover:underline">
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-extrabold text-[#18181B]">{ownerName}</p>
+                                    {vendor?.id && (
+                                        <Link to={`/vendors/${vendor.id}`} className="text-xs font-bold text-[#19326A] hover:underline">
                                             عرض ملف المعلن
                                         </Link>
                                     )}
@@ -257,19 +458,46 @@ export default function AdDetailsPage() {
 
                             {feedback && (
                                 <div className="mt-4 rounded-xl bg-[#EEF2FA] px-3 py-2 text-xs font-bold text-[#19326A]">
-                                    {feedback}
+                                    <span>{feedback} </span>
+                                    {!user && (
+                                        <Link to="/login" className="underline text-[#E68A2E]">
+                                            تسجيل الدخول الآن
+                                        </Link>
+                                    )}
                                 </div>
                             )}
 
                             <div className="mt-5 space-y-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => handleContact('call')}
-                                    className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550]"
-                                >
-                                    <Phone className="h-4 w-4" />
-                                    <span>{phoneShown ? ad.user?.phone || '01000000000' : 'إظهار رقم الهاتف'}</span>
-                                </button>
+                                {phoneShown && contactData.phone ? (
+                                    <a
+                                        href={`tel:${contactData.phone}`}
+                                        dir="ltr"
+                                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#0F766E] text-sm font-bold text-white transition hover:bg-[#0D655E] tabular-nums"
+                                    >
+                                        <Phone className="h-4 w-4" />
+                                        <span>{contactData.phone}</span>
+                                    </a>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleContact('call')}
+                                        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550]"
+                                    >
+                                        <Phone className="h-4 w-4" />
+                                        <span>{phoneShown ? 'غير متوفر رقم هاتف' : 'إظهار رقم الهاتف'}</span>
+                                    </button>
+                                )}
+
+                                {whatsappHref && (
+                                    <a
+                                        href={whatsappHref}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#0F766E] text-xs font-bold text-[#0F766E] transition hover:bg-[#0F766E]/10"
+                                    >
+                                        تواصل عبر واتساب
+                                    </a>
+                                )}
 
                                 <textarea
                                     rows={3}
@@ -323,16 +551,28 @@ export default function AdDetailsPage() {
                 </aside>
             </div>
 
+            {similar.length > 0 && (
+                <section className="mt-12">
+                    <h2 className="text-xl font-extrabold text-[#19326A]">إعلانات مشابهة في نفس الفئة</h2>
+                    <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                        {similar.slice(0, 4).map((item, idx) => (
+                            <AdCard key={item.id} ad={item} index={idx} />
+                        ))}
+                    </div>
+                </section>
+            )}
+
             {lightboxOpen && (
                 <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4">
                     <button
                         type="button"
                         onClick={() => setLightboxOpen(false)}
+                        aria-label="إغلاق"
                         className="mb-4 self-end rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
                     >
                         <X className="h-6 w-6" />
                     </button>
-                    <img src={images[activeImg]} alt={ad.title} className="max-h-[75vh] max-w-full rounded-2xl object-contain" />
+                    <img src={images[activeImg]} alt={ad.title} onError={handleImgError} className="max-h-[75vh] max-w-full rounded-2xl object-contain" />
                     <div className="mt-4 flex gap-2 overflow-x-auto">
                         {images.map((img, idx) => (
                             <button
@@ -340,10 +580,10 @@ export default function AdDetailsPage() {
                                 type="button"
                                 onClick={() => setActiveImg(idx)}
                                 className={`h-14 w-20 overflow-hidden rounded-xl border-2 ${
-                                    idx === activeImg ? 'border-[#F59E0B]' : 'border-transparent opacity-60'
+                                    idx === activeImg ? 'border-[#E68A2E]' : 'border-transparent opacity-60'
                                 }`}
                             >
-                                <img src={img} alt="" className="h-full w-full object-cover" />
+                                <img src={img} alt="" onError={handleImgError} className="h-full w-full object-cover" />
                             </button>
                         ))}
                     </div>

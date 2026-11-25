@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { AppProvider } from './contexts/AppContext';
 import MainLayout from './layouts/MainLayout';
@@ -40,6 +40,33 @@ function PageFallback() {
     );
 }
 
+function StripLocalePrefix() {
+    const { pathname, search, hash } = useLocation();
+    const target = pathname.replace(/^\/ar(?=\/|$)/, '') || '/';
+
+    return <Navigate to={`${target}${search}${hash}`} replace />;
+}
+
+function NotFoundFallback() {
+    return (
+        <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-10 shadow-xs">
+                <p className="text-4xl font-black text-[#E68A2E] tabular-nums">404</p>
+                <h1 className="mt-2 text-xl font-extrabold text-[#19326A]">الصفحة المطلوبة غير موجودة</h1>
+                <p className="mt-1 text-xs font-semibold text-zinc-500">
+                    تأكد من صحة الرابط أو ارجع إلى الصفحة الرئيسية لتصفح كافة الإيجارات المتاحة.
+                </p>
+                <Link
+                    to="/"
+                    className="mt-6 inline-flex rounded-xl bg-[#19326A] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                >
+                    العودة للرئيسية
+                </Link>
+            </div>
+        </div>
+    );
+}
+
 function App() {
     return (
         <BrowserRouter>
@@ -48,6 +75,8 @@ function App() {
                 <AppProvider>
                     <Suspense fallback={<PageFallback />}>
                         <Routes>
+                            <Route path="/ar" element={<StripLocalePrefix />} />
+                            <Route path="/ar/*" element={<StripLocalePrefix />} />
                             <Route element={<MainLayout />}>
                                 <Route path="/" element={<HomePage />} />
                                 <Route path="/m/:slug" element={<MarketplacePage />} />
@@ -65,6 +94,7 @@ function App() {
                                 <Route path="/login" element={<LoginPage />} />
                                 <Route path="/register" element={<RegisterPage />} />
                                 <Route path="/auth/callback" element={<GoogleCallbackPage />} />
+                                <Route path="*" element={<NotFoundFallback />} />
                             </Route>
                         </Routes>
                     </Suspense>

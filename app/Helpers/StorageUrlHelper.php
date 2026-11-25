@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Helpers;
 
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Collection;
 
 class StorageUrlHelper
 {
@@ -13,7 +15,7 @@ class StorageUrlHelper
      */
     public static function url(?string $path): ?string
     {
-        if (!$path) {
+        if (! $path) {
             return null;
         }
 
@@ -25,9 +27,8 @@ class StorageUrlHelper
         // تنظيف المسار من أي كلمة storage مكررة لو كانت محفوظة بالغلط في الداتا بيز
         $cleanPath = preg_replace('#^/?storage/#', '', ltrim($path, '/'));
 
-        // نستخدم asset('storage/...') عشان يكون مطابق للي بيحصل في الداش بورد
-        // لأن asset() بيتعامل بذكاء مع الروابط في حالة استضافة cPanel أو مسارات الـ public
-        return asset('storage/' . $cleanPath);
+        // إرجاع مسار نسبي يبدأ بـ /storage/ لضمان عمل الصور مع الكاش على أي دومين أو بورت
+        return '/storage/'.$cleanPath;
     }
 
     /**
@@ -39,6 +40,7 @@ class StorageUrlHelper
         if (isset($item->{$field})) {
             $item->{$field} = self::url($item->{$field});
         }
+
         return $item;
     }
 
@@ -50,17 +52,20 @@ class StorageUrlHelper
         foreach ($fields as $field) {
             self::transformField($item, $field);
         }
+
         return $item;
     }
 
     /**
      * تحويل حقل صورة في مجموعة من الكائنات (Collection)
+     *
+     * @param  string|array<int, string>  $fields
      */
-    public static function transformCollection($collection, string|array $fields): mixed
+    public static function transformCollection(Collection $collection, string|array $fields): Collection
     {
         $fieldsArray = is_array($fields) ? $fields : [$fields];
 
-        return $collection->transform(function ($item) use ($fieldsArray) {
+        return $collection->transform(function (object $item) use ($fieldsArray): object {
             return self::transformFields($item, $fieldsArray);
         });
     }

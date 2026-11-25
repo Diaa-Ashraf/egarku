@@ -1,32 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Interfaces\LocationRepositoryInterface;
-use Illuminate\Support\Facades\Cache;
+use App\Support\CacheVersion;
 use Illuminate\Support\Facades\DB;
 
 class LocationRepository implements LocationRepositoryInterface
 {
-    // المحافظات — Cache يوم كامل (بيانات ثابتة)
     public function getAllCities(): object
     {
-        return Cache::remember('cities_all', now()->addDay(), function () {
+        return CacheVersion::remember('locations', 'cities', [], 86400, static function (): object {
             return DB::table('cities')
                 ->select(['id', 'name', 'is_expat_city'])
                 ->orderBy('name')
+                ->limit(200)
                 ->get();
         });
     }
 
-    // المناطق — Cache يوم كامل
     public function getAreasByCity(int $cityId): object
     {
-        return Cache::remember("areas_city_{$cityId}", now()->addDay(), function () use ($cityId) {
+        return CacheVersion::remember('locations', 'areas', ['city_id' => $cityId], 86400, static function () use ($cityId): object {
             return DB::table('areas')
                 ->where('city_id', $cityId)
                 ->select(['id', 'name'])
                 ->orderBy('name')
+                ->limit(500)
                 ->get();
         });
     }

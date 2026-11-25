@@ -1,8 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FeaturedPartner extends Model
 {
@@ -13,38 +19,45 @@ class FeaturedPartner extends Model
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
-        'starts_at'  => 'datetime',
+        'is_active' => 'boolean',
+        'starts_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
 
-    public function marketplace()   { return $this->belongsTo(Marketplace::class); }
-    public function vendorProfile() { return $this->belongsTo(VendorProfile::class); }
-    public function transactions()  { return $this->hasMany(Transaction::class); }
+    public function marketplace(): BelongsTo
+    {
+        return $this->belongsTo(Marketplace::class);
+    }
 
-    public function scopeActive($q)
+    public function vendorProfile(): BelongsTo
+    {
+        return $this->belongsTo(VendorProfile::class);
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
+
+    public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true)
-                 ->where('expires_at', '>', now())
-                 ->orderBy('sort_order');
+            ->where('expires_at', '>', now())
+            ->orderBy('sort_order');
     }
 
     // null = يظهر في كل الأسواق
-    public function scopeInMarketplace($q, int $marketplaceId)
+    public function scopeInMarketplace(Builder $q, int $marketplaceId): Builder
     {
-        return $q->where(fn($q) =>
-            $q->where('marketplace_id', $marketplaceId)
-              ->orWhereNull('marketplace_id')
+        return $q->where(fn (Builder $sub): Builder => $sub->where('marketplace_id', $marketplaceId)
+            ->orWhereNull('marketplace_id')
         );
     }
 
     protected static function booted(): void
     {
-        $clearPartnerCache = function (FeaturedPartner $partner) {
-            \Illuminate\Support\Facades\Cache::forget('featured_partners_home');
-            if ($partner->marketplace_id) {
-                \Illuminate\Support\Facades\Cache::forget("featured_partners_{$partner->marketplace_id}");
-            }
+        $clearPartnerCache = static function (): void {
+            CacheVersion::bump('home', 'marketplace');
         };
 
         static::saved($clearPartnerCache);

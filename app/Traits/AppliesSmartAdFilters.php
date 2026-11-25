@@ -4,11 +4,88 @@ declare(strict_types=1);
 
 namespace App\Traits;
 
+use App\Enums\AvailabilityStatus;
 use App\Helpers\StorageUrlHelper;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
+use Illuminate\Support\Facades\DB;
 
 trait AppliesSmartAdFilters
 {
+    /**
+     * Shared ad card base query enforcing active status, availability, and card display columns.
+     */
+    protected function baseAdCardQuery(bool $withCategory = true, bool $withMarketplace = true): Builder
+    {
+        $columns = [
+            'ads.id',
+            'ads.title',
+            'ads.share_slug',
+            'ads.price',
+            'ads.price_unit',
+            'ads.marketplace_id',
+            'ads.category_id',
+            'ads.is_featured',
+            'ads.bedrooms_count',
+            'ads.bathrooms_count',
+            'ads.area_sqm',
+            'ads.property_type',
+            'ads.finishing_type',
+            'ads.is_furnished',
+            'ads.is_for_expats',
+            'ads.is_for_students',
+            'ads.available_from',
+            'ads.min_rental_months',
+            'ads.pets_allowed',
+            'ads.has_parking',
+            'ads.ownership_verified',
+            'ads.availability_status',
+            'ads.is_b2b_ready',
+            'ads.created_at',
+            'areas.id as area_id',
+            'areas.name as area_name',
+            'cities.id as city_id',
+            'cities.name as city_name',
+            'vendor_profiles.display_name as vendor_name',
+            'vendor_profiles.is_verified as vendor_is_verified',
+            'vendor_profiles.is_direct_owner_verified as is_direct_owner_verified',
+            'users.name as user_name',
+            'users.avatar as user_avatar',
+            'ad_images.path as main_image',
+        ];
+
+        $query = DB::table('ads')
+            ->join('areas', 'ads.area_id', '=', 'areas.id')
+            ->join('cities', 'areas.city_id', '=', 'cities.id')
+            ->leftJoin('vendor_profiles', 'vendor_profiles.id', '=', 'ads.vendor_profile_id')
+            ->leftJoin('users', 'users.id', '=', 'ads.user_id')
+            ->leftJoin('ad_images', static function (JoinClause $join): void {
+                $join->on('ad_images.ad_id', '=', 'ads.id')
+                    ->where('ad_images.is_main', true);
+            });
+
+        if ($withCategory) {
+            $query->leftJoin('categories', 'ads.category_id', '=', 'categories.id');
+            $columns[] = 'categories.name as category_name';
+            $columns[] = 'categories.slug as category_slug';
+        }
+
+        if ($withMarketplace) {
+            $query->leftJoin('marketplaces', 'ads.marketplace_id', '=', 'marketplaces.id');
+            $columns[] = 'marketplaces.name as marketplace_name';
+            $columns[] = 'marketplaces.slug as marketplace_slug';
+        }
+
+        return $query
+            ->where('ads.status', 'active')
+            ->where(static function (Builder $q): void {
+                $q->where('ads.availability_status', AvailabilityStatus::Available->value)
+                    ->orWhereNull('ads.availability_status');
+            })
+            ->whereNull('ads.deleted_at')
+            ->select($columns);
+    }
+
     /**
      * @param  array<string, mixed>  $filters
      */
@@ -133,6 +210,10 @@ trait AppliesSmartAdFilters
     {
         $item->main_image = StorageUrlHelper::url($item->main_image ?? null);
 
+        if (property_exists($item, 'user_avatar')) {
+            $item->user_avatar = StorageUrlHelper::url($item->user_avatar ?? null);
+        }
+
         foreach ([
             'is_featured',
             'is_furnished',
@@ -140,6 +221,7 @@ trait AppliesSmartAdFilters
             'has_parking',
             'ownership_verified',
             'is_direct_owner_verified',
+            'vendor_is_verified',
             'is_b2b_ready',
             'is_for_expats',
             'is_for_students',

@@ -15,7 +15,7 @@
     --color-brand-accent: #E68A2E;
     --color-brand-accent-hover: #C9731C;
     --color-brand-accent-soft: #FFF4E5;
-    --color-brand-footer: #0E1B3D;
+    --color-brand-footer: #122550;
     --color-surface-bg: #F8F9FC;
     --color-surface-card: #FFFFFF;
     --color-surface-border: #E5E7EB;
@@ -31,7 +31,12 @@
         background-color: var(--color-surface-bg);
         color: var(--color-ink-primary);
         -webkit-font-smoothing: antialiased;
-        scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        html {
+            scroll-behavior: smooth;
+        }
     }
 
     body {
@@ -68,8 +73,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    .marquee-container {
+        overflow-x: auto;
+    }
+
     .animate-marquee-loop {
         animation: none !important;
-        overflow-x: auto;
     }
 }

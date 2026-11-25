@@ -1,43 +1,55 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Traits\ApiResponse;
-use App\Interfaces\Services\VendorServiceInterface;
 use App\Http\Requests\Vendor\UpdateVendorRequest;
+use App\Interfaces\Services\VendorServiceInterface;
+use App\Traits\ApiResponse;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class VendorController extends Controller
 {
     use ApiResponse;
 
+    private const ALLOWED_FILTER_KEYS = [
+        'page', 'city_id', 'area_id', 'category_id',
+        'price_unit', 'price_min', 'price_max', 'sort', 'fields',
+    ];
+
     public function __construct(
         private VendorServiceInterface $vendorService
     ) {}
 
     // GET /api/vendors/{id}
-    // صفحة بروفايل المعلن / الشركة العام
-    public function show(int $id, Request $request)
+    public function show(int $id, Request $request): JsonResponse
     {
         try {
-            $data = $this->vendorService->show($id, $request->all());
+            $filters = array_filter(
+                $request->only(self::ALLOWED_FILTER_KEYS),
+                static fn (mixed $v): bool => $v !== null && $v !== ''
+            );
+            $data = $this->vendorService->show($id, $filters);
+
             return $this->success($data);
-        } catch (\Exception $e) {
-            return $this->notFound($e->getMessage());
+        } catch (ModelNotFoundException) {
+            return $this->notFound('المعلن غير موجود');
         }
     }
 
     // PUT /api/vendor/profile
-    // تعديل بروفايل المعلن (Dashboard)
-    public function update(UpdateVendorRequest $request)
+    public function update(UpdateVendorRequest $request): JsonResponse
     {
         try {
-            $vendor = $this->vendorService->update($request->validated(), auth()->id());
+            $vendor = $this->vendorService->update($request->validated(), (int) auth()->id());
+
             return $this->success($vendor, 'تم تحديث بياناتك');
-        } catch (\Exception $e) {
-            $code = $e->getCode() ?: 400;
-            return $this->error($e->getMessage(), $code);
+        } catch (ModelNotFoundException) {
+            return $this->notFound('ليس لديك ملف معلن');
         }
     }
 }

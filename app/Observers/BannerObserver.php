@@ -11,11 +11,11 @@ class BannerObserver
 {
     public function saved(Banner $banner): void
     {
-        CacheVersion::bump('home', 'banners');
+        CacheVersion::bump('home', 'banners', 'marketplace');
     }
 
     public function deleted(Banner $banner): void
     {
-        CacheVersion::bump('home', 'banners');
+        CacheVersion::bump('home', 'banners', 'marketplace');
     }
 }

@@ -1,11 +1,18 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\AdvertiserRole;
 use App\Enums\VerificationLevel;
+use App\Helpers\StorageUrlHelper;
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Cache;
 
 class VendorProfile extends Model
@@ -18,8 +25,8 @@ class VendorProfile extends Model
 
     protected $fillable = [
         'user_id',
-        'marketplace_id',    // ✅ بدل enum - علاقة بالـ marketplace
-        'vendor_type',       // ✅ individual / company  بدل الـ enum القديم
+        'marketplace_id',
+        'vendor_type',
         'advertiser_role',
         'display_name',
         'company_name',
@@ -35,7 +42,6 @@ class VendorProfile extends Model
         'verification_level',
         'avg_rating',
         'reviews_count',
-        // logo → Spatie Media Library - مش في الـ fillable
     ];
 
     protected $casts = [
@@ -46,47 +52,45 @@ class VendorProfile extends Model
         'verification_level' => VerificationLevel::class,
     ];
 
-    protected $appends = ['logo_url', 'verification_doc_url'];
+    protected $appends = ['logo_url'];
 
-    // ── Relations ────────────────────────────────────────────
-    public function user()
+    // -- Relations --------------------------------------------
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    public function marketplace()
+    public function marketplace(): BelongsTo
     {
         return $this->belongsTo(Marketplace::class);
     }
 
-    // ✅ جديد
-    public function ads()
+    public function ads(): HasMany
     {
         return $this->hasMany(Ad::class);
     }
 
-    public function subscriptions()
+    public function subscriptions(): HasMany
     {
         return $this->hasMany(VendorSubscription::class);
     }
 
-    public function reviews()
+    public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
     }
 
-    public function featuredPartners()
+    public function featuredPartners(): HasMany
     {
         return $this->hasMany(FeaturedPartner::class);
     }
 
-    // ✅ جديد
-    public function banners()
+    public function banners(): HasMany
     {
         return $this->hasMany(Banner::class);
     }
 
-    public function transactions()
+    public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
     }
@@ -96,23 +100,23 @@ class VendorProfile extends Model
         return $this->hasMany(VerificationRequest::class);
     }
 
-    public function activeFeaturedPartner()
+    public function activeFeaturedPartner(): HasOne
     {
         return $this->hasOne(FeaturedPartner::class)
             ->where('is_active', true)
-            ->where(function ($q) {
+            ->where(function (Builder $q): void {
                 $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
             });
     }
 
-    public function activeSubscription()
+    public function activeSubscription(): HasOne
     {
         return $this->hasOne(VendorSubscription::class)
             ->where('status', 'active')
             ->where('expires_at', '>', now());
     }
 
-    public function currentUsage()
+    public function currentUsage(): HasOne
     {
         return $this->hasOne(VendorUsage::class)
             ->where('month', now()->month)
@@ -121,8 +125,12 @@ class VendorProfile extends Model
 
     public function getLogoUrlAttribute(): ?string
     {
+        if (! $this->relationLoaded('user')) {
+            return null;
+        }
+
         if ($this->user?->avatar) {
-            return \App\Helpers\StorageUrlHelper::url($this->user->avatar);
+            return StorageUrlHelper::url($this->user->avatar);
         }
 
         return null;
@@ -130,14 +138,15 @@ class VendorProfile extends Model
 
     public function getVerificationDocUrlAttribute(): ?string
     {
-        if (! $this->verification_doc) {
+        $doc = $this->attributes['verification_doc'] ?? null;
+        if (! $doc) {
             return null;
         }
 
-        return \Illuminate\Support\Facades\Storage::disk('public')->url($this->verification_doc);
+        return StorageUrlHelper::url($doc);
     }
 
-    // ── Helpers ───────────────────────────────────────────────
+    // -- Helpers -----------------------------------------------
     public function isCompany(): bool
     {
         return $this->vendor_type === 'company';
@@ -163,18 +172,18 @@ class VendorProfile extends Model
         return ($this->currentUsage?->featured_count ?? 0) < $limit;
     }
 
-    // ── Scopes ────────────────────────────────────────────────
-    public function scopeVerified($q)
+    // -- Scopes ------------------------------------------------
+    public function scopeVerified(Builder $q): Builder
     {
         return $q->where('is_verified', true);
     }
 
-    public function scopeInMarketplace($q, int $id)
+    public function scopeInMarketplace(Builder $q, int $id): Builder
     {
         return $q->where('marketplace_id', $id);
     }
 
-    public function scopeDirectOwners($q)
+    public function scopeDirectOwners(Builder $q): Builder
     {
         return $q->where('is_direct_owner_verified', true);
     }
@@ -182,8 +191,13 @@ class VendorProfile extends Model
     protected static function booted(): void
     {
         $flushVendorCache = static function (self $vendor): void {
-            Cache::forget("vendor_page_{$vendor->id}");
-            Cache::forget("vendor_profile_{$vendor->user_id}");
+            CacheVersion::bump('vendors', 'ads', 'home', 'marketplace', 'search');
+
+            $attributes = $vendor->getAttributes();
+            $userId = $attributes['user_id'] ?? $vendor->getRawOriginal('user_id');
+            if ($userId !== null) {
+                Cache::forget("vendor_profile_{$userId}");
+            }
         };
 
         static::saved($flushVendorCache);

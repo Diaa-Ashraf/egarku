@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\AvailabilityStatus;
 use App\Helpers\StorageUrlHelper;
 use App\Models\Ad;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
@@ -35,23 +36,21 @@ class SinglePlayerService
         $statDate = now()->toDateString();
         $now = now();
 
-        DB::table('ad_daily_stats')->insertOrIgnore([
-            'ad_id' => $adId,
-            'stat_date' => $statDate,
-            'source' => $source,
-            'views_count' => 0,
-            'whatsapp_clicks' => 0,
-            'phone_clicks' => 0,
-            'inquiries_count' => 0,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        DB::table('ad_daily_stats')
-            ->where('ad_id', $adId)
-            ->where('stat_date', $statDate)
-            ->where('source', $source)
-            ->increment($metric);
+        DB::table('ad_daily_stats')->upsert(
+            [[
+                'ad_id' => $adId,
+                'stat_date' => $statDate,
+                'source' => $source,
+                'views_count' => $metric === 'views_count' ? 1 : 0,
+                'whatsapp_clicks' => $metric === 'whatsapp_clicks' ? 1 : 0,
+                'phone_clicks' => $metric === 'phone_clicks' ? 1 : 0,
+                'inquiries_count' => $metric === 'inquiries_count' ? 1 : 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]],
+            ['ad_id', 'stat_date', 'source'],
+            [$metric => DB::raw("ad_daily_stats.{$metric} + 1"), 'updated_at']
+        );
     }
 
     /**
@@ -65,84 +64,95 @@ class SinglePlayerService
      */
     public function resolvePublicUnit(string $shareSlug, ?string $rawSource = null): array
     {
-        $ad = Ad::query()
-            ->where('share_slug', $shareSlug)
-            ->where('status', 'active')
-            ->with([
-                'images:id,ad_id,path,is_main,sort_order',
-                'area:id,name,city_id',
-                'area.city:id,name',
-                'category:id,name',
-                'marketplace:id,name,slug',
-                'amenities:id,name,icon',
-                'vendorProfile:id,user_id,display_name,company_name,whatsapp,work_phone,is_verified,is_direct_owner_verified,advertiser_role,avg_rating,reviews_count',
-                'user:id,name,avatar,phone',
-            ])
-            ->first();
+        $payload = CacheVersion::remember(
+            'ads',
+            'public_unit',
+            ['slug' => $shareSlug],
+            600,
+            function () use ($shareSlug): array {
+                $ad = Ad::query()
+                    ->where('share_slug', $shareSlug)
+                    ->where('status', 'active')
+                    ->with([
+                        'images:id,ad_id,path,is_main,sort_order',
+                        'area:id,name,city_id',
+                        'area.city:id,name',
+                        'category:id,name',
+                        'vendorProfile:id,user_id,display_name,company_name,whatsapp,work_phone,is_verified,is_direct_owner_verified,advertiser_role,avg_rating,reviews_count',
+                        'user:id,name,avatar,phone',
+                    ])
+                    ->first();
 
-        if (! $ad) {
-            throw new ModelNotFoundException('الوحدة غير موجودة');
-        }
+                if (! $ad) {
+                    throw new ModelNotFoundException('الوحدة غير موجودة');
+                }
 
+                $statusEnum = $ad->availability_status instanceof AvailabilityStatus
+                    ? $ad->availability_status
+                    : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
+
+                $otherOwnerAds = Ad::query()
+                    ->active()
+                    ->available()
+                    ->where('user_id', $ad->user_id)
+                    ->where('id', '!=', $ad->id)
+                    ->select(['id', 'title', 'share_slug', 'price', 'price_unit', 'area_id', 'bedrooms_count'])
+                    ->with([
+                        'mainImage:id,ad_id,path',
+                        'area:id,name,city_id',
+                        'area.city:id,name',
+                    ])
+                    ->latest()
+                    ->limit(4)
+                    ->get()
+                    ->map(static function (Ad $item): array {
+                        return [
+                            'id' => $item->id,
+                            'title' => $item->title,
+                            'share_slug' => $item->share_slug,
+                            'share_url' => url("/u/{$item->share_slug}"),
+                            'price' => (float) $item->price,
+                            'price_unit' => $item->price_unit,
+                            'bedrooms_count' => $item->bedrooms_count,
+                            'area_name' => $item->area?->name,
+                            'city_name' => $item->area?->city?->name,
+                            'main_image' => StorageUrlHelper::url($item->mainImage?->path),
+                        ];
+                    })
+                    ->values();
+
+                $phone = $ad->vendorProfile?->work_phone ?: $ad->user?->phone;
+                $whatsapp = $ad->vendorProfile?->whatsapp ?: $phone;
+
+                return [
+                    'ad' => $ad,
+                    'availability' => [
+                        'status' => $statusEnum->value,
+                        'label' => $statusEnum->label(),
+                        'color' => $statusEnum->color(),
+                        'is_available' => $statusEnum === AvailabilityStatus::Available,
+                    ],
+                    'owner_contact' => [
+                        'whatsapp' => $whatsapp,
+                        'phone' => $phone,
+                        'display_name' => $ad->vendorProfile?->display_name ?: ($ad->user?->name ?? 'المالك'),
+                        'is_verified' => (bool) ($ad->vendorProfile?->is_verified ?? false),
+                        'is_direct_owner_verified' => (bool) ($ad->ownership_verified || ($ad->vendorProfile?->is_direct_owner_verified ?? false)),
+                    ],
+                    'other_owner_ads' => $otherOwnerAds,
+                    'share_url' => url("/u/{$ad->share_slug}"),
+                ];
+            }
+        );
+
+        /** @var Ad $ad */
+        $ad = clone $payload['ad'];
         DB::table('ads')->where('id', $ad->id)->increment('views_count');
         $ad->views_count = (int) $ad->views_count + 1;
         $this->recordDailyEvent($ad->id, $rawSource, 'views_count');
+        $payload['ad'] = $ad;
 
-        $statusEnum = $ad->availability_status instanceof AvailabilityStatus
-            ? $ad->availability_status
-            : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
-
-        $otherOwnerAds = Ad::query()
-            ->active()
-            ->available()
-            ->where('user_id', $ad->user_id)
-            ->where('id', '!=', $ad->id)
-            ->select(['id', 'title', 'share_slug', 'price', 'price_unit', 'area_id', 'bedrooms_count'])
-            ->with([
-                'mainImage:id,ad_id,path',
-                'area:id,name,city_id',
-                'area.city:id,name',
-            ])
-            ->latest()
-            ->limit(4)
-            ->get()
-            ->map(static function (Ad $item): array {
-                return [
-                    'id' => $item->id,
-                    'title' => $item->title,
-                    'share_slug' => $item->share_slug,
-                    'share_url' => url("/u/{$item->share_slug}"),
-                    'price' => (float) $item->price,
-                    'price_unit' => $item->price_unit,
-                    'bedrooms_count' => $item->bedrooms_count,
-                    'area_name' => $item->area?->name,
-                    'city_name' => $item->area?->city?->name,
-                    'main_image' => StorageUrlHelper::url($item->mainImage?->path),
-                ];
-            })
-            ->values();
-
-        $phone = $ad->vendorProfile?->work_phone ?: $ad->user?->phone;
-        $whatsapp = $ad->vendorProfile?->whatsapp ?: $phone;
-
-        return [
-            'ad' => $ad,
-            'availability' => [
-                'status' => $statusEnum->value,
-                'label' => $statusEnum->label(),
-                'color' => $statusEnum->color(),
-                'is_available' => $statusEnum === AvailabilityStatus::Available,
-            ],
-            'owner_contact' => [
-                'whatsapp' => $whatsapp,
-                'phone' => $phone,
-                'display_name' => $ad->vendorProfile?->display_name ?: ($ad->user?->name ?? 'المالك'),
-                'is_verified' => (bool) ($ad->vendorProfile?->is_verified ?? false),
-                'is_direct_owner_verified' => (bool) ($ad->ownership_verified || ($ad->vendorProfile?->is_direct_owner_verified ?? false)),
-            ],
-            'other_owner_ads' => $otherOwnerAds,
-            'share_url' => url("/u/{$ad->share_slug}"),
-        ];
+        return $payload;
     }
 
     public function updateAvailability(int $adId, string $statusValue, int $userId): Ad

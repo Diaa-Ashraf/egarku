@@ -1,55 +1,64 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Marketplace extends Model
 {
     protected $fillable = ['name', 'slug', 'icon', 'image', 'is_active', 'sort_order'];
-    protected $casts    = ['is_active' => 'boolean'];
 
-    public function categories()
+    protected $casts = ['is_active' => 'boolean'];
+
+    public function categories(): HasMany
     {
         return $this->hasMany(Category::class)->orderBy('sort_order');
     }
-    public function fields()
+
+    public function fields(): HasMany
     {
         return $this->hasMany(MarketplaceField::class)->orderBy('sort_order');
     }
-    public function amenities()
+
+    public function amenities(): HasMany
     {
         return $this->hasMany(Amenity::class);
     }
-    public function vendorProfiles()
+
+    public function vendorProfiles(): HasMany
     {
         return $this->hasMany(VendorProfile::class);
     }
-    public function featuredPartners()
+
+    public function featuredPartners(): HasMany
     {
         return $this->hasMany(FeaturedPartner::class);
     }
-    public function banners()
+
+    public function banners(): HasMany
     {
         return $this->hasMany(Banner::class);
     }
-    public function ads()
+
+    public function ads(): HasMany
     {
         return $this->hasMany(Ad::class);
     }
 
-    public function scopeActive($q)
+    public function scopeActive(Builder $q): Builder
     {
         return $q->where('is_active', true)->orderBy('sort_order');
     }
 
     protected static function booted(): void
     {
-        $clearMarketplaceCache = function (Marketplace $marketplace) {
-            \Illuminate\Support\Facades\Cache::forget('marketplaces_all');
-            \Illuminate\Support\Facades\Cache::forget("marketplace_slug_{$marketplace->slug}");
-            \Illuminate\Support\Facades\Cache::forget('home_featured_ads');
-            \Illuminate\Support\Facades\Cache::forget('home_ads_by_marketplace');
+        $clearMarketplaceCache = static function (): void {
+            CacheVersion::bump('home', 'marketplace', 'ads', 'search');
         };
 
         static::saved($clearMarketplaceCache);

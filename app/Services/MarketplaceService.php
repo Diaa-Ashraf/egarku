@@ -7,7 +7,7 @@ namespace App\Services;
 use App\Interfaces\MarketplaceRepositoryInterface;
 use App\Interfaces\Services\MarketplaceServiceInterface;
 use App\Support\CacheVersion;
-use Exception;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 class MarketplaceService implements MarketplaceServiceInterface
 {
@@ -15,13 +15,18 @@ class MarketplaceService implements MarketplaceServiceInterface
         private MarketplaceRepositoryInterface $marketplaceRepository
     ) {}
 
+    public function getActiveMarketplaces(): object
+    {
+        return $this->marketplaceRepository->getActiveMarketplaces();
+    }
+
     // صفحة السوق — كل البيانات الثابتة + البانرات + المميزون + الإعلانات المميزة + الإعلانات العادية (12 إعلان)
     public function getMarketplacePage(string $slug, array $filters = []): array
     {
         $marketplace = $this->marketplaceRepository->findBySlug($slug);
 
         if (! $marketplace) {
-            throw new Exception('السوق غير موجود', 404);
+            throw new ModelNotFoundException('السوق غير موجود');
         }
 
         // لو بدون فلاتر (التحميل الأولي)، بنكيش الصفحة كاملة
@@ -77,7 +82,7 @@ class MarketplaceService implements MarketplaceServiceInterface
         $marketplace = $this->marketplaceRepository->findBySlug($slug);
 
         if (! $marketplace) {
-            throw new Exception('السوق غير موجود', 404);
+            throw new ModelNotFoundException('السوق غير موجود');
         }
 
         return $this->marketplaceRepository->getAds($marketplace->id, $filters);

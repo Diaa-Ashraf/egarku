@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests;
 
 use App\Enums\FinishingType;
@@ -39,8 +41,11 @@ class SearchRequest extends FormRequest
             'has_parking' => 'nullable|boolean',
             'direct_owner_only' => 'nullable|boolean',
             'for_expats' => 'nullable|boolean',
+            'is_for_expats' => 'nullable|boolean',
             'for_students' => 'nullable|boolean',
+            'is_for_students' => 'nullable|boolean',
             'b2b_ready' => 'nullable|boolean',
+            'is_b2b_ready' => 'nullable|boolean',
             'sort' => 'nullable|in:latest,price_asc,price_desc',
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:1|max:50',

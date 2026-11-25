@@ -1,9 +1,12 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Interfaces\SearchRepositoryInterface;
 use App\Interfaces\Services\SearchServiceInterface;
+use App\Support\CacheVersion;
 
 class SearchService implements SearchServiceInterface
 {
@@ -15,75 +18,79 @@ class SearchService implements SearchServiceInterface
     {
         $rawQuery = trim($query);
         $normalizedQuery = $rawQuery !== '' ? $this->normalizeArabic($rawQuery) : '';
+        $page = (int) ($filters['page'] ?? 1);
 
-        $marketplaces = $this->searchRepository->getActiveMarketplaces();
-        $cities = $this->searchRepository->getActiveCities();
-        $categories = $this->searchRepository->getActiveCategories();
-
-        // 1. استخراج المدينة وتصفية الكلمات
-        [$detectedCity, $cleanQuery] = $rawQuery !== ''
-            ? $this->extractCity($normalizedQuery, $rawQuery, $cities)
-            : [null, ''];
-
-        // 2. فحص تطابق الكلمات مع سوق معين واستخراج السوق من الكلمات
-        [$matchedMarketplace, $keywordForAds] = $cleanQuery !== ''
-            ? $this->extractMarketplace($cleanQuery, $marketplaces)
-            : [null, ''];
-
-        // 3. تحديد بارامترات الاستعلام (الفلاتر الصريحة تتجاوز الاستنتاج التلقائي)
-        $cityId = isset($filters['city_id']) ? (int) $filters['city_id'] : $detectedCity?->id;
-        $marketplaceId = isset($filters['marketplace_id']) ? (int) $filters['marketplace_id'] : $matchedMarketplace?->id;
-
-        if (! $detectedCity && $cityId) {
-            $detectedCity = $cities->firstWhere('id', $cityId);
-        }
-        if (! $matchedMarketplace && $marketplaceId) {
-            $matchedMarketplace = $marketplaces->firstWhere('id', $marketplaceId);
-        }
-
-        // 4. تنفيذ البحث عن الإعلانات
-        $adsPaginator = $this->searchRepository->searchAds($keywordForAds, $cityId, $marketplaceId, $perPage, $filters);
-        $adsItems = $adsPaginator->items();
-
-        // 5. اكتشاف السوق المقترح:
-        // أ) تطابق مباشر مع اسم السوق
-        // ب) تطابق مع اسم أو slug قسم (Category) يتبع لسوق معين (مثل: "شقة" -> قسم "شقق" -> سوق "عقارات")
-        // ج) استنتاج من نتائج الإعلانات المعادة إذا كانت كلها تنتمي لنفس السوق
-        $suggestedMarketplace = null;
-        if ($matchedMarketplace) {
-            $suggestedMarketplace = $matchedMarketplace;
-        } else {
-            $suggestedMarketplace = $this->findMarketplaceFromCategories($cleanQuery, $categories, $marketplaces);
-
-            if (! $suggestedMarketplace && ! empty($adsItems)) {
-                $suggestedMarketplace = $this->inferMarketplaceFromAds($adsItems, $marketplaces);
-            }
-        }
-
-        $suggestedMarketplaceData = null;
-        if ($suggestedMarketplace) {
-            $suggestedMarketplaceData = [
-                'id' => $suggestedMarketplace->id,
-                'name' => $suggestedMarketplace->name,
-                'slug' => $suggestedMarketplace->slug,
-                'icon' => $suggestedMarketplace->icon,
-                'url' => "/marketplace/{$suggestedMarketplace->slug}",
-            ];
-        }
-
-        return [
-            'suggested_marketplace' => $suggestedMarketplaceData,
-            'ads' => $adsItems,
-            'meta' => [
-                'total' => $adsPaginator->total(),
-                'current_page' => $adsPaginator->currentPage(),
-                'last_page' => $adsPaginator->lastPage(),
-                'per_page' => $adsPaginator->perPage(),
+        return CacheVersion::remember(
+            'search',
+            'results',
+            [
+                'q' => $normalizedQuery,
+                'per_page' => $perPage,
+                'page' => $page,
+                'filters' => $filters,
             ],
-            'suggested_marketplaces' => $adsPaginator->isEmpty() ? $marketplaces : [],
-            'detected_city' => $detectedCity ? ['id' => $detectedCity->id, 'name' => $detectedCity->name] : null,
-            'clean_query' => ! empty($keywordForAds) ? $keywordForAds : $rawQuery,
-        ];
+            300,
+            function () use ($rawQuery, $normalizedQuery, $perPage, $filters): array {
+                $marketplaces = $this->searchRepository->getActiveMarketplaces();
+                $cities = $this->searchRepository->getActiveCities();
+                $categories = $this->searchRepository->getActiveCategories();
+
+                // 1. استخراج المدينة وتصفية الكلمات
+                [$detectedCity, $cleanQuery] = $rawQuery !== ''
+                    ? $this->extractCity($normalizedQuery, $rawQuery, $cities)
+                    : [null, ''];
+
+                // 2. فحص تطابق الكلمات مع سوق معين واستخراج السوق من الكلمات
+                [$matchedMarketplace, $keywordForAds] = $cleanQuery !== ''
+                    ? $this->extractMarketplace($cleanQuery, $marketplaces)
+                    : [null, ''];
+
+                // 3. تحديد بارامترات الاستعلام (الفلاتر الصريحة تتجاوز الاستنتاج التلقائي)
+                $cityId = isset($filters['city_id']) ? (int) $filters['city_id'] : $detectedCity?->id;
+                $marketplaceId = isset($filters['marketplace_id']) ? (int) $filters['marketplace_id'] : $matchedMarketplace?->id;
+
+                if (! $detectedCity && $cityId) {
+                    $detectedCity = $cities->firstWhere('id', $cityId);
+                }
+                if (! $matchedMarketplace && $marketplaceId) {
+                    $matchedMarketplace = $marketplaces->firstWhere('id', $marketplaceId);
+                }
+
+                // 4. تنفيذ البحث عن الإعلانات
+                $adsPaginator = $this->searchRepository->searchAds($keywordForAds, $cityId, $marketplaceId, $perPage, $filters);
+                $adsItems = $adsPaginator->items();
+
+                // 5. اكتشاف السوق المقترح
+                $suggestedMarketplace = $matchedMarketplace
+                    ?: ($this->findMarketplaceFromCategories($cleanQuery, $categories, $marketplaces)
+                        ?: (! empty($adsItems) ? $this->inferMarketplaceFromAds($adsItems, $marketplaces) : null));
+
+                $suggestedMarketplaceData = null;
+                if ($suggestedMarketplace) {
+                    $suggestedMarketplaceData = [
+                        'id' => $suggestedMarketplace->id,
+                        'name' => $suggestedMarketplace->name,
+                        'slug' => $suggestedMarketplace->slug,
+                        'icon' => $suggestedMarketplace->icon,
+                        'url' => "/marketplace/{$suggestedMarketplace->slug}",
+                    ];
+                }
+
+                return [
+                    'suggested_marketplace' => $suggestedMarketplaceData,
+                    'ads' => $adsItems,
+                    'meta' => [
+                        'total' => $adsPaginator->total(),
+                        'current_page' => $adsPaginator->currentPage(),
+                        'last_page' => $adsPaginator->lastPage(),
+                        'per_page' => $adsPaginator->perPage(),
+                    ],
+                    'suggested_marketplaces' => $adsPaginator->isEmpty() ? $marketplaces : [],
+                    'detected_city' => $detectedCity ? ['id' => $detectedCity->id, 'name' => $detectedCity->name] : null,
+                    'clean_query' => ! empty($keywordForAds) ? $keywordForAds : $rawQuery,
+                ];
+            }
+        );
     }
 
     private function extractCity(string $normalizedQuery, string $rawQuery, $cities): array

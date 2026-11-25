@@ -16,7 +16,7 @@
         $ogTitle = $ad->title . ' — ' . $priceFormatted . ' ' . $priceUnitLabel;
         $ogDesc = \Illuminate\Support\Str::limit(strip_tags((string) $ad->description), 160);
         $mainImage = $ad->images->firstWhere('is_main', true) ?? $ad->images->first();
-        $ogImage = $mainImage ? $mainImage->url : asset('favicon.ico');
+        $ogImage = $mainImage?->url ? url($mainImage->url) : asset('favicon.ico');
         $waClean = $owner_contact['whatsapp'] ? preg_replace('/\D+/', '', $owner_contact['whatsapp']) : null;
         if ($waClean && str_starts_with($waClean, '01') && strlen($waClean) === 11) {
             $waClean = '2' . $waClean;
@@ -42,15 +42,16 @@
 
     <style>
         :root {
-            --brand-primary: #0284c7;
-            --brand-primary-dark: #0369a1;
-            --brand-primary-soft: #e0f2fe;
-            --surface-page: #f5f5f4;
+            --brand-primary: #19326A;
+            --brand-primary-dark: #122550;
+            --brand-primary-soft: #EEF2FA;
+            --brand-accent: #E68A2E;
+            --surface-page: #F8F9FC;
             --surface-card: #ffffff;
-            --surface-muted: #fafaf9;
-            --border-subtle: #e7e5e4;
-            --text-primary: #1c1917;
-            --text-secondary: #57534e;
+            --surface-muted: #F8F9FC;
+            --border-subtle: #E5E7EB;
+            --text-primary: #18181B;
+            --text-secondary: #52525B;
             --status-available-bg: #dcfce7;
             --status-available-text: #166534;
             --status-reserved-bg: #fef3c7;
@@ -254,6 +255,11 @@
         .spec-value {
             font-size: 0.95rem;
             font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .unit-meta {
+            font-variant-numeric: tabular-nums;
         }
 
         .price-banner {
@@ -268,6 +274,7 @@
             font-size: 1.65rem;
             font-weight: 800;
             color: var(--brand-primary-dark);
+            font-variant-numeric: tabular-nums;
         }
 
         .btn {
@@ -367,13 +374,13 @@
         <div class="grid-layout">
             <section class="card">
                 @if($mainImage)
-                    <img src="{{ $mainImage->url }}" alt="{{ $ad->title }}" class="gallery-main">
+                    <img src="{{ $mainImage->url }}" alt="{{ $ad->title }}" class="gallery-main" onerror="this.style.display='none'">
                 @endif
 
                 @if($ad->images->count() > 1)
                     <div class="gallery-thumbs">
                         @foreach($ad->images->take(6) as $img)
-                            <img src="{{ $img->url }}" alt="{{ $ad->title }}" class="gallery-thumb">
+                            <img src="{{ $img->url }}" alt="{{ $ad->title }}" class="gallery-thumb" loading="lazy" onerror="this.style.display='none'">
                         @endforeach
                     </div>
                 @endif
@@ -467,7 +474,7 @@
                     @endif
                     @if($owner_contact['phone'])
                         <a href="tel:{{ $owner_contact['phone'] }}" class="btn btn-outline">
-                            اتصال هاتفي: {{ $owner_contact['phone'] }}
+                            اتصال هاتفي: <span dir="ltr" style="font-variant-numeric: tabular-nums; margin-inline-start: 0.35rem;">{{ $owner_contact['phone'] }}</span>
                         </a>
                     @endif
                 @else
@@ -485,12 +492,12 @@
                     @foreach($other_owner_ads as $other)
                         <a href="{{ $other['share_url'] }}" class="other-card">
                             @if($other['main_image'])
-                                <img src="{{ $other['main_image'] }}" alt="{{ $other['title'] }}" class="other-img">
+                                <img src="{{ $other['main_image'] }}" alt="{{ $other['title'] }}" class="other-img" loading="lazy" onerror="this.style.display='none'">
                             @endif
                             <div class="other-body">
                                 <div style="font-weight: 700; font-size: 0.95rem;">{{ $other['title'] }}</div>
                                 <div style="color: var(--text-secondary); font-size: 0.82rem;">{{ $other['city_name'] }} - {{ $other['area_name'] }}</div>
-                                <div style="color: var(--brand-primary-dark); font-weight: 800; margin-block-start: 0.25rem;">
+                                <div style="color: var(--brand-primary-dark); font-weight: 800; margin-block-start: 0.25rem; font-variant-numeric: tabular-nums;">
                                     {{ number_format($other['price']) }} ج.م
                                 </div>
                             </div>

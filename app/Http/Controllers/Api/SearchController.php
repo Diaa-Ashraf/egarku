@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SearchRequest;
 use App\Interfaces\Services\SearchServiceInterface;
 use App\Traits\ApiResponse;
+use Illuminate\Http\JsonResponse;
 
 class SearchController extends Controller
 {
@@ -16,7 +19,7 @@ class SearchController extends Controller
     ) {}
 
     // GET /api/search?q=شقة+في+اسكندرية&page=1
-    public function index(SearchRequest $request)
+    public function index(SearchRequest $request): JsonResponse
     {
         $validated = $request->validated();
 

@@ -249,11 +249,11 @@ export default function MainLayout() {
                 <Outlet />
             </main>
 
-            <footer className="mt-16 bg-[#0E1B3D] text-slate-300">
+            <footer className="mt-16 bg-[#122550] text-slate-300">
                 <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
                     <div>
                         <div className="flex items-center gap-2 text-white">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#0E1B3D]">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#122550]">
                                 <KeyRound className="h-4 w-4" />
                             </span>
                             <span className="text-lg font-extrabold">إيجاركو</span>

@@ -1,22 +1,34 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Helpers\StorageUrlHelper;
 use App\Interfaces\HomeRepositoryInterface;
-use Illuminate\Support\Facades\Cache;
+use App\Support\CacheVersion;
+use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Support\Facades\DB;
 
 class HomeRepository implements HomeRepositoryInterface
 {
-    // الأسواق — Cache يوم كامل
+    use AppliesSmartAdFilters;
+
+    private ?object $cachedMarketplaces = null;
+
+    // Active marketplaces — cached 24h + memoized per request
     public function getMarketplaces(): object
     {
-        return Cache::remember('marketplaces_all', now()->addDay(), function () {
+        if ($this->cachedMarketplaces !== null) {
+            return $this->cachedMarketplaces;
+        }
+
+        return $this->cachedMarketplaces = CacheVersion::remember('home', 'marketplaces', [], 86400, static function (): object {
             $marketplaces = DB::table('marketplaces')
                 ->where('is_active', true)
                 ->select(['id', 'name', 'slug', 'icon', 'image'])
                 ->orderBy('sort_order')
+                ->limit(50)
                 ->get();
 
             StorageUrlHelper::transformCollection($marketplaces, 'icon');
@@ -26,68 +38,26 @@ class HomeRepository implements HomeRepositoryInterface
         });
     }
 
-    // البانرات العليا — Cache 30 دقيقة
+    // Top banners — cached 30 min
     public function getTopBanners(?int $cityId): object
     {
-        $key = "banners_homepage_top_{$cityId}";
-
-        return Cache::remember($key, now()->addMinutes(30), function () use ($cityId) {
-            $banners = DB::table('banners')
-                ->where('is_active', true)
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')
-                        ->orWhere('expires_at', '>', now());
-                })
-                ->where('position', 'homepage_top')
-                ->where(function ($q) use ($cityId) {
-                    $q->whereNull('city_id')
-                        ->orWhere('city_id', $cityId);
-                })
-                ->select(['id', 'image', 'link'])
-                ->orderBy('created_at', 'desc')
-                ->get();
-
-            StorageUrlHelper::transformCollection($banners, 'image');
-
-            return $banners;
-        });
+        return $this->getBannersByPosition('homepage_top', $cityId);
     }
 
-    // البانرات الوسطى — Cache 30 دقيقة
+    // Mid banners — cached 30 min
     public function getMidBanners(?int $cityId): object
     {
-        $key = "banners_homepage_mid_{$cityId}";
-
-        return Cache::remember($key, now()->addMinutes(30), function () use ($cityId) {
-            $banners = DB::table('banners')
-                ->where('is_active', true)
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')
-                        ->orWhere('expires_at', '>', now());
-                })
-                ->where('position', 'homepage_mid')
-                ->where(function ($q) use ($cityId) {
-                    $q->whereNull('city_id')
-                        ->orWhere('city_id', $cityId);
-                })
-                ->select(['id', 'image', 'link'])
-                ->orderBy('created_at', 'desc')
-                ->get();
-
-            StorageUrlHelper::transformCollection($banners, 'image');
-
-            return $banners;
-        });
+        return $this->getBannersByPosition('homepage_mid', $cityId);
     }
 
     public function getFeaturedPartners(): object
     {
-        return Cache::remember('featured_partners_home', now()->addMinutes(30), function () {
+        return CacheVersion::remember('home', 'featured_partners', [], 1800, static function (): object {
             $partners = DB::table('featured_partners')
                 ->leftJoin('vendor_profiles', 'featured_partners.vendor_profile_id', '=', 'vendor_profiles.id')
                 ->leftJoin('users', 'vendor_profiles.user_id', '=', 'users.id')
                 ->where('featured_partners.is_active', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('featured_partners.expires_at')
                         ->orWhere('featured_partners.expires_at', '>', now());
                 })
@@ -103,6 +73,7 @@ class HomeRepository implements HomeRepositoryInterface
                     'featured_partners.marketplace_id',
                 ])
                 ->orderBy('featured_partners.sort_order')
+                ->limit(50)
                 ->get();
 
             StorageUrlHelper::transformCollection($partners, 'logo');
@@ -111,178 +82,114 @@ class HomeRepository implements HomeRepositoryInterface
         });
     }
 
-    // الإعلانات المميزة — مجمّعة حسب السوق
+    // Featured ads grouped by marketplace (bounded to max 40 featured rows)
     public function getFeaturedAds(): object
     {
-        return Cache::remember('home_featured_ads', now()->addMinutes(10), function () {
-            // جيب الأسواق النشطة من الكاش الموحد لمنع الاستعلامات المكررة
-            $marketplaces = collect($this->getMarketplaces())->map(fn ($m) => clone $m);
+        return CacheVersion::remember('home', 'featured_ads', [], 600, function (): object {
+            $marketplaces = collect($this->getMarketplaces())->map(static fn (object $m): object => clone $m);
 
-            // جيب كل الإعلانات المميزة النشطة
-            $ads = DB::table('ads')
-                ->join('areas', 'ads.area_id', '=', 'areas.id')
-                ->join('cities', 'areas.city_id', '=', 'cities.id')
-                ->leftJoin('ad_images', function ($join) {
-                    $join->on('ad_images.ad_id', '=', 'ads.id')
-                        ->where('ad_images.is_main', true);
-                })
-                ->where('ads.status', 'active')
+            $ads = $this->baseAdCardQuery()
                 ->where('ads.is_featured', true)
-                ->where(function ($q) {
+                ->where(function ($q): void {
                     $q->whereNull('ads.featured_until')
                         ->orWhere('ads.featured_until', '>', now());
                 })
-                ->whereNull('ads.deleted_at')
-                ->select([
-                    'ads.id',
-                    'ads.title',
-                    'ads.price',
-                    'ads.price_unit',
-                    'ads.marketplace_id',
-                    'ads.bedrooms_count',
-                    'ads.bathrooms_count',
-                    'ads.area_sqm',
-                    'ads.property_type',
-                    'ads.is_furnished',
-                    'ads.is_for_expats',
-                    'ads.is_for_students',
-                    'ads.ownership_verified',
-                    'ads.availability_status',
-                    'ads.created_at',
-                    'areas.name as area_name',
-                    'cities.name as city_name',
-                    'ad_images.path as main_image',
-                ])
                 ->orderByDesc('ads.created_at')
-                ->get();
+                ->limit(40)
+                ->get()
+                ->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
 
-            StorageUrlHelper::transformCollection($ads, 'main_image');
-
-            // تجميع الإعلانات تحت كل سوق
             $grouped = $ads->groupBy('marketplace_id');
 
-            return $marketplaces->map(function ($marketplace) use ($grouped) {
+            return $marketplaces->map(static function (object $marketplace) use ($grouped): object {
                 $marketplace->ads = $grouped->get($marketplace->id, collect())->values();
 
                 return $marketplace;
-            })->filter(fn ($marketplace) => $marketplace->ads->isNotEmpty())->values();
+            })->filter(static fn (object $marketplace): bool => $marketplace->ads->isNotEmpty())->values();
         });
     }
 
-    // تسوق حسب الفئة — 4 إعلانات من كل سوق نشط
-    // بنجيب الأسواق أولاً ثم لكل سوق 4 إعلانات في query واحدة
+    // Browse by category — max 4 ads per active marketplace bounded directly in SQL via ROW_NUMBER()
     public function getAdsByMarketplace(): object
     {
-        return Cache::remember('home_ads_by_marketplace', now()->addMinutes(10), function () {
-            // جيب الأسواق النشطة من الكاش الموحد لمنع الاستعلامات المكررة
-            $marketplaces = collect($this->getMarketplaces())->map(fn ($m) => clone $m);
+        return CacheVersion::remember('home', 'ads_by_marketplace', [], 600, function (): object {
+            $marketplaces = collect($this->getMarketplaces())->map(static fn (object $m): object => clone $m);
 
-            // جيب أحدث 4 إعلانات لكل سوق — JOIN في query واحدة
-            // بنستخدم ROW_NUMBER() عشان نحدد 4 لكل سوق
-            $ads = DB::table('ads')
-                ->join('areas', 'ads.area_id', '=', 'areas.id')
-                ->join('cities', 'areas.city_id', '=', 'cities.id')
-                ->join('marketplaces as m', 'ads.marketplace_id', '=', 'm.id')
-                ->leftJoin('ad_images', function ($join) {
-                    $join->on('ad_images.ad_id', '=', 'ads.id')
-                        ->where('ad_images.is_main', true);
-                })
-                ->where('ads.status', 'active')
-                ->where('m.is_active', true)
-                ->whereNull('ads.deleted_at')
+            $rankedSub = $this->baseAdCardQuery()
+                ->where('marketplaces.is_active', true)
+                ->addSelect([
+                    DB::raw('ROW_NUMBER() OVER (PARTITION BY ads.marketplace_id ORDER BY ads.is_featured DESC, ads.created_at DESC) as row_num'),
+                ]);
+
+            $ads = DB::query()
+                ->fromSub($rankedSub, 'ranked')
+                ->where('row_num', '<=', 4)
                 ->select([
-                    'ads.id',
-                    'ads.title',
-                    'ads.price',
-                    'ads.price_unit',
-                    'ads.marketplace_id',
-                    'ads.is_featured',
-                    'ads.bedrooms_count',
-                    'ads.bathrooms_count',
-                    'ads.area_sqm',
-                    'ads.property_type',
-                    'ads.is_furnished',
-                    'ads.is_for_expats',
-                    'ads.is_for_students',
-                    'ads.ownership_verified',
-                    'ads.availability_status',
-                    'ads.created_at',
-                    'm.name as marketplace_name',
-                    'm.slug as marketplace_slug',
-                    'areas.name as area_name',
-                    'cities.name as city_name',
-                    'ad_images.path as main_image',
+                    'id', 'title', 'share_slug', 'price', 'price_unit', 'marketplace_id', 'category_id',
+                    'is_featured', 'bedrooms_count', 'bathrooms_count', 'area_sqm', 'property_type',
+                    'finishing_type', 'is_furnished', 'is_for_expats', 'is_for_students',
+                    'available_from', 'min_rental_months', 'pets_allowed', 'has_parking',
+                    'ownership_verified', 'availability_status', 'is_b2b_ready', 'created_at',
+                    'area_id', 'area_name', 'city_id', 'city_name', 'vendor_name',
+                    'vendor_is_verified', 'is_direct_owner_verified', 'user_name', 'user_avatar',
+                    'main_image', 'category_name', 'category_slug', 'marketplace_name', 'marketplace_slug',
                 ])
-                ->orderByDesc('ads.is_featured')
-                ->orderByDesc('ads.created_at')
-                ->get();
+                ->orderByDesc('is_featured')
+                ->orderByDesc('created_at')
+                ->limit(48)
+                ->get()
+                ->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
 
-            // تحويل صور الإعلانات
-            StorageUrlHelper::transformCollection($ads, 'main_image');
-
-            // تجميع الإعلانات تحت كل سوق — 4 بس لكل سوق
             $grouped = $ads->groupBy('marketplace_id');
 
-            return $marketplaces->map(function ($marketplace) use ($grouped) {
-                $marketplace->ads = $grouped->get($marketplace->id, collect())
-                    ->take(4)
-                    ->values();
+            return $marketplaces->map(static function (object $marketplace) use ($grouped): object {
+                $marketplace->ads = $grouped->get($marketplace->id, collect())->values();
 
                 return $marketplace;
-            })->filter(fn ($marketplace) => $marketplace->ads->isNotEmpty())->values();
+            })->filter(static fn (object $marketplace): bool => $marketplace->ads->isNotEmpty())->values();
         });
     }
 
-    // أحدث الإعلانات في أقرب المناطق — 12 إعلان
+    // Latest nearby ads — 12 ads
     public function getLatestNearbyAds(?int $cityId): object
     {
-        $key = "home_latest_nearby_{$cityId}";
+        return CacheVersion::remember('home', 'latest_nearby', ['city_id' => $cityId], 600, function () use ($cityId): object {
+            $query = $this->baseAdCardQuery();
 
-        return Cache::remember($key, now()->addMinutes(10), function () use ($cityId) {
-            $query = DB::table('ads')
-                ->join('areas', 'ads.area_id', '=', 'areas.id')
-                ->join('cities', 'areas.city_id', '=', 'cities.id')
-                ->leftJoin('ad_images', function ($join) {
-                    $join->on('ad_images.ad_id', '=', 'ads.id')
-                        ->where('ad_images.is_main', true);
-                })
-                ->where('ads.status', 'active')
-                ->whereNull('ads.deleted_at')
-                ->select([
-                    'ads.id',
-                    'ads.title',
-                    'ads.price',
-                    'ads.price_unit',
-                    'ads.marketplace_id',
-                    'ads.is_featured',
-                    'ads.bedrooms_count',
-                    'ads.bathrooms_count',
-                    'ads.area_sqm',
-                    'ads.property_type',
-                    'ads.is_furnished',
-                    'ads.is_for_expats',
-                    'ads.is_for_students',
-                    'ads.ownership_verified',
-                    'ads.availability_status',
-                    'ads.created_at',
-                    'areas.name as area_name',
-                    'cities.name as city_name',
-                    'ad_images.path as main_image',
-                ]);
-
-            // فلتر المدينة لو موجودة
             if ($cityId) {
                 $query->where('cities.id', $cityId);
             }
 
-            $ads = $query
+            return $query
                 ->orderByDesc('ads.created_at')
                 ->limit(12)
+                ->get()
+                ->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
+        });
+    }
+
+    private function getBannersByPosition(string $position, ?int $cityId): object
+    {
+        return CacheVersion::remember('banners', $position, ['city_id' => $cityId], 1800, static function () use ($position, $cityId): object {
+            $banners = DB::table('banners')
+                ->where('is_active', true)
+                ->where(function ($q): void {
+                    $q->whereNull('expires_at')
+                        ->orWhere('expires_at', '>', now());
+                })
+                ->where('position', $position)
+                ->where(function ($q) use ($cityId): void {
+                    $q->whereNull('city_id')
+                        ->orWhere('city_id', $cityId);
+                })
+                ->select(['id', 'image', 'link'])
+                ->orderBy('created_at', 'desc')
+                ->limit(5)
                 ->get();
 
-            StorageUrlHelper::transformCollection($ads, 'main_image');
+            StorageUrlHelper::transformCollection($banners, 'image');
 
-            return $ads;
+            return $banners;
         });
     }
 }

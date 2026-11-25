@@ -1,11 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Enums\AdvertiserRole;
 use App\Enums\VerificationLevel;
+use App\Http\Resources\Public\VendorProfileResource;
 use App\Interfaces\Services\VendorServiceInterface;
 use App\Interfaces\VendorRepositoryInterface;
+use App\Models\User;
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 
@@ -15,29 +21,75 @@ class VendorService implements VendorServiceInterface
         private VendorRepositoryInterface $vendorRepository
     ) {}
 
-    // صفحة بروفايل المعلن / الشركة
+    // صفحة بروفايل المعلن / الشركة — كاش موحد عبر CacheVersion
     public function show(int $vendorId, array $filters = []): array
     {
-        $vendor = $this->vendorRepository->findById($vendorId);
+        $vendor = CacheVersion::remember(
+            'vendors',
+            'profile',
+            ['id' => $vendorId],
+            900,
+            function () use ($vendorId): array {
+                $record = $this->vendorRepository->findById($vendorId);
 
-        if (! $vendor) {
-            throw new \Exception('المعلن غير موجود', 404);
-        }
+                if (! $record) {
+                    throw new ModelNotFoundException('المعلن غير موجود');
+                }
+
+                return (new VendorProfileResource($record))->resolve();
+            }
+        );
+
+        $ads = CacheVersion::remember(
+            'vendors',
+            'ads',
+            ['id' => $vendorId, 'filters' => $filters],
+            600,
+            function () use ($vendorId, $filters): array {
+                $paginator = $this->vendorRepository->getAds($vendorId, $filters);
+
+                return [
+                    'data' => $paginator->items(),
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                ];
+            }
+        );
+
+        $reviews = CacheVersion::remember(
+            'vendors',
+            'reviews',
+            ['id' => $vendorId],
+            600,
+            function () use ($vendorId): array {
+                $paginator = $this->vendorRepository->getReviews($vendorId);
+
+                return [
+                    'data' => $paginator->items(),
+                    'current_page' => $paginator->currentPage(),
+                    'last_page' => $paginator->lastPage(),
+                    'per_page' => $paginator->perPage(),
+                    'total' => $paginator->total(),
+                ];
+            }
+        );
 
         return [
             'vendor' => $vendor,
-            'ads' => $this->vendorRepository->getAds($vendorId, $filters),
-            'reviews' => $this->vendorRepository->getReviews($vendorId),
+            'ads' => $ads,
+            'reviews' => $reviews,
         ];
     }
 
     // تعديل بروفايل المعلن
-    public function update(array $data, int $userId): object
+    public function update(array $data, int $userId): array
     {
         $vendor = $this->vendorRepository->findByUserId($userId);
 
         if (! $vendor) {
-            throw new \Exception('ليس لديك ملف معلن', 404);
+            throw new ModelNotFoundException('ليس لديك ملف معلن');
         }
 
         $updateData = collect($data)->only([
@@ -60,9 +112,12 @@ class VendorService implements VendorServiceInterface
 
         // رفع اللوجو / الأفاتار وتحديثه على حساب المستخدم
         if (! empty($data['logo'])) {
-            $user = \App\Models\User::find($userId);
+            $user = User::select(['id', 'avatar'])->find($userId);
             if ($user?->avatar) {
-                Storage::disk('public')->delete(str_replace('storage/', '', $user->avatar));
+                $oldPath = preg_replace('#^/?storage/#', '', ltrim($user->avatar, '/'));
+                if ($oldPath) {
+                    Storage::disk('public')->delete($oldPath);
+                }
             }
             $avatarPath = $data['logo']->store('avatars', 'public');
             $user?->update(['avatar' => $avatarPath]);
@@ -70,10 +125,9 @@ class VendorService implements VendorServiceInterface
 
         $updated = $this->vendorRepository->update($vendor->id, $updateData);
 
-        // clear cache
-        Cache::forget("vendor_page_{$vendor->id}");
         Cache::forget("vendor_profile_{$userId}");
+        CacheVersion::bump('vendors', 'ads', 'home', 'marketplace');
 
-        return $updated;
+        return (new VendorProfileResource($updated))->resolve();
     }
 }

@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Helpers\StorageUrlHelper;
+use App\Http\Resources\Public\AdDetailResource;
 use App\Interfaces\AdRepositoryInterface;
 use App\Interfaces\Services\AdServiceInterface;
 use App\Models\Ad;
@@ -10,7 +13,9 @@ use App\Models\AdFieldValue;
 use App\Models\AdImage;
 use App\Models\ContactLog;
 use App\Models\UserNotification as Notification;
-use Illuminate\Support\Facades\Cache;
+use App\Models\VendorProfile;
+use App\Support\CacheVersion;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 class AdService implements AdServiceInterface
@@ -22,50 +27,26 @@ class AdService implements AdServiceInterface
     // تفاصيل الإعلان + الإعلانات المشابهة
     public function show(int $id, ?int $userId): array
     {
-        $ad = $this->adRepository->findById($id);
+        $payload = CacheVersion::remember(
+            'ads',
+            'show',
+            ['id' => $id],
+            600,
+            function () use ($id): array {
+                $ad = $this->adRepository->findById($id);
 
-        if (! $ad) {
-            throw new \Exception('الإعلان غير موجود', 404);
-        }
+                if (! $ad) {
+                    throw new ModelNotFoundException('الإعلان غير موجود');
+                }
+
+                return [
+                    'ad' => (new AdDetailResource($ad))->resolve(),
+                    'similar' => $this->adRepository->getSimilarAds($ad),
+                ];
+            }
+        );
 
         $this->adRepository->incrementViews($id);
-
-        $similar = Cache::remember("similar_ads_{$id}", now()->addMinutes(30), function () use ($ad) {
-            return DB::table('ads')
-                ->join('areas', 'ads.area_id', '=', 'areas.id')
-                ->join('cities', 'areas.city_id', '=', 'cities.id')
-                ->leftJoin('ad_images', function ($join) {
-                    $join->on('ad_images.ad_id', '=', 'ads.id')
-                        ->where('ad_images.is_main', true);
-                })
-                ->where('ads.id', '!=', $ad->id)
-                ->where('ads.category_id', $ad->category_id)
-                ->where('ads.status', 'active')
-                ->whereNull('ads.deleted_at')
-                ->select([
-                    'ads.id',
-                    'ads.title',
-                    'ads.price',
-                    'ads.price_unit',
-                    'ads.is_featured',
-                    'ads.created_at',
-                    'areas.name as area_name',
-                    'cities.name as city_name',
-                    'ad_images.path as main_image',
-                ])
-                ->orderByDesc('ads.is_featured')
-                ->limit(6)
-                ->get();
-        });
-
-        // 🔥 الصور بتتحول تلقائي من خلال الـ Accessor اللي في موديل AdImage (حقل url)
-
-        // 🔥 تحويل صور المشابهة
-        $similar->transform(function ($item) {
-            $item->main_image = \App\Helpers\StorageUrlHelper::url($item->main_image);
-
-            return $item;
-        });
 
         $isSaved = false;
         if ($userId) {
@@ -76,8 +57,8 @@ class AdService implements AdServiceInterface
         }
 
         return [
-            'ad' => $ad,
-            'similar' => $similar,
+            'ad' => $payload['ad'],
+            'similar' => $payload['similar'],
             'is_saved' => $isSaved,
         ];
     }
@@ -85,8 +66,10 @@ class AdService implements AdServiceInterface
     // نشر إعلان جديد
     public function store(array $data, int $userId): array
     {
-        $user = \App\Models\User::find($userId);
-        $vendor = $user->vendorProfile;
+        $vendor = VendorProfile::query()
+            ->where('user_id', $userId)
+            ->select(['id', 'user_id'])
+            ->first();
 
         $ad = DB::transaction(function () use ($data, $userId, $vendor) {
 
@@ -173,7 +156,7 @@ class AdService implements AdServiceInterface
             'vendorProfile.user:id,name,avatar',
         ]);
 
-        // 🔥 الصور بتتحول تلقائي من خلال الـ Accessor اللي في موديل AdImage (حقل url)
+        // Images automatically transform via AdImage URL accessor
 
         return [
             'ad' => $ad,
@@ -237,8 +220,6 @@ class AdService implements AdServiceInterface
             }
         });
 
-        Cache::forget("similar_ads_{$id}");
-
         return $ad->fresh();
     }
 
@@ -252,7 +233,6 @@ class AdService implements AdServiceInterface
         }
 
         $ad->delete();
-        Cache::forget("similar_ads_{$id}");
     }
 
     // تسجيل تواصل + إرجاع بيانات الاتصال
@@ -285,10 +265,10 @@ class AdService implements AdServiceInterface
 
             if ($type === 'inquiry') {
                 $truncatedMessage = mb_strlen($message) > 50 ? mb_substr($message, 0, 47).'...' : $message;
-                $title = 'استفسار جديد على إعلانك ✉️';
+                $title = 'استفسار جديد على إعلانك';
                 $body = "{$senderName}: \"{$truncatedMessage}\"";
             } else {
-                $title = 'تواصل معك شخص جديد 📞';
+                $title = 'تواصل معك شخص جديد';
                 $body = "على إعلان \"{$ad->title}\"";
             }
 

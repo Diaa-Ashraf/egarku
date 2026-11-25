@@ -23,15 +23,7 @@ class AuthGoogleService
      */
     public function getAuthUrl(): string
     {
-        $clientId = config('services.google.client_id');
-        $clientSecret = config('services.google.client_secret');
-
-        if (empty($clientId) || empty($clientSecret)) {
-            throw new Exception('إعدادات تسجيل الدخول بواسطة جوجل غير مكتملة في الخادم (Client ID / Secret مفقود).', 422);
-        }
-
-        return Socialite::driver('google')
-            ->stateless()
+        return $this->googleDriver()
             ->redirect()
             ->getTargetUrl();
     }
@@ -43,15 +35,8 @@ class AuthGoogleService
      */
     public function handleCallback(): array
     {
-        $clientId = config('services.google.client_id');
-        $clientSecret = config('services.google.client_secret');
-
-        if (empty($clientId) || empty($clientSecret)) {
-            throw new Exception('إعدادات تسجيل الدخول بواسطة جوجل غير مكتملة في الخادم.', 422);
-        }
-
         try {
-            $googleUser = Socialite::driver('google')->stateless()->user();
+            $googleUser = $this->googleDriver()->user();
         } catch (Exception $e) {
             throw new Exception('فشل الاتصال بخدمة جوجل أو تم إلغاء الإذن من المستخدم: '.$e->getMessage(), 400);
         }
@@ -114,5 +99,29 @@ class AuthGoogleService
             'token' => $token,
             'user' => $this->formatUser($user),
         ];
+    }
+
+    /**
+     * Build configured stateless Google Socialite driver with dynamic redirect fallback.
+     *
+     * @throws Exception
+     */
+    private function googleDriver(): \Laravel\Socialite\Two\AbstractProvider
+    {
+        $clientId = config('services.google.client_id');
+        $clientSecret = config('services.google.client_secret');
+
+        if (empty($clientId) || empty($clientSecret)) {
+            throw new Exception('إعدادات تسجيل الدخول بواسطة جوجل غير مكتملة في الخادم (Client ID / Secret مفقود).', 422);
+        }
+
+        $redirectUri = config('services.google.redirect') ?: url('/api/auth/google/callback');
+
+        /** @var \Laravel\Socialite\Two\AbstractProvider $driver */
+        $driver = Socialite::driver('google');
+
+        return $driver
+            ->stateless()
+            ->redirectUrl($redirectUri);
     }
 }
