@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Traits;
 
 use App\Models\User;
@@ -15,23 +17,26 @@ trait AuthUser
     {
         $user = DB::transaction(function () use ($data) {
             $user = User::create([
-                'name'        => $data['name'],
-                'phone'       => $data['phone'],
-                'email'       => $data['email'] ?? null,
-                'password'    => Hash::make($data['password']),
-                'is_expat'    => $data['is_expat'] ?? false,
+                'name' => $data['name'],
+                'phone' => $data['phone'],
+                'email' => $data['email'] ?? null,
+                'password' => Hash::make($data['password']),
+                'is_expat' => $data['is_expat'] ?? false,
                 'nationality' => $data['nationality'] ?? null,
+                'city_id' => $data['city_id'] ?? null,
             ]);
 
-            if (!empty($data['is_vendor'])) {
+            if (! empty($data['is_vendor'])) {
                 VendorProfile::create([
-                    'user_id'        => $user->id,
+                    'user_id' => $user->id,
                     'marketplace_id' => $data['marketplace_id'],
-                    'vendor_type'    => $data['vendor_type'],
-                    'display_name'   => $data['display_name'],
-                    'whatsapp'       => $data['whatsapp'] ?? null,
-                    'company_name'   => $data['company_name'] ?? null,
+                    'vendor_type' => $data['vendor_type'],
+                    'advertiser_role' => $data['advertiser_role'] ?? 'owner',
+                    'display_name' => $data['display_name'],
+                    'whatsapp' => $data['whatsapp'] ?? null,
+                    'company_name' => $data['company_name'] ?? null,
                 ]);
+                Cache::forget("vendor_profile_{$user->id}");
                 $user->assignRole('vendor');
             } else {
                 $user->assignRole('user');
@@ -42,7 +47,7 @@ trait AuthUser
 
         return [
             'token' => $user->createToken('api')->plainTextToken,
-            'user'  => $this->formatUser($user),
+            'user' => $this->formatUser($user),
         ];
     }
 
@@ -52,7 +57,7 @@ trait AuthUser
             ->orWhere('email', $data['login'])
             ->first();
 
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'login' => ['بيانات الدخول غير صحيحة'],
             ]);
@@ -62,30 +67,33 @@ trait AuthUser
 
         return [
             'token' => $user->createToken('api')->plainTextToken,
-            'user'  => $this->formatUser($user),
+            'user' => $this->formatUser($user),
         ];
     }
 
     protected function formatUser(User $user): array
     {
-        $user->loadMissing('city:id,name');
+        $user->loadMissing('city:id,name', 'roles:id,name');
 
         $vendor = Cache::remember(
             "vendor_profile_{$user->id}",
             now()->addMinutes(5),
-            fn() => $user->vendorProfile?->load('marketplace', 'activeSubscription.plan')
+            fn () => $user->vendorProfile?->load('marketplace:id,name,slug', 'activeSubscription.plan')
         );
 
         return [
-            'id'             => $user->id,
-            'name'           => $user->name,
-            'phone'          => $user->phone,
-            'email'          => $user->email,
-            'avatar'         => $user->avatar,
-            'avatar_url'     => $user->avatar_url,
-            'is_expat'       => $user->is_expat,
-            'city_id'        => $user->city_id,
-            'city'           => $user->city,
+            'id' => $user->id,
+            'name' => $user->name,
+            'phone' => $user->phone,
+            'email' => $user->email,
+            'avatar' => $user->avatar,
+            'avatar_url' => $user->avatar_url,
+            'is_expat' => $user->is_expat,
+            'nationality' => $user->nationality,
+            'city_id' => $user->city_id,
+            'city' => $user->city,
+            'account_type' => $vendor ? 'vendor' : 'user',
+            'roles' => $user->getRoleNames()->values()->all(),
             'vendor_profile' => $vendor,
         ];
     }

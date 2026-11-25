@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
     Award,
     BedDouble,
@@ -19,10 +20,11 @@ import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
+import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
 
 export default function VendorDashboardPage() {
-    const { user } = useAuth();
+    const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const [tab, setTab] = useState('overview');
     const [stats, setStats] = useState(null);
     const [myAds, setMyAds] = useState([]);
@@ -46,17 +48,17 @@ export default function VendorDashboardPage() {
     });
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || !isVendor) return;
         dashboardApi.getStats().then((r) => setStats(r?.data || null)).catch(() => {});
         dashboardApi.getMyAds().then((r) => {
             const list = r?.data || [];
             setMyAds(list);
             if (list[0] && !selectedAdId) setSelectedAdId(String(list[0].id));
         }).catch(() => {});
-    }, [user]);
+    }, [user, isVendor]);
 
     useEffect(() => {
-        if (!user) return;
+        if (!user || !isVendor) return;
         if (tab === 'ads') {
             dashboardApi.getMyAds().then((r) => setMyAds(r?.data || [])).catch(() => {});
         } else if (tab === 'interactions') {
@@ -72,7 +74,7 @@ export default function VendorDashboardPage() {
         } else if (tab === 'matching' && selectedAdId) {
             dashboardApi.getMatchingTenants(selectedAdId).then((r) => setMatchingTenants(r?.data || [])).catch(() => setMatchingTenants([]));
         }
-    }, [tab, user, selectedAdId]);
+    }, [tab, user, isVendor, selectedAdId]);
 
     const handleAvailability = async (adId, status) => {
         try {
@@ -166,13 +168,52 @@ export default function VendorDashboardPage() {
         return <div className="mx-auto max-w-4xl px-4 py-16 text-center font-bold">يرجى تسجيل الدخول للوصول إلى لوحة المعلن.</div>;
     }
 
+    if (!isVendor) {
+        return (
+            <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs sm:p-10">
+                    <h1 className="text-lg font-extrabold text-[#19326A]">حسابك مسجل كباحث عن سكن (فرد)</h1>
+                    <p className="mt-2 text-xs font-semibold text-zinc-500">
+                        لوحة المعلن مخصصة لحسابات الملاك والوسطاء والشركات المسجلين كمعلنين في الأسواق.
+                    </p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-3">
+                        <Link
+                            to="/"
+                            className="rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                        >
+                            تصفح الإعلانات
+                        </Link>
+                        <Link
+                            to="/saved"
+                            className="rounded-xl border border-[#E5E7EB] px-5 py-2.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
+                        >
+                            المفضلة
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-4 lg:col-span-3">
                     <div className="mb-4 border-b border-zinc-100 pb-4">
                         <p className="text-base font-extrabold text-[#19326A]">لوحة تحكم المعلن</p>
-                        <p className="text-xs text-zinc-500">{user.name}</p>
+                        <p className="text-xs text-zinc-500">{user.vendor_profile?.display_name || user.name}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                            {vendorMarketplace?.name && (
+                                <span className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-bold text-[#19326A]">
+                                    {vendorMarketplace.name}
+                                </span>
+                            )}
+                            {advertiserRole && (
+                                <span className="rounded-full bg-[#FDF3E7] px-2.5 py-0.5 text-[11px] font-bold text-[#C9731C]">
+                                    {ADVERTISER_ROLE_LABELS[advertiserRole] || advertiserRole}
+                                </span>
+                            )}
+                        </div>
                     </div>
                     <nav className="space-y-1">
                         {[

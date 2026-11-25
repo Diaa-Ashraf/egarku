@@ -3,9 +3,11 @@ import { CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function AdCreateWizard({ onCreated }) {
     const { marketplaces, cities } = useAppConfig();
+    const { user } = useAuth();
     const [step, setStep] = useState(1);
     const [areas, setAreas] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -39,6 +41,13 @@ export default function AdCreateWizard({ onCreated }) {
         pets_allowed: false,
         has_parking: false,
     });
+
+    useEffect(() => {
+        const vendorMarketplaceId = user?.vendor_profile?.marketplace_id;
+        if (vendorMarketplaceId && !form.marketplace_id) {
+            setForm((prev) => ({ ...prev, marketplace_id: String(vendorMarketplaceId) }));
+        }
+    }, [user, form.marketplace_id]);
 
     useEffect(() => {
         if (!form.marketplace_id) {

@@ -23,7 +23,7 @@ import AiChatWidget from '../components/ai/AiChatWidget';
 
 export default function MainLayout() {
     const { marketplaces, isFeatureLive } = useAppConfig();
-    const { user, logout, savedIds } = useAuth();
+    const { user, logout, savedIds, isVendor } = useAuth();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [marketsOpen, setMarketsOpen] = useState(false);
 
@@ -148,13 +148,15 @@ export default function MainLayout() {
                             <span>+20 123 456 7890</span>
                         </a>
 
-                        <Link
-                            to={user ? '/dashboard' : '/login'}
-                            className="hidden items-center gap-1.5 rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
-                        >
-                            <PlusCircle className="h-4 w-4" />
-                            <span>أضف إعلانك</span>
-                        </Link>
+                        {(!user || isVendor) && (
+                            <Link
+                                to={user ? '/dashboard' : '/register'}
+                                className="hidden items-center gap-1.5 rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
+                            >
+                                <PlusCircle className="h-4 w-4" />
+                                <span>أضف إعلانك</span>
+                            </Link>
+                        )}
 
                         {user ? (
                             <div className="hidden items-center gap-2 sm:flex">
@@ -171,13 +173,15 @@ export default function MainLayout() {
                                         </span>
                                     )}
                                 </Link>
-                                <Link
-                                    to="/dashboard"
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
-                                >
-                                    <LayoutDashboard className="h-3.5 w-3.5" />
-                                    <span>لوحة المعلن</span>
-                                </Link>
+                                {isVendor && (
+                                    <Link
+                                        to="/dashboard"
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
+                                    >
+                                        <LayoutDashboard className="h-3.5 w-3.5" />
+                                        <span>لوحة المعلن</span>
+                                    </Link>
+                                )}
                                 <Link
                                     to="/profile"
                                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
@@ -208,7 +212,7 @@ export default function MainLayout() {
                 </div>
 
                 {mobileOpen && (
-                    <div className="border-t border-[#E5E7EB] bg-white px-4 py-4 lg:hidden">
+                    <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5E7EB] bg-white px-4 py-4 lg:hidden">
                         <div className="space-y-1">
                             <Link to="/" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
                                 الرئيسية
@@ -238,9 +242,11 @@ export default function MainLayout() {
                             <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3">
                                 {user ? (
                                     <>
-                                        <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
-                                            لوحة المعلن
-                                        </Link>
+                                        {isVendor && (
+                                            <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
+                                                لوحة المعلن
+                                            </Link>
+                                        )}
                                         <Link to="/saved" onClick={() => setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-semibold text-zinc-700">
                                             <Heart className={`h-4 w-4 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
                                             <span>المفضلة</span>

@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { adsApi } from '../../api/modules/adsApi';
@@ -6,9 +6,10 @@ import { authApi } from '../../api/modules/authApi';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 import { User, Heart, LogOut, Shield } from 'lucide-react';
+import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 
 export default function ClientProfilePage({ defaultTab = 'account' }) {
-    const { user, refreshMe, logout, savedIds } = useAuth();
+    const { user, refreshMe, logout, savedIds, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const location = useLocation();
     const [searchParams, setSearchParams] = useSearchParams();
     const initialTab = location.pathname === '/saved' || searchParams.get('tab') === 'saved' ? 'saved' : defaultTab;
@@ -129,9 +130,30 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                     <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#19326A] text-xl font-extrabold text-white">
                         {user.name?.charAt(0)}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                         <h1 className="text-lg font-extrabold text-[#19326A]">{user.name}</h1>
-                        <p className="text-xs text-zinc-500">{user.email}</p>
+                        <p className="break-all text-xs text-zinc-500">{user.email}</p>
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                            <span className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-bold text-[#19326A]">
+                                {isVendor ? 'حساب معلن' : 'باحث عن سكن / فرد'}
+                            </span>
+                            {isVendor && vendorMarketplace?.name && (
+                                <span className="rounded-full bg-[#FDF3E7] px-2.5 py-0.5 text-[11px] font-bold text-[#C9731C]">
+                                    {vendorMarketplace.name}
+                                    {advertiserRole ? ` • ${ADVERTISER_ROLE_LABELS[advertiserRole] || advertiserRole}` : ''}
+                                </span>
+                            )}
+                            {!isVendor && user.city?.name && (
+                                <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700">
+                                    {user.city.name}
+                                </span>
+                            )}
+                            {!isVendor && user.is_expat && (
+                                <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                                    مغترب / طالب
+                                </span>
+                            )}
+                        </div>
                     </div>
                 </div>
                 <button

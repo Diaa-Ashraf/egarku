@@ -108,6 +108,10 @@ export function AuthProvider({ children }) {
         [savedIds]
     );
 
+    const isVendor = Boolean(user?.vendor_profile || user?.account_type === 'vendor');
+    const advertiserRole = user?.vendor_profile?.advertiser_role || null;
+    const vendorMarketplace = user?.vendor_profile?.marketplace || null;
+
     return (
         <AuthContext.Provider
             value={{
@@ -117,6 +121,9 @@ export function AuthProvider({ children }) {
                 register,
                 logout,
                 refreshMe,
+                isVendor,
+                advertiserRole,
+                vendorMarketplace,
                 savedIds,
                 isAdSaved,
                 setAdSavedState,
