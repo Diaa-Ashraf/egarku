@@ -48,7 +48,7 @@ export default function VendorDashboardPage() {
         advertiserRole === 'company' || advertiserRole === 'developer'
             ? 'commercial_register'
             : advertiserRole === 'broker'
-              ? 'identity'
+              ? 'identity_kyc'
               : 'ownership_proof';
 
     const [verifyForm, setVerifyForm] = useState({
@@ -112,17 +112,25 @@ export default function VendorDashboardPage() {
 
     const handleVerificationSubmit = async (e) => {
         e.preventDefault();
+        if (!verifyForm.document_file) {
+            setMsg('يرجى إرفاق صورة أو ملف المستند أولاً.');
+            return;
+        }
         try {
             const fd = new FormData();
             fd.append('verification_type', verifyForm.verification_type);
             if (verifyForm.document_number) fd.append('document_number', verifyForm.document_number);
             if (verifyForm.notes) fd.append('notes', verifyForm.notes);
-            if (verifyForm.document_file) fd.append('document', verifyForm.document_file);
+            fd.append('documents[]', verifyForm.document_file);
             await dashboardApi.submitVerification(fd);
             setMsg('تم إرسال طلب التوثيق بنجاح وسيتم مراجعته.');
+            setVerifyForm((prev) => ({ ...prev, document_number: '', document_file: null, notes: '' }));
             dashboardApi.getVerifications().then((r) => setVerifications(r?.data || []));
         } catch (err) {
-            setMsg(err?.response?.data?.message || 'تعذر إرسال طلب التوثيق.');
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setMsg(firstErr || err?.response?.data?.message || 'تعذر إرسال طلب التوثيق.');
         }
     };
 
@@ -525,7 +533,7 @@ export default function VendorDashboardPage() {
                                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                                     >
                                         <option value="ownership_proof">إثبات ملكية (لشارة مالك مباشر)</option>
-                                        <option value="identity">توثيق الهوية الوطنية</option>
+                                        <option value="identity_kyc">توثيق الهوية الشخصية</option>
                                         <option value="commercial_register">السجل التجاري للشركات</option>
                                     </select>
                                     <input
@@ -554,12 +562,16 @@ export default function VendorDashboardPage() {
                             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
                                 <h3 className="text-base font-extrabold">سجل طلبات التوثيق</h3>
                                 <div className="mt-3 space-y-2.5">
-                                    {verifications.map((v) => (
-                                        <div key={v.id} className="flex items-center justify-between rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
-                                            <span className="font-bold">{v.verification_type}</span>
-                                            <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">{v.status}</span>
-                                        </div>
-                                    ))}
+                                    {verifications.length === 0 ? (
+                                        <p className="text-xs font-semibold text-zinc-500">لم تقم بتقديم أي طلب توثيق بعد.</p>
+                                    ) : (
+                                        verifications.map((v) => (
+                                            <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
+                                                <span className="font-bold">{v.verification_type}</span>
+                                                <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">{v.status}</span>
+                                            </div>
+                                        ))
+                                    )}
                                 </div>
                             </div>
                         </div>

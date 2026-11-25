@@ -138,34 +138,34 @@ export default function MainLayout() {
                         </nav>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-2.5">
                         <a
                             href="tel:+201234567890"
-                            className="hidden items-center gap-1.5 text-xs font-bold text-zinc-600 hover:text-[#19326A] xl:inline-flex"
+                            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-zinc-600 hover:text-[#19326A] 2xl:inline-flex"
                             dir="ltr"
                         >
-                            <Phone className="h-3.5 w-3.5 text-[#19326A]" />
+                            <Phone className="h-3.5 w-3.5 shrink-0 text-[#19326A]" />
                             <span>+20 123 456 7890</span>
                         </a>
 
                         {(!user || isVendor) && (
                             <Link
                                 to={user ? '/dashboard' : '/register'}
-                                className="hidden items-center gap-1.5 rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
+                                className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
                             >
-                                <PlusCircle className="h-4 w-4" />
+                                <PlusCircle className="h-4 w-4 shrink-0" />
                                 <span>أضف إعلانك</span>
                             </Link>
                         )}
 
                         {user ? (
-                            <div className="hidden items-center gap-2 sm:flex">
+                            <div className="hidden shrink-0 items-center gap-2 sm:flex">
                                 <Link
                                     to="/saved"
                                     aria-label="المفضلة"
-                                    className="relative inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-300 hover:text-rose-600"
+                                    className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-300 hover:text-rose-600"
                                 >
-                                    <Heart className={`h-3.5 w-3.5 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
+                                    <Heart className={`h-3.5 w-3.5 shrink-0 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
                                     <span>المفضلة</span>
                                     {savedIds.length > 0 && (
                                         <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white tabular-nums">
@@ -176,17 +176,17 @@ export default function MainLayout() {
                                 {isVendor && (
                                     <Link
                                         to="/dashboard"
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
+                                        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
                                     >
-                                        <LayoutDashboard className="h-3.5 w-3.5" />
+                                        <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                                         <span>لوحة المعلن</span>
                                     </Link>
                                 )}
                                 <Link
                                     to="/profile"
-                                    className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
+                                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
                                 >
-                                    <User className="h-3.5 w-3.5" />
+                                    <User className="h-3.5 w-3.5 shrink-0" />
                                     <span>{user.name?.split(' ')[0]}</span>
                                 </Link>
                             </div>
