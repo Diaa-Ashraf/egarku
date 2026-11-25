@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     Award,
     BedDouble,
@@ -15,6 +16,7 @@ import {
     ShieldCheck,
     Sparkles,
     Upload,
+    Users,
 } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
@@ -22,9 +24,11 @@ import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
+import VendorCrmPanel from '../../components/dashboard/VendorCrmPanel';
 
 export default function VendorDashboardPage() {
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
+    const reduceMotion = useReducedMotion();
     const [tab, setTab] = useState('overview');
     const [stats, setStats] = useState(null);
     const [myAds, setMyAds] = useState([]);
@@ -40,12 +44,23 @@ export default function VendorDashboardPage() {
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
 
+    const defaultVerifyType =
+        advertiserRole === 'company' || advertiserRole === 'developer'
+            ? 'commercial_register'
+            : advertiserRole === 'broker'
+              ? 'identity'
+              : 'ownership_proof';
+
     const [verifyForm, setVerifyForm] = useState({
-        verification_type: 'ownership_proof',
+        verification_type: defaultVerifyType,
         document_number: '',
         document_file: null,
         notes: '',
     });
+
+    useEffect(() => {
+        setVerifyForm((prev) => ({ ...prev, verification_type: defaultVerifyType }));
+    }, [defaultVerifyType]);
 
     useEffect(() => {
         if (!user || !isVendor) return;
@@ -164,6 +179,15 @@ export default function VendorDashboardPage() {
         }
     };
 
+    useEffect(() => {
+        if (!shareKit) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') setShareKit(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [shareKit]);
+
     if (!user) {
         return <div className="mx-auto max-w-4xl px-4 py-16 text-center font-bold">يرجى تسجيل الدخول للوصول إلى لوحة المعلن.</div>;
     }
@@ -171,9 +195,14 @@ export default function VendorDashboardPage() {
     if (!isVendor) {
         return (
             <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs sm:p-10">
+                <motion.div
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs sm:p-10"
+                >
                     <h1 className="text-lg font-extrabold text-[#19326A]">حسابك مسجل كباحث عن سكن (فرد)</h1>
-                    <p className="mt-2 text-xs font-semibold text-zinc-500">
+                    <p className="mt-2 text-sm font-semibold text-zinc-500">
                         لوحة المعلن مخصصة لحسابات الملاك والوسطاء والشركات المسجلين كمعلنين في الأسواق.
                     </p>
                     <div className="mt-5 flex flex-wrap justify-center gap-3">
@@ -190,16 +219,30 @@ export default function VendorDashboardPage() {
                             المفضلة
                         </Link>
                     </div>
-                </div>
+                </motion.div>
             </div>
         );
     }
+
+    const navItems = [
+        { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
+        { id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users },
+        { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
+        { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
+        ...(advertiserRole === 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
+        { id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles },
+        ...(advertiserRole !== 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
+        { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
+        { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
+        { id: 'plans', label: 'باقات المعلنين', icon: Award },
+        { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
+    ];
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-4 lg:col-span-3">
-                    <div className="mb-4 border-b border-zinc-100 pb-4">
+                    <div className="border-b border-zinc-100 pb-4 lg:mb-4">
                         <p className="text-base font-extrabold text-[#19326A]">لوحة تحكم المعلن</p>
                         <p className="text-xs text-zinc-500">{user.vendor_profile?.display_name || user.name}</p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -215,61 +258,104 @@ export default function VendorDashboardPage() {
                             )}
                         </div>
                     </div>
-                    <nav className="space-y-1">
-                        {[
-                            { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
-                            { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
-                            { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
-                            { id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles },
-                            { id: 'interactions', label: 'طلبات التواصل', icon: MessageSquare },
-                            { id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble },
-                            { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
-                            { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
-                            { id: 'plans', label: 'باقات المعلنين', icon: Award },
-                            { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
-                        ].map((item) => (
-                            <button
-                                key={item.id}
-                                type="button"
-                                onClick={() => {
-                                    setTab(item.id);
-                                    setMsg('');
-                                }}
-                                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
-                                    tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
-                                }`}
-                            >
-                                <item.icon className="h-4 w-4" />
-                                {item.label}
-                            </button>
-                        ))}
+
+                    <nav aria-label="أقسام لوحة المعلن" className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
+                        {navItems.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setTab(item.id);
+                                        setMsg('');
+                                    }}
+                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                                        tab === item.id
+                                            ? 'bg-[#19326A] text-white'
+                                            : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
+                                    }`}
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    <span>{item.label}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+
+                    <nav aria-label="قائمة لوحة المعلن" className="hidden space-y-1 lg:block">
+                        {navItems.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => {
+                                        setTab(item.id);
+                                        setMsg('');
+                                    }}
+                                    className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                                        tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
+                                    }`}
+                                >
+                                    <Icon className="h-4 w-4 shrink-0" />
+                                    <span>{item.label}</span>
+                                </button>
+                            );
+                        })}
                     </nav>
                 </aside>
 
                 <div className="space-y-6 lg:col-span-9">
                     {msg && (
-                        <div className="flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-4 py-2.5 text-xs font-bold text-[#19326A]">
-                            <CheckCircle2 className="h-4 w-4" />
-                            {msg}
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            className="flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-4 py-2.5 text-xs font-bold text-[#19326A]"
+                        >
+                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                            <span>{msg}</span>
                         </div>
                     )}
 
+                    <AnimatePresence mode="wait">
+                        <motion.div
+                            key={tab}
+                            initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        >
+
                     {tab === 'overview' && (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                <p className="text-xs text-zinc-500">إجمالي الإعلانات</p>
-                                <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.total_ads ?? 0}</p>
+                        <div className="space-y-4">
+                            <div className="rounded-2xl border border-[#E5E7EB] bg-[#EEF2FA]/60 p-4 text-xs">
+                                <p className="font-extrabold text-[#19326A]">
+                                    {advertiserRole === 'owner'
+                                        ? 'حساب مالك مباشر: وثّق ملكيتك لتحصل على شارة "مالك مباشر بدون عمولة" وتزيد ثقة المستأجرين.'
+                                        : advertiserRole === 'room_host'
+                                          ? 'حساب مستضيف غرف: تابع طلبات الطلبة والمغتربين وأصدر العقود الإلكترونية من تبويب الغرف.'
+                                          : 'حساب معلن / شركة عقارية: أدر عملاءك من نظام الـ CRM وتابع وحداتك الجاهزة للأفراد والشركات B2B.'}
+                                </p>
                             </div>
-                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                <p className="text-xs text-zinc-500">إجمالي المشاهدات</p>
-                                <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.total_views ?? 0}</p>
-                            </div>
-                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                <p className="text-xs text-zinc-500">طلبات التواصل</p>
-                                <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.total_contacts ?? 0}</p>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <p className="text-xs text-zinc-500">إجمالي الإعلانات</p>
+                                    <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
+                                </div>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <p className="text-xs text-zinc-500">إجمالي المشاهدات</p>
+                                    <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.ads?.total_views ?? stats?.total_views ?? 0}</p>
+                                </div>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <p className="text-xs text-zinc-500">عملاء التواصل (CRM)</p>
+                                    <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.ads?.total_contacts ?? stats?.total_contacts ?? 0}</p>
+                                </div>
                             </div>
                         </div>
                     )}
+
+                    {tab === 'crm' && <VendorCrmPanel myAds={myAds} />}
 
                     {tab === 'create' && (
                         <AdCreateWizard
@@ -510,49 +596,71 @@ export default function VendorDashboardPage() {
                                 <Bot className="h-5 w-5 text-[#19326A]" />
                                 مساعد المعلن الذكي
                             </h2>
-                            <form onSubmit={askVendorAi} className="mt-4 flex gap-2">
+                            <form onSubmit={askVendorAi} className="mt-4 flex flex-col gap-2 sm:flex-row">
                                 <input
                                     type="text"
+                                    aria-label="سؤال مساعد المعلن الذكي"
                                     value={aiPrompt}
                                     onChange={(e) => setAiPrompt(e.target.value)}
                                     placeholder="اسأل عن أداء إعلاناتك أو كيفية تحسين المشاهدات..."
-                                    className="h-11 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                                 />
-                                <button type="submit" className="rounded-xl bg-[#19326A] px-5 text-sm font-bold text-white">
+                                <button type="submit" className="h-11 rounded-xl bg-[#19326A] px-5 text-sm font-bold text-white">
                                     تحليل
                                 </button>
                             </form>
                             {aiReply && <div className="mt-4 rounded-xl bg-[#F8F9FC] p-4 text-sm leading-relaxed">{aiReply}</div>}
                         </div>
                     )}
+                        </motion.div>
+                    </AnimatePresence>
                 </div>
             </div>
 
-            {shareKit && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-extrabold">أدوات المشاركة الاحترافية</h3>
-                        <p className="mt-2 text-xs text-zinc-500">شارك هذا الرابط في مجموعات فيسبوك وواتساب:</p>
-                        <div className="mt-2 flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-2.5 text-xs">
-                            <span className="flex-1 truncate font-bold text-[#19326A]">{shareKit.share_url}</span>
+            <AnimatePresence>
+                {shareKit && (
+                    <motion.div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="أدوات المشاركة الاحترافية"
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0 }}
+                        onClick={() => setShareKit(null)}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                    >
+                        <motion.div
+                            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, y: 8 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                        >
+                            <h3 className="text-lg font-extrabold">أدوات المشاركة الاحترافية</h3>
+                            <p className="mt-2 text-xs text-zinc-500">شارك هذا الرابط في مجموعات فيسبوك وواتساب:</p>
+                            <div className="mt-2 flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-2.5 text-xs">
+                                <span className="flex-1 truncate font-bold text-[#19326A]">{shareKit.share_url}</span>
+                                <button
+                                    type="button"
+                                    aria-label="نسخ رابط المشاركة"
+                                    onClick={() => navigator.clipboard?.writeText(shareKit.share_url)}
+                                    className="rounded-lg bg-[#19326A] p-2 text-white"
+                                >
+                                    <Copy className="h-3.5 w-3.5" />
+                                </button>
+                            </div>
                             <button
                                 type="button"
-                                onClick={() => navigator.clipboard?.writeText(shareKit.share_url)}
-                                className="rounded-lg bg-[#19326A] p-1.5 text-white"
+                                onClick={() => setShareKit(null)}
+                                className="mt-4 w-full rounded-xl border border-[#E5E7EB] py-2.5 text-sm font-bold"
                             >
-                                <Copy className="h-3.5 w-3.5" />
+                                إغلاق
                             </button>
-                        </div>
-                        <button
-                            type="button"
-                            onClick={() => setShareKit(null)}
-                            className="mt-4 w-full rounded-xl border border-[#E5E7EB] py-2 text-sm font-bold"
-                        >
-                            إغلاق
-                        </button>
-                    </div>
-                </div>
-            )}
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

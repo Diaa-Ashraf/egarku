@@ -16,10 +16,14 @@ class ContactLog extends Model
         'message',
         'wants_whatsapp_reply',
         'ip_address',
+        'lead_status',
+        'vendor_notes',
+        'next_follow_up_at',
     ];
 
     protected $casts = [
         'wants_whatsapp_reply' => 'boolean',
+        'next_follow_up_at' => 'datetime',
     ];
 
     public function ad(): BelongsTo

@@ -217,6 +217,12 @@ class RealEstateCatalogSeeder extends Seeder
             'view' => 'إطلالة مميزة',
             'metro' => 'قريب من المترو والمواصلات',
             'smart' => 'نظام تحكم ذكي',
+            'natural_gas' => 'غاز طبيعي',
+            'private_meter' => 'عداد كهرباء ومياه مستقل',
+            'balcony' => 'بلكونة / تراس',
+            'appliances' => 'أجهزة كهربائية كاملة',
+            'intercom' => 'انتركم وكاميرات مراقبة',
+            'pets' => 'مسموح بالحيوانات الأليفة',
         ];
 
         $map = [];
@@ -238,32 +244,88 @@ class RealEstateCatalogSeeder extends Seeder
      */
     private function syncFields(int $marketplaceId): array
     {
-        $floorField = MarketplaceField::query()->create([
-            'marketplace_id' => $marketplaceId,
-            'name' => 'الدور / الطابق',
-            'key' => 'floor',
-            'type' => 'select',
-            'options' => ['الأرضي', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس فأعلى'],
-            'is_required' => false,
-            'is_filterable' => true,
-            'sort_order' => 1,
-        ]);
-
-        $viewField = MarketplaceField::query()->create([
-            'marketplace_id' => $marketplaceId,
-            'name' => 'الإطلالة',
-            'key' => 'view',
-            'type' => 'select',
-            'options' => ['شارع رئيسي', 'حديقة', 'إطلالة مفتوحة', 'واجهة بحرية / نيل'],
-            'is_required' => false,
-            'is_filterable' => true,
-            'sort_order' => 2,
-        ]);
-
-        return [
-            'floor' => (int) $floorField->id,
-            'view' => (int) $viewField->id,
+        $definitions = [
+            [
+                'key' => 'floor',
+                'name' => 'الدور / الطابق',
+                'type' => 'select',
+                'options' => ['الأرضي', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس فأعلى'],
+                'is_required' => false,
+                'is_filterable' => true,
+                'sort_order' => 1,
+            ],
+            [
+                'key' => 'view',
+                'name' => 'الإطلالة',
+                'type' => 'select',
+                'options' => ['شارع رئيسي', 'حديقة', 'إطلالة مفتوحة', 'واجهة بحرية / نيل'],
+                'is_required' => false,
+                'is_filterable' => true,
+                'sort_order' => 2,
+            ],
+            [
+                'key' => 'kitchen_type',
+                'name' => 'نوع المطبخ',
+                'type' => 'select',
+                'options' => ['أمريكان مفتوح', 'مطبخ مغلق مجهز', 'مطبخ رئيسي + أوفيس'],
+                'is_required' => false,
+                'is_filterable' => true,
+                'sort_order' => 3,
+            ],
+            [
+                'key' => 'ac_type',
+                'name' => 'نظام التكييف',
+                'type' => 'select',
+                'options' => ['تكييف مركزي', 'سبليت في كل الغرف', 'غير مكيف'],
+                'is_required' => false,
+                'is_filterable' => true,
+                'sort_order' => 4,
+            ],
+            [
+                'key' => 'meter_type',
+                'name' => 'عدادات المرافق',
+                'type' => 'select',
+                'options' => ['عداد مستقل كارت', 'عداد قديم', 'شامل المرافق'],
+                'is_required' => false,
+                'is_filterable' => true,
+                'sort_order' => 5,
+            ],
+            [
+                'key' => 'balconies_count',
+                'name' => 'عدد البلكونات / التراس',
+                'type' => 'select',
+                'options' => ['بدون', '1', '2', '3 فأكثر'],
+                'is_required' => false,
+                'is_filterable' => false,
+                'sort_order' => 6,
+            ],
+            [
+                'key' => 'year_built',
+                'name' => 'سنة البناء / التسليم',
+                'type' => 'text',
+                'options' => null,
+                'is_required' => false,
+                'is_filterable' => false,
+                'sort_order' => 7,
+            ],
         ];
+
+        $map = [];
+        foreach ($definitions as $def) {
+            $field = MarketplaceField::query()->create([
+                'marketplace_id' => $marketplaceId,
+                'name' => $def['name'],
+                'key' => $def['key'],
+                'type' => $def['type'],
+                'options' => $def['options'],
+                'is_required' => $def['is_required'],
+                'is_filterable' => $def['is_filterable'],
+                'sort_order' => $def['sort_order'],
+            ]);
+            $map[$def['key']] = (int) $field->id;
+        }
+
+        return $map;
     }
 
     /**

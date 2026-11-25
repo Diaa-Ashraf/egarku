@@ -44,10 +44,14 @@ export default function AdCreateWizard({ onCreated }) {
 
     useEffect(() => {
         const vendorMarketplaceId = user?.vendor_profile?.marketplace_id;
-        if (vendorMarketplaceId && !form.marketplace_id) {
-            setForm((prev) => ({ ...prev, marketplace_id: String(vendorMarketplaceId) }));
-        }
-    }, [user, form.marketplace_id]);
+        const role = user?.vendor_profile?.advertiser_role;
+        setForm((prev) => ({
+            ...prev,
+            marketplace_id: vendorMarketplaceId && !prev.marketplace_id ? String(vendorMarketplaceId) : prev.marketplace_id,
+            is_b2b_ready: role === 'company' || role === 'developer' ? true : prev.is_b2b_ready,
+            is_for_students: role === 'room_host' ? true : prev.is_for_students,
+        }));
+    }, [user]);
 
     useEffect(() => {
         if (!form.marketplace_id) {

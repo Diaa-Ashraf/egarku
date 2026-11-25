@@ -52,11 +52,11 @@ class RoomRentalService
                 }
             })
             ->with([
-                'ad:id,title,slug,area_id,availability_status,price',
+                'ad:id,title,share_slug,area_id,availability_status,price',
                 'ad.area:id,name,city_id',
                 'ad.area.city:id,name',
                 'ad.mainImage:id,ad_id,path',
-                'host:id,name,is_verified',
+                'host:id,name,avatar',
                 'host.creditProfile:id,user_id,score,tier',
             ])
             ->select([
@@ -111,11 +111,11 @@ class RoomRentalService
         return RoomListing::query()
             ->where('is_active', true)
             ->with([
-                'ad:id,title,slug,description,area_id,availability_status,price,user_id',
+                'ad:id,title,share_slug,description,area_id,availability_status,price,user_id',
                 'ad.area:id,name,city_id',
                 'ad.area.city:id,name',
                 'ad.images:id,ad_id,path,is_main',
-                'host:id,name,is_verified,created_at',
+                'host:id,name,avatar,created_at',
                 'host.creditProfile:id,user_id,score,tier,average_rating,reviews_count',
             ])
             ->findOrFail($roomListingId);

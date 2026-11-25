@@ -34,7 +34,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->first();
 
         return [
-            'ads'   => $adStats,
+            'ads' => $adStats,
             'usage' => $usage,
         ];
     }
@@ -76,6 +76,7 @@ class DashboardRepository implements DashboardRepositoryInterface
         // تحويل صور الإعلانات
         collect($result->items())->transform(function ($item) {
             $item->main_image = StorageUrlHelper::url($item->main_image);
+
             return $item;
         });
 
@@ -143,10 +144,148 @@ class DashboardRepository implements DashboardRepositoryInterface
         // تحويل صور الأفاتار
         collect($result->items())->transform(function ($item) {
             $item->user_avatar = StorageUrlHelper::url($item->user_avatar);
+
             return $item;
         });
 
         return $result;
+    }
+
+    // عملاء CRM للمعلن مع ملخص المراحل والفلترة
+    public function getCrmLeads(int $userId, array $filters = []): array
+    {
+        $summaryRows = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->selectRaw('contact_logs.lead_status, COUNT(*) as total')
+            ->groupBy('contact_logs.lead_status')
+            ->pluck('total', 'lead_status')
+            ->all();
+
+        $summary = [
+            'all' => array_sum($summaryRows),
+            'new' => (int) ($summaryRows['new'] ?? 0),
+            'contacted' => (int) ($summaryRows['contacted'] ?? 0),
+            'viewing_scheduled' => (int) ($summaryRows['viewing_scheduled'] ?? 0),
+            'negotiating' => (int) ($summaryRows['negotiating'] ?? 0),
+            'closed_won' => (int) ($summaryRows['closed_won'] ?? 0),
+            'closed_lost' => (int) ($summaryRows['closed_lost'] ?? 0),
+        ];
+
+        $query = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->leftJoin('users', 'contact_logs.user_id', '=', 'users.id')
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->select([
+                'contact_logs.id',
+                'contact_logs.contact_type',
+                'contact_logs.message',
+                'contact_logs.wants_whatsapp_reply',
+                'contact_logs.lead_status',
+                'contact_logs.vendor_notes',
+                'contact_logs.next_follow_up_at',
+                'contact_logs.created_at',
+                'ads.id as ad_id',
+                'ads.title as ad_title',
+                'ads.price as ad_price',
+                'users.name as user_name',
+                'users.avatar as user_avatar',
+                'users.phone as user_phone',
+                'users.email as user_email',
+            ]);
+
+        if (! empty($filters['status']) && $filters['status'] !== 'all') {
+            $query->where('contact_logs.lead_status', (string) $filters['status']);
+        }
+
+        if (! empty($filters['ad_id'])) {
+            $query->where('ads.id', (int) $filters['ad_id']);
+        }
+
+        if (! empty($filters['q'])) {
+            $term = '%'.trim((string) $filters['q']).'%';
+            $query->where(static function ($sub) use ($term): void {
+                $sub->where('users.name', 'like', $term)
+                    ->orWhere('users.phone', 'like', $term)
+                    ->orWhere('ads.title', 'like', $term)
+                    ->orWhere('contact_logs.message', 'like', $term);
+            });
+        }
+
+        $leads = $query->orderByDesc('contact_logs.created_at')->paginate(15);
+
+        collect($leads->items())->transform(static function (object $item): object {
+            $item->user_avatar = StorageUrlHelper::url($item->user_avatar);
+
+            return $item;
+        });
+
+        return [
+            'leads' => $leads,
+            'summary' => $summary,
+        ];
+    }
+
+    public function updateCrmLead(int $userId, int $leadId, array $data): ?object
+    {
+        $owned = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->where('contact_logs.id', $leadId)
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->exists();
+
+        if (! $owned) {
+            return null;
+        }
+
+        $payload = [
+            'lead_status' => $data['lead_status'],
+            'updated_at' => now(),
+        ];
+
+        if (array_key_exists('vendor_notes', $data)) {
+            $payload['vendor_notes'] = $data['vendor_notes'];
+        }
+
+        if (array_key_exists('next_follow_up_at', $data)) {
+            $payload['next_follow_up_at'] = $data['next_follow_up_at'];
+        }
+
+        DB::table('contact_logs')
+            ->where('id', $leadId)
+            ->update($payload);
+
+        $lead = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->leftJoin('users', 'contact_logs.user_id', '=', 'users.id')
+            ->where('contact_logs.id', $leadId)
+            ->select([
+                'contact_logs.id',
+                'contact_logs.contact_type',
+                'contact_logs.message',
+                'contact_logs.wants_whatsapp_reply',
+                'contact_logs.lead_status',
+                'contact_logs.vendor_notes',
+                'contact_logs.next_follow_up_at',
+                'contact_logs.created_at',
+                'ads.id as ad_id',
+                'ads.title as ad_title',
+                'ads.price as ad_price',
+                'users.name as user_name',
+                'users.avatar as user_avatar',
+                'users.phone as user_phone',
+                'users.email as user_email',
+            ])
+            ->first();
+
+        if ($lead) {
+            $lead->user_avatar = StorageUrlHelper::url($lead->user_avatar);
+        }
+
+        return $lead;
     }
 
     // الإحصائيات التفصيلية لكل إعلان
@@ -194,7 +333,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->get();
 
         return [
-            'ads_performance'  => $adsPerformance,
+            'ads_performance' => $adsPerformance,
             'contacts_by_type' => $contactsByType,
             'views_last_7days' => $viewsLast7Days,
         ];
@@ -224,6 +363,7 @@ class DashboardRepository implements DashboardRepositoryInterface
         // تحويل صور الأفاتار
         collect($result->items())->transform(function ($item) {
             $item->reviewer_avatar = StorageUrlHelper::url($item->reviewer_avatar);
+
             return $item;
         });
 
@@ -260,6 +400,7 @@ class DashboardRepository implements DashboardRepositoryInterface
         if ($result) {
             StorageUrlHelper::transformField($result, 'main_image');
         }
+
         return $result;
     }
 

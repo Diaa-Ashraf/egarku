@@ -1,7 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
+use App\Support\CacheVersion;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -117,12 +120,24 @@ class HomeBannersAndPartnersSeeder extends Seeder
             ],
         ];
 
-        foreach ($partners as $p) {
+        $vendorIds = DB::table('vendor_profiles')
+            ->join('ads', 'ads.vendor_profile_id', '=', 'vendor_profiles.id')
+            ->where('ads.status', 'active')
+            ->whereNull('ads.deleted_at')
+            ->distinct()
+            ->orderBy('vendor_profiles.id')
+            ->pluck('vendor_profiles.id')
+            ->values()
+            ->all();
+
+        foreach ($partners as $idx => $p) {
+            $linkedVendorId = $vendorIds !== [] ? $vendorIds[$idx % count($vendorIds)] : null;
+
             DB::table('featured_partners')->updateOrInsert(
                 ['name' => $p['name']],
                 [
                     'marketplace_id' => null,
-                    'vendor_profile_id' => null,
+                    'vendor_profile_id' => $linkedVendorId,
                     'logo' => $p['logo'],
                     'website' => $p['website'],
                     'price' => 1000.00,
@@ -134,5 +149,8 @@ class HomeBannersAndPartnersSeeder extends Seeder
                 ]
             );
         }
+
+        CacheVersion::bump('home', 'banners', 'vendors');
+        CacheVersion::resetLocal();
     }
 }

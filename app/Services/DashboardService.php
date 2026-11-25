@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Interfaces\DashboardRepositoryInterface;
 use App\Interfaces\Services\DashboardServiceInterface;
 use App\Models\User;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +101,22 @@ class DashboardService implements DashboardServiceInterface
             vendorId: $vendor?->id ?? 0,
             userId: $userId
         );
+    }
+
+    public function getCrmLeads(int $userId, array $filters = []): array
+    {
+        return $this->dashboardRepository->getCrmLeads($userId, $filters);
+    }
+
+    public function updateCrmLead(int $userId, int $leadId, array $data): object
+    {
+        $updated = $this->dashboardRepository->updateCrmLead($userId, $leadId, $data);
+
+        if (! $updated) {
+            throw new ModelNotFoundException('طلب العميل غير موجود');
+        }
+
+        return $updated;
     }
 
     // الإحصائيات التفصيلية

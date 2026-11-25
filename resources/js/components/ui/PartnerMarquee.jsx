@@ -12,8 +12,6 @@ export const FALLBACK_PARTNERS = [
     { id: 'p8', name: 'SODIC', logo: '/images/partners/sodic.svg', website: 'https://sodic.com' },
 ];
 
-const SAFE_EXTERNAL_URL_RE = /^https?:\/\//i;
-
 function PartnerLogoCard({ partner, compact = false, decorative = false }) {
     const [imgError, setImgError] = useState(false);
 
@@ -35,36 +33,24 @@ function PartnerLogoCard({ partner, compact = false, decorative = false }) {
             <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
         );
 
-    const safeExternalUrl =
-        typeof partner.website === 'string' && SAFE_EXTERNAL_URL_RE.test(partner.website)
-            ? partner.website
-            : null;
-
-    if (safeExternalUrl) {
-        return (
-            <a
-                href={safeExternalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                tabIndex={decorative ? -1 : undefined}
-                className={cardClassName}
-            >
-                {content}
-            </a>
-        );
-    }
-
-    const internalTo = partner.vendor_profile_id ? `/vendors/${partner.vendor_profile_id}` : '/search';
+    const internalTo = partner.vendor_profile_id
+        ? `/vendors/${partner.vendor_profile_id}`
+        : `/search?q=${encodeURIComponent(partner.name || '')}`;
 
     return (
-        <Link to={internalTo} tabIndex={decorative ? -1 : undefined} className={cardClassName}>
+        <Link
+            to={internalTo}
+            tabIndex={decorative ? -1 : undefined}
+            aria-label={`عرض إعلانات ${partner.name}`}
+            className={cardClassName}
+        >
             {content}
         </Link>
     );
 }
 
 /**
- * Shared seamless dual-track horizontal partner marquee with safe external link handling.
+ * Shared seamless dual-track horizontal partner marquee linking to partner ads.
  */
 export default function PartnerMarquee({ apiPartners = [], compact = false, keyPrefix = 'p' }) {
     const repeatedPartners = useMemo(() => {

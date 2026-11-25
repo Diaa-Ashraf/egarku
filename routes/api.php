@@ -85,6 +85,8 @@ Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
     Route::get('/subscription', [DashboardController::class, 'subscription']);
     Route::get('/transactions', [DashboardController::class, 'transactions']);
     Route::get('/interactions', [DashboardController::class, 'interactions']);
+    Route::get('/crm/leads', [DashboardController::class, 'crmLeads']);
+    Route::patch('/crm/leads/{id}', [DashboardController::class, 'updateCrmLead']);
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/reviews', [DashboardController::class, 'reviews']);
 });
