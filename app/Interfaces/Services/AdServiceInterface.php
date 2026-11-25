@@ -16,5 +16,7 @@ interface AdServiceInterface
 
     public function toggleSave(int $adId, int $userId): array;
 
+    public function getSavedIds(int $userId): array;
+
     public function getSaved(int $userId): object;
 }

@@ -20,6 +20,7 @@ export const adsApi = {
         return res.data;
     },
     toggleSave: (id) => apiClient.post(`/ads/${id}/save`).then((r) => r.data),
+    savedIds: () => apiClient.get('/ads/saved-ids').then((r) => r.data),
     savedAds: (params = {}) => apiClient.get('/ads/saved-ads', { params }).then((r) => r.data),
     contact: (id, payload) => apiClient.post(`/ads/${id}/contact`, payload).then((r) => r.data),
     report: (id, payload) => apiClient.post(`/ads/${id}/report`, payload).then((r) => r.data),

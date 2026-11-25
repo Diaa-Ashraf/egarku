@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Helpers\StorageUrlHelper;
 use App\Http\Resources\Public\AdDetailResource;
 use App\Interfaces\AdRepositoryInterface;
 use App\Interfaces\Services\AdServiceInterface;
@@ -15,11 +14,15 @@ use App\Models\ContactLog;
 use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
 use App\Support\CacheVersion;
+use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class AdService implements AdServiceInterface
 {
+    use AppliesSmartAdFilters;
+
     public function __construct(
         private AdRepositoryInterface $adRepository
     ) {}
@@ -308,6 +311,8 @@ class AdService implements AdServiceInterface
     // حفظ / إلغاء حفظ الإعلان
     public function toggleSave(int $adId, int $userId): array
     {
+        Ad::query()->select(['id'])->findOrFail($adId);
+
         $exists = DB::table('saved_ads')
             ->where('user_id', $userId)
             ->where('ad_id', $adId)
@@ -319,6 +324,8 @@ class AdService implements AdServiceInterface
                 ->where('ad_id', $adId)
                 ->delete();
 
+            Cache::forget("user:{$userId}:saved_ids");
+
             return ['saved' => false, 'message' => 'تم الحذف من المفضلة'];
         }
 
@@ -329,45 +336,45 @@ class AdService implements AdServiceInterface
             'updated_at' => now(),
         ]);
 
+        Cache::forget("user:{$userId}:saved_ids");
+
         return ['saved' => true, 'message' => 'تم الحفظ في المفضلة'];
     }
 
-    // الإعلانات المحفوظة — JOIN بدل eager loading
+    // معرّفات الإعلانات المحفوظة للمستخدم (مخزنة في كاش خاص بالمستخدم)
+    public function getSavedIds(int $userId): array
+    {
+        return Cache::remember(
+            "user:{$userId}:saved_ids",
+            300,
+            static fn (): array => DB::table('saved_ads')
+                ->join('ads', 'saved_ads.ad_id', '=', 'ads.id')
+                ->where('saved_ads.user_id', $userId)
+                ->whereNull('ads.deleted_at')
+                ->pluck('saved_ads.ad_id')
+                ->map(static fn ($id): int => (int) $id)
+                ->values()
+                ->all()
+        );
+    }
+
+    // الإعلانات المحفوظة — JOIN مع كامل مواصفات الكارت
     public function getSaved(int $userId): object
     {
-        $result = DB::table('saved_ads')
-            ->join('ads', 'saved_ads.ad_id', '=', 'ads.id')
-            ->join('areas', 'ads.area_id', '=', 'areas.id')
-            ->join('cities', 'areas.city_id', '=', 'cities.id')
-            ->join('marketplaces', 'ads.marketplace_id', '=', 'marketplaces.id')
-            ->leftJoin('ad_images', function ($join) {
-                $join->on('ad_images.ad_id', '=', 'ads.id')
-                    ->where('ad_images.is_main', true);
+        $result = $this->baseAdCardQuery(withCategory: true, withMarketplace: true)
+            ->join('saved_ads', function ($join) use ($userId): void {
+                $join->on('saved_ads.ad_id', '=', 'ads.id')
+                    ->where('saved_ads.user_id', '=', $userId);
             })
-            ->where('saved_ads.user_id', $userId)
-            ->whereIn('ads.status', ['active', 'pending'])
-            ->whereNull('ads.deleted_at')
-            ->select([
-                'ads.id',
-                'ads.title',
-                'ads.price',
-                'ads.price_unit',
-                'ads.is_featured',
-                'ads.created_at',
-                'areas.name as area_name',
-                'cities.name as city_name',
-                'marketplaces.slug as marketplace_slug',
-                'ad_images.path as main_image',
-                'saved_ads.created_at as saved_at',
-            ])
+            ->addSelect('saved_ads.created_at as saved_at')
             ->orderByDesc('saved_ads.created_at')
-            ->paginate(20);
+            ->paginate(12);
 
-        // تحويل صور الإعلانات
         collect($result->items())->transform(function ($item) {
-            $item->main_image = StorageUrlHelper::url($item->main_image);
+            $normalized = $this->normalizeAdCardItem($item);
+            $normalized->is_saved = true;
 
-            return $item;
+            return $normalized;
         });
 
         return $result;

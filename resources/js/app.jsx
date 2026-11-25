@@ -90,6 +90,7 @@ function App() {
                                 <Route path="/contracts" element={<ContractsPage />} />
                                 <Route path="/coming-soon" element={<Phase2WaitlistPage />} />
                                 <Route path="/profile" element={<ClientProfilePage />} />
+                                <Route path="/saved" element={<ClientProfilePage defaultTab="saved" />} />
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />
                                 <Route path="/login" element={<LoginPage />} />
                                 <Route path="/register" element={<RegisterPage />} />

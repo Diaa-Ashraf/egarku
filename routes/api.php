@@ -62,6 +62,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthUserController::class, 'me']);
     });
     Route::post('/ads', [AdController::class, 'store']);
+    Route::get('/ads/saved-ids', [AdController::class, 'savedIds']);
     Route::get('/ads/saved-ads', [AdController::class, 'savedAds']);
     Route::post('/ads/{id}/contact', [AdController::class, 'contact']);
     Route::post('/ads/{id}/save', [AdController::class, 'save']);

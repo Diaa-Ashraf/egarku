@@ -115,13 +115,14 @@ function buildSpecs(ad) {
     return specs.slice(0, 3);
 }
 
-export default function AdCard({ ad, index = 0, viewMode = 'grid' }) {
+export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave }) {
     const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
-    const { user } = useAuth();
-    const [saved, setSaved] = useState(Boolean(ad?.is_saved));
+    const { user, isAdSaved, setAdSavedState } = useAuth();
     const [saving, setSaving] = useState(false);
     const [avatarError, setAvatarError] = useState(false);
+
+    const saved = Boolean(user ? isAdSaved(ad?.id) : ad?.is_saved);
 
     const imageSrc = ad?.main_image || ad?.image || '/images/placeholder-unit.jpg';
     const priceLabel = Number(ad?.price || 0).toLocaleString('ar-EG');
@@ -155,7 +156,11 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid' }) {
         setSaving(true);
         try {
             const res = await adsApi.toggleSave(ad.id);
-            setSaved(Boolean(res?.data?.saved ?? !saved));
+            const nextSaved = Boolean(res?.data?.saved ?? !saved);
+            setAdSavedState(ad.id, nextSaved);
+            if (typeof onToggleSave === 'function') {
+                onToggleSave(ad.id, nextSaved);
+            }
         } catch {
             // Ignore transient error
         } finally {

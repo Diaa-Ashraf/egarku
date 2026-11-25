@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
     Building2,
     ChevronDown,
+    Heart,
     KeyRound,
     LayoutDashboard,
     LogIn,
@@ -22,7 +23,7 @@ import AiChatWidget from '../components/ai/AiChatWidget';
 
 export default function MainLayout() {
     const { marketplaces, isFeatureLive } = useAppConfig();
-    const { user, logout } = useAuth();
+    const { user, logout, savedIds } = useAuth();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [marketsOpen, setMarketsOpen] = useState(false);
 
@@ -158,6 +159,19 @@ export default function MainLayout() {
                         {user ? (
                             <div className="hidden items-center gap-2 sm:flex">
                                 <Link
+                                    to="/saved"
+                                    aria-label="المفضلة"
+                                    className="relative inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-300 hover:text-rose-600"
+                                >
+                                    <Heart className={`h-3.5 w-3.5 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
+                                    <span>المفضلة</span>
+                                    {savedIds.length > 0 && (
+                                        <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-extrabold text-white tabular-nums">
+                                            {savedIds.length}
+                                        </span>
+                                    )}
+                                </Link>
+                                <Link
                                     to="/dashboard"
                                     className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
                                 >
@@ -226,6 +240,15 @@ export default function MainLayout() {
                                     <>
                                         <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
                                             لوحة المعلن
+                                        </Link>
+                                        <Link to="/saved" onClick={() => setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-semibold text-zinc-700">
+                                            <Heart className={`h-4 w-4 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
+                                            <span>المفضلة</span>
+                                            {savedIds.length > 0 && (
+                                                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
+                                                    {savedIds.length}
+                                                </span>
+                                            )}
                                         </Link>
                                         <Link to="/profile" onClick={() => setMobileOpen(false)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-center text-sm font-semibold">
                                             حسابي ({user.name})

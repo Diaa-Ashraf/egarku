@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getAuthToken, setAuthToken } from '../api/client';
+import { adsApi } from '../api/modules/adsApi';
 import { authApi } from '../api/modules/authApi';
 
 const AuthContext = createContext(null);
@@ -7,30 +8,56 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(Boolean(getAuthToken()));
+    const [savedIds, setSavedIds] = useState([]);
+
+    const refreshSavedIds = useCallback(async () => {
+        if (!getAuthToken()) {
+            setSavedIds([]);
+            return [];
+        }
+        try {
+            const res = await adsApi.savedIds();
+            const ids = Array.isArray(res?.data?.ids) ? res.data.ids.map(Number) : [];
+            setSavedIds(ids);
+            return ids;
+        } catch {
+            setSavedIds([]);
+            return [];
+        }
+    }, []);
 
     const refreshMe = useCallback(async () => {
         if (!getAuthToken()) {
             setUser(null);
+            setSavedIds([]);
             setLoading(false);
             return null;
         }
         try {
             const res = await authApi.me();
-            setUser(res?.data || null);
-            return res?.data || null;
+            const currentUser = res?.data || null;
+            setUser(currentUser);
+            if (currentUser) {
+                refreshSavedIds();
+            } else {
+                setSavedIds([]);
+            }
+            return currentUser;
         } catch {
             setAuthToken(null);
             setUser(null);
+            setSavedIds([]);
             return null;
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [refreshSavedIds]);
 
     useEffect(() => {
         refreshMe();
         const onUnauthorized = () => {
             setUser(null);
+            setSavedIds([]);
         };
         window.addEventListener('ejarku:unauthorized', onUnauthorized);
         return () => window.removeEventListener('ejarku:unauthorized', onUnauthorized);
@@ -38,23 +65,64 @@ export function AuthProvider({ children }) {
 
     const login = async (payload) => {
         const res = await authApi.login(payload);
-        setUser(res?.data?.user || null);
+        const loggedUser = res?.data?.user || null;
+        setUser(loggedUser);
+        if (loggedUser) {
+            refreshSavedIds();
+        }
         return res;
     };
 
     const register = async (payload) => {
         const res = await authApi.register(payload);
-        setUser(res?.data?.user || null);
+        const registeredUser = res?.data?.user || null;
+        setUser(registeredUser);
+        if (registeredUser) {
+            refreshSavedIds();
+        }
         return res;
     };
 
     const logout = async () => {
         await authApi.logout();
         setUser(null);
+        setSavedIds([]);
     };
 
+    const setAdSavedState = useCallback((adId, isSaved) => {
+        const numericId = Number(adId);
+        if (!Number.isFinite(numericId)) return;
+        setSavedIds((prev) => {
+            const exists = prev.includes(numericId);
+            if (isSaved && !exists) return [numericId, ...prev];
+            if (!isSaved && exists) return prev.filter((item) => item !== numericId);
+            return prev;
+        });
+    }, []);
+
+    const isAdSaved = useCallback(
+        (adId) => {
+            const numericId = Number(adId);
+            return Number.isFinite(numericId) && savedIds.includes(numericId);
+        },
+        [savedIds]
+    );
+
     return (
-        <AuthContext.Provider value={{ user, loading, login, register, logout, refreshMe }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                loading,
+                login,
+                register,
+                logout,
+                refreshMe,
+                savedIds,
+                isAdSaved,
+                setAdSavedState,
+                refreshSavedIds,
+            }}
+        >
             {children}
         </AuthContext.Provider>
     );

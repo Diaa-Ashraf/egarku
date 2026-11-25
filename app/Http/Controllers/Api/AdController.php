@@ -99,7 +99,15 @@ class AdController extends Controller
         return $this->success($result);
     }
 
-    // GET /api/saved-ads
+    // GET /api/ads/saved-ids
+    public function savedIds(): JsonResponse
+    {
+        $ids = $this->adService->getSavedIds((int) auth()->id());
+
+        return $this->success(['ids' => $ids]);
+    }
+
+    // GET /api/ads/saved-ads
     public function savedAds(): JsonResponse
     {
         $ads = $this->adService->getSaved((int) auth()->id());

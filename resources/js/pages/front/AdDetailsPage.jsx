@@ -44,7 +44,7 @@ const UNIT_LABELS = {
 
 export default function AdDetailsPage() {
     const { id } = useParams();
-    const { user } = useAuth();
+    const { user, isAdSaved, setAdSavedState } = useAuth();
     const [ad, setAd] = useState(null);
     const [similar, setSimilar] = useState([]);
     const [isSaved, setIsSaved] = useState(false);
@@ -79,7 +79,8 @@ export default function AdDetailsPage() {
                 const adItem = payload?.ad || (payload?.id ? payload : null);
                 setAd(adItem);
                 setSimilar(Array.isArray(payload?.similar) ? payload.similar : []);
-                setIsSaved(Boolean(payload?.is_saved));
+                const savedFromServer = Boolean(payload?.is_saved);
+                setIsSaved(savedFromServer || isAdSaved(adItem?.id ?? id));
             })
             .catch(() => {
                 if (mounted) {
@@ -103,7 +104,9 @@ export default function AdDetailsPage() {
         }
         try {
             const res = await adsApi.toggleSave(id);
-            setIsSaved(Boolean(res?.data?.saved ?? !isSaved));
+            const nextSaved = Boolean(res?.data?.saved ?? !isSaved);
+            setIsSaved(nextSaved);
+            setAdSavedState(Number(ad?.id ?? id), nextSaved);
         } catch {
             setFeedback('تعذر تحديث حالة المفضلة.');
         }
