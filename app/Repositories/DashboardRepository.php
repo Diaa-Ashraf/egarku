@@ -33,15 +33,39 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->select(['ads_count', 'featured_count'])
             ->first();
 
+        $clickStats = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->selectRaw('
+                SUM(CASE WHEN contact_logs.contact_type = "whatsapp" THEN 1 ELSE 0 END) as whatsapp_clicks,
+                SUM(CASE WHEN contact_logs.contact_type = "phone"    THEN 1 ELSE 0 END) as phone_clicks,
+                SUM(CASE WHEN contact_logs.contact_type = "inquiry"  THEN 1 ELSE 0 END) as inquiries_count
+            ')
+            ->first();
+
         return [
             'ads' => $adStats,
             'usage' => $usage,
+            'clicks' => [
+                'whatsapp_clicks' => (int) ($clickStats?->whatsapp_clicks ?? 0),
+                'phone_clicks' => (int) ($clickStats?->phone_clicks ?? 0),
+                'inquiries_count' => (int) ($clickStats?->inquiries_count ?? 0),
+            ],
         ];
     }
 
     // إعلاناتي — JOIN بدل eager loading
     public function getMyAds(int $userId): object
     {
+        $clickStatsSub = DB::table('contact_logs')
+            ->selectRaw('
+                ad_id,
+                SUM(CASE WHEN contact_type = "whatsapp" THEN 1 ELSE 0 END) as whatsapp_clicks,
+                SUM(CASE WHEN contact_type = "phone"    THEN 1 ELSE 0 END) as phone_clicks
+            ')
+            ->groupBy('ad_id');
+
         $result = DB::table('ads')
             ->join('areas', 'ads.area_id', '=', 'areas.id')
             ->join('cities', 'areas.city_id', '=', 'cities.id')
@@ -49,6 +73,9 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->leftJoin('ad_images', function ($join) {
                 $join->on('ad_images.ad_id', '=', 'ads.id')
                     ->where('ad_images.is_main', true);
+            })
+            ->leftJoinSub($clickStatsSub, 'click_stats', function ($join) {
+                $join->on('click_stats.ad_id', '=', 'ads.id');
             })
             ->where('ads.user_id', $userId)
             ->whereNull('ads.deleted_at')
@@ -78,6 +105,8 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'cities.name as city_name',
                 'categories.name as category_name',
                 'ad_images.path as main_image',
+                DB::raw('COALESCE(click_stats.whatsapp_clicks, 0) as whatsapp_clicks'),
+                DB::raw('COALESCE(click_stats.phone_clicks, 0) as phone_clicks'),
             ])
             ->orderByDesc('ads.created_at')
             ->paginate(15);

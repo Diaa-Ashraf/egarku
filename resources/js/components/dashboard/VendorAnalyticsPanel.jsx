@@ -73,26 +73,25 @@ export default function VendorAnalyticsPanel() {
                     <BarChart3 className="h-5 w-5 text-[#E68A2E]" />
                     <span>توزيع التواصل حسب القناة</span>
                 </h2>
-                {data.contacts_by_type.length === 0 ? (
-                    <p className="mt-3 text-xs font-semibold text-zinc-500">لا توجد تفاعلات مسجلة حتى الآن.</p>
-                ) : (
-                    <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        {data.contacts_by_type.map((item, idx) => (
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {['whatsapp', 'phone', 'inquiry'].map((channel, idx) => {
+                        const found = data.contacts_by_type.find((item) => item.contact_type === channel);
+                        return (
                             <motion.div
-                                key={item.contact_type || idx}
+                                key={channel}
                                 initial={reduceMotion ? false : { opacity: 0, y: 8 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{ duration: 0.2, delay: reduceMotion ? 0 : idx * 0.04 }}
                                 className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4"
                             >
                                 <p className="text-xs font-bold text-zinc-500">
-                                    {CONTACT_TYPE_LABELS[item.contact_type] || item.contact_type}
+                                    {CONTACT_TYPE_LABELS[channel] || channel}
                                 </p>
-                                <p className="mt-1.5 text-2xl font-extrabold text-[#19326A] tabular-nums">{item.count ?? 0}</p>
+                                <p className="mt-1.5 text-2xl font-extrabold text-[#19326A] tabular-nums">{found?.count ?? 0}</p>
                             </motion.div>
-                        ))}
-                    </div>
-                )}
+                        );
+                    })}
+                </div>
             </div>
 
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6">

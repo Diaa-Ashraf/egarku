@@ -13,6 +13,8 @@ import {
     ShieldCheck,
 } from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
+import { adsApi } from '../../api/modules/adsApi';
+import { useAuth } from '../../contexts/AuthContext';
 
 const UNIT_LABELS = {
     daily: 'يوم',
@@ -30,6 +32,7 @@ const AVAILABILITY_LABELS = {
 export default function PublicUnitSharePage() {
     const { shareSlug } = useParams();
     const [searchParams] = useSearchParams();
+    const { user } = useAuth();
     const reduceMotion = useReducedMotion();
     const [payload, setPayload] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -103,6 +106,16 @@ export default function PublicUnitSharePage() {
     const contactPhone = contact.phone || vendor.work_phone || unit.user?.phone || '';
     const rawWhatsapp = contact.whatsapp || vendor.whatsapp || contactPhone;
     const cleanWa = String(rawWhatsapp || '').replace(/[^\d]/g, '');
+    const waText = `مرحباً، أستفسر عن إعلان "${unit.title}" عبر منصة إيجاركو:\n${window.location.href}`;
+    const whatsappHref = cleanWa
+        ? `https://wa.me/${cleanWa.startsWith('0') ? `2${cleanWa}` : cleanWa}?text=${encodeURIComponent(waText)}`
+        : null;
+
+    const trackShareContact = (type) => {
+        if (user && unit?.id) {
+            adsApi.contact(unit.id, { type }).catch(() => {});
+        }
+    };
 
     return (
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
@@ -193,15 +206,17 @@ export default function PublicUnitSharePage() {
                             {contactPhone && (
                                 <a
                                     href={`tel:${contactPhone}`}
+                                    onClick={() => trackShareContact('phone')}
                                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
                                 >
                                     <Phone className="h-3.5 w-3.5" />
                                     <span>اتصال</span>
                                 </a>
                             )}
-                            {cleanWa && (
+                            {whatsappHref && (
                                 <a
-                                    href={`https://wa.me/${cleanWa.startsWith('0') ? `2${cleanWa}` : cleanWa}`}
+                                    href={whatsappHref}
+                                    onClick={() => trackShareContact('whatsapp')}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700"

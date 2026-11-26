@@ -419,7 +419,7 @@ export default function VendorDashboardPage() {
                                           : 'حساب معلن / شركة عقارية: أدر عملاءك من نظام الـ CRM وتابع وحداتك الجاهزة للأفراد والشركات B2B.'}
                                 </p>
                             </div>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
                                     <p className="text-xs text-zinc-500">إجمالي الإعلانات</p>
                                     <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
@@ -429,8 +429,16 @@ export default function VendorDashboardPage() {
                                     <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.ads?.total_views ?? stats?.total_views ?? 0}</p>
                                 </div>
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">عملاء التواصل (CRM)</p>
+                                    <p className="text-xs text-zinc-500">إجمالي التواصل</p>
                                     <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.ads?.total_contacts ?? stats?.total_contacts ?? 0}</p>
+                                </div>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <p className="text-xs text-zinc-500">كليكات الواتساب</p>
+                                    <p className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">{stats?.clicks?.whatsapp_clicks ?? 0}</p>
+                                </div>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <p className="text-xs text-zinc-500">كليكات الهاتف</p>
+                                    <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.clicks?.phone_clicks ?? 0}</p>
                                 </div>
                             </div>
                         </div>
@@ -458,7 +466,7 @@ export default function VendorDashboardPage() {
                                         <div className="min-w-0">
                                             <p className="font-bold text-[#18181B]">{ad.title}</p>
                                             <p className="text-xs text-zinc-500 tabular-nums">
-                                                المشاهدات: {ad.views_count ?? 0} | التواصل: {ad.contacts_count ?? 0}
+                                                المشاهدات: {ad.views_count ?? 0} | التواصل: {ad.contacts_count ?? 0} | واتساب: {ad.whatsapp_clicks ?? 0} | هاتف: {ad.phone_clicks ?? 0}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">

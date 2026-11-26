@@ -214,9 +214,17 @@ export default function AdDetailsPage() {
         e.currentTarget.src = '/images/placeholder-unit.jpg';
     };
 
+    const shareUrl = ad?.share_slug ? `${window.location.origin}/u/${ad.share_slug}` : window.location.href;
+    const waText = `مرحباً، أستفسر عن إعلان "${ad.title}" عبر منصة إيجاركو:\n${shareUrl}`;
     const whatsappHref = contactData.whatsapp
-        ? `https://wa.me/${String(contactData.whatsapp).replace(/\D+/g, '').replace(/^01/, '201')}`
+        ? `https://wa.me/${String(contactData.whatsapp).replace(/\D+/g, '').replace(/^01/, '201')}?text=${encodeURIComponent(waText)}`
         : null;
+
+    const handleWhatsappClick = () => {
+        if (user) {
+            adsApi.contact(id, { type: 'whatsapp' }).catch(() => {});
+        }
+    };
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -494,6 +502,7 @@ export default function AdDetailsPage() {
                                 {whatsappHref && (
                                     <a
                                         href={whatsappHref}
+                                        onClick={handleWhatsappClick}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[#0F766E] text-xs font-bold text-[#0F766E] transition hover:bg-[#0F766E]/10"
