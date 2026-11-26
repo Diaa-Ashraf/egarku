@@ -253,8 +253,9 @@ class RoomRentalService
             ->where('applicant_id', $userId)
             ->with([
                 'roomListing:id,ad_id,room_type,monthly_rent,deposit_amount',
-                'ad:id,title,slug',
+                'ad:id,title,share_slug',
                 'contract:id,contract_number,status',
+                'contract.payments:id,contract_id,amount,due_date,status',
             ])
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -266,8 +267,8 @@ class RoomRentalService
             ->whereHas('roomListing', static fn ($q) => $q->where('host_user_id', $hostUserId))
             ->with([
                 'roomListing:id,ad_id,room_type,monthly_rent',
-                'ad:id,title,slug',
-                'applicant:id,name,is_verified',
+                'ad:id,title,share_slug',
+                'applicant:id,name,avatar',
                 'applicant.creditProfile:id,user_id,score,tier,on_time_payments_count,late_payments_count',
                 'contract:id,contract_number,status',
             ]);

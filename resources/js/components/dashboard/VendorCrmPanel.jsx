@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { Calendar, CheckCircle2, MessageCircle, Phone, Search, Users } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Calendar, CheckCircle2, MessageCircle, Phone, Search, ShieldCheck, Users } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
+import TenantTrustModal from './TenantTrustModal';
 
 const LEAD_STAGES = [
     { value: 'all', label: 'الكل', badge: 'bg-zinc-100 text-zinc-700' },
@@ -34,6 +35,7 @@ export default function VendorCrmPanel({ myAds = [] }) {
     const [drafts, setDrafts] = useState({});
     const [savingId, setSavingId] = useState(null);
     const [feedback, setFeedback] = useState('');
+    const [trustTarget, setTrustTarget] = useState(null);
 
     const fetchLeads = useCallback(async () => {
         setLoading(true);
@@ -238,6 +240,16 @@ export default function VendorCrmPanel({ myAds = [] }) {
                                     </div>
 
                                     <div className="flex flex-wrap items-center gap-2">
+                                        {lead.user_id && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setTrustTarget({ id: lead.user_id, name: lead.user_name })}
+                                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#EEF2FA]/60 px-3 py-1.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                                            >
+                                                <ShieldCheck className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                                <span>ملف الثقة</span>
+                                            </button>
+                                        )}
                                         {lead.user_phone && (
                                             <a
                                                 href={`tel:${lead.user_phone}`}
@@ -325,6 +337,16 @@ export default function VendorCrmPanel({ myAds = [] }) {
                     })}
                 </div>
             )}
+
+            <AnimatePresence>
+                {trustTarget && (
+                    <TenantTrustModal
+                        userId={trustTarget.id}
+                        userName={trustTarget.name}
+                        onClose={() => setTrustTarget(null)}
+                    />
+                )}
+            </AnimatePresence>
         </div>
     );
 }

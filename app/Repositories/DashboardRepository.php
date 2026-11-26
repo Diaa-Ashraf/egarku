@@ -136,6 +136,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->whereNull('ads.deleted_at')
             ->select([
                 'contact_logs.id',
+                'contact_logs.user_id',
                 'contact_logs.contact_type',
                 'contact_logs.message',
                 'contact_logs.wants_whatsapp_reply',
@@ -189,6 +190,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->whereNull('ads.deleted_at')
             ->select([
                 'contact_logs.id',
+                'contact_logs.user_id',
                 'contact_logs.contact_type',
                 'contact_logs.message',
                 'contact_logs.wants_whatsapp_reply',
@@ -273,6 +275,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->where('contact_logs.id', $leadId)
             ->select([
                 'contact_logs.id',
+                'contact_logs.user_id',
                 'contact_logs.contact_type',
                 'contact_logs.message',
                 'contact_logs.wants_whatsapp_reply',

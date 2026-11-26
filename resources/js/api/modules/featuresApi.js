@@ -12,6 +12,8 @@ export const featuresApi = {
         apiClient.post(`/dashboard/rooms/applications/${id}/accept`, { host_notes }).then((r) => r.data),
     rejectRoomApplication: (id, host_notes = '') =>
         apiClient.post(`/dashboard/rooms/applications/${id}/reject`, { host_notes }).then((r) => r.data),
+    payRoomPayment: (paymentId, method = 'paymob') =>
+        apiClient.post(`/rooms/payments/${paymentId}/pay`, { method }).then((r) => r.data),
 
     // Smart Matching
     getMatchProfiles: () => apiClient.get('/matching/profiles').then((r) => r.data),
@@ -39,5 +41,6 @@ export const featuresApi = {
     createB2bRequest: (payload) => apiClient.post('/b2b/requests', payload).then((r) => r.data),
     getB2bRequests: (accountId) => apiClient.get(`/b2b/accounts/${accountId}/requests`).then((r) => r.data),
     getB2bInvoices: (accountId) => apiClient.get(`/b2b/accounts/${accountId}/invoices`).then((r) => r.data),
+    getB2bInvoice: (invoiceId) => apiClient.get(`/b2b/invoices/${invoiceId}`).then((r) => r.data),
     payB2bInvoice: (invoiceId, method) => apiClient.post(`/b2b/invoices/${invoiceId}/pay`, { method }).then((r) => r.data),
 };

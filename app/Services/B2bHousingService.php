@@ -127,7 +127,7 @@ class B2bHousingService
 
         return CorporateHousingRequest::query()
             ->where('corporate_account_id', $accountId)
-            ->with(['city:id,name', 'area:id,name', 'allocations.ad:id,title,slug'])
+            ->with(['city:id,name', 'area:id,name', 'allocations.ad:id,title,share_slug'])
             ->orderByDesc('id')
             ->paginate($perPage);
     }
@@ -205,7 +205,7 @@ class B2bHousingService
                 ],
             ]);
 
-            return $allocation->fresh(['ad:id,title,slug', 'contract:id,contract_number,contract_type,status']);
+            return $allocation->fresh(['ad:id,title,share_slug', 'contract:id,contract_number,contract_type,status']);
         });
     }
 
