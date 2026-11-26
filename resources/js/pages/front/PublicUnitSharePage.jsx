@@ -6,6 +6,9 @@ import {
     BadgeCheck,
     Bath,
     BedDouble,
+    Check,
+    Copy,
+    Eye,
     MapPin,
     Maximize2,
     MessageCircle,
@@ -32,23 +35,30 @@ const AVAILABILITY_LABELS = {
 export default function PublicUnitSharePage() {
     const { shareSlug } = useParams();
     const [searchParams] = useSearchParams();
+    const src = searchParams.get('src') || searchParams.get('utm_source') || '';
     const { user } = useAuth();
     const reduceMotion = useReducedMotion();
     const [payload, setPayload] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [activeImgIndex, setActiveImgIndex] = useState(0);
+    const [copiedLink, setCopiedLink] = useState(false);
 
     useEffect(() => {
         let active = true;
         setLoading(true);
         setError('');
-        const src = searchParams.get('src') || searchParams.get('utm_source') || undefined;
+        setActiveImgIndex(0);
 
         publicApi
             .getPublicUnit(shareSlug, src ? { src } : {})
             .then((res) => {
                 if (!active) return;
-                setPayload(res?.data || null);
+                const data = res?.data || null;
+                setPayload(data);
+                const imgs = data?.ad?.images || data?.images || [];
+                const idx = Array.isArray(imgs) ? imgs.findIndex((img) => img.is_main) : -1;
+                setActiveImgIndex(idx >= 0 ? idx : 0);
             })
             .catch((err) => {
                 if (!active) return;
@@ -62,7 +72,7 @@ export default function PublicUnitSharePage() {
         return () => {
             active = false;
         };
-    }, [shareSlug, searchParams]);
+    }, [shareSlug, src]);
 
     const unit = payload?.ad || (payload?.id ? payload : null);
 
@@ -91,24 +101,42 @@ export default function PublicUnitSharePage() {
         );
     }
 
-    const mainImgObj = Array.isArray(unit.images) ? unit.images.find((img) => img.is_main) || unit.images[0] : null;
-    const imageSrc = unit.main_image || mainImgObj?.url || mainImgObj?.path || '/images/placeholder-unit.jpg';
+    const images = Array.isArray(unit.images) ? unit.images : [];
+    const mainIdx = images.findIndex((img) => img.is_main);
+    const defaultImgIdx = mainIdx >= 0 ? mainIdx : 0;
+    const resolvedIdx = activeImgIndex < images.length ? activeImgIndex : defaultImgIdx;
+    const activeImgObj = images[resolvedIdx] || images[defaultImgIdx] || null;
+    const imageSrc = activeImgObj?.url || activeImgObj?.path || unit.main_image || '/images/placeholder-unit.jpg';
 
     const availabilityKey = payload?.availability?.status || unit.availability_status || 'available';
     const availability = AVAILABILITY_LABELS[availabilityKey] || AVAILABILITY_LABELS.available;
     const contact = payload?.owner_contact || {};
     const vendor = unit.vendor || unit.vendor_profile || {};
-    const displayName = contact.name || vendor.display_name || unit.vendor_name || unit.user?.name || 'معلن إيجاركو';
+    const displayName = contact.display_name || contact.name || vendor.display_name || unit.vendor_name || unit.user?.name || 'معلن إيجاركو';
     const isVerified = Boolean(contact.is_verified ?? vendor.is_verified);
     const isDirectOwner = Boolean(
-        contact.is_direct_owner ?? unit.ownership_verified ?? vendor.is_direct_owner_verified
+        contact.is_direct_owner_verified ?? contact.is_direct_owner ?? unit.ownership_verified ?? vendor.is_direct_owner_verified
     );
+    const otherOwnerAds = Array.isArray(payload?.other_owner_ads) ? payload.other_owner_ads : [];
+
+    const handleCopyLink = () => {
+        const shareUrl = payload?.share_url || window.location.href;
+        if (!navigator.clipboard?.writeText) return;
+        navigator.clipboard
+            .writeText(shareUrl)
+            .then(() => {
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2000);
+            })
+            .catch(() => {});
+    };
     const contactPhone = contact.phone || vendor.work_phone || unit.user?.phone || '';
     const rawWhatsapp = contact.whatsapp || vendor.whatsapp || contactPhone;
     const cleanWa = String(rawWhatsapp || '').replace(/[^\d]/g, '');
+    const waDigits = /^01\d{9}$/.test(cleanWa) ? `2${cleanWa}` : cleanWa;
     const waText = `مرحباً، أستفسر عن إعلان "${unit.title}" عبر منصة إيجاركو:\n${window.location.href}`;
-    const whatsappHref = cleanWa
-        ? `https://wa.me/${cleanWa.startsWith('0') ? `2${cleanWa}` : cleanWa}?text=${encodeURIComponent(waText)}`
+    const whatsappHref = waDigits
+        ? `https://wa.me/${waDigits}?text=${encodeURIComponent(waText)}`
         : null;
 
     const trackShareContact = (type) => {
@@ -129,6 +157,8 @@ export default function PublicUnitSharePage() {
                     <img
                         src={imageSrc}
                         alt={unit.title}
+                        decoding="async"
+                        fetchPriority="high"
                         onError={(e) => {
                             e.currentTarget.onerror = null;
                             e.currentTarget.src = '/images/placeholder-unit.jpg';
@@ -140,10 +170,43 @@ export default function PublicUnitSharePage() {
                     </span>
                 </div>
 
+                {images.length > 1 && (
+                    <div className="grid grid-cols-4 gap-2 border-b border-zinc-100 bg-[#F8F9FC] p-3 sm:grid-cols-6">
+                        {images.slice(0, 6).map((img, idx) => {
+                            const thumbUrl = img.url || img.path;
+                            const isActive = idx === resolvedIdx;
+                            return (
+                                <button
+                                    key={img.id || idx}
+                                    type="button"
+                                    aria-label={`عرض صورة ${idx + 1}`}
+                                    aria-pressed={isActive}
+                                    onClick={() => setActiveImgIndex(idx)}
+                                    className={`aspect-square overflow-hidden rounded-lg border-2 transition ${
+                                        isActive ? 'border-[#19326A]' : 'border-transparent opacity-80 hover:opacity-100'
+                                    }`}
+                                >
+                                    <img
+                                        src={thumbUrl}
+                                        alt={unit.title}
+                                        loading="lazy"
+                                        decoding="async"
+                                        onError={(e) => {
+                                            e.currentTarget.onerror = null;
+                                            e.currentTarget.src = '/images/placeholder-unit.jpg';
+                                        }}
+                                        className="h-full w-full object-cover"
+                                    />
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+
                 <div className="p-5 sm:p-8">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="min-w-0">
-                            <h1 className="text-xl font-extrabold text-[#18181B] sm:text-2xl">{unit.title}</h1>
+                            <h1 className="break-words text-xl font-extrabold text-[#18181B] sm:text-2xl">{unit.title}</h1>
                             <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-zinc-500">
                                 <MapPin className="h-4 w-4 shrink-0 text-[#E68A2E]" />
                                 <span>
@@ -188,6 +251,32 @@ export default function PublicUnitSharePage() {
                                 مالك مباشر موثق
                             </span>
                         )}
+                        {unit.is_furnished && (
+                            <span className="inline-flex items-center rounded-xl bg-[#EEF2FA] px-3 py-2 text-[#19326A]">
+                                مفروشة
+                            </span>
+                        )}
+                        {unit.has_parking && (
+                            <span className="inline-flex items-center rounded-xl bg-[#EEF2FA] px-3 py-2 text-[#19326A]">
+                                موقف سيارة
+                            </span>
+                        )}
+                        {unit.pets_allowed && (
+                            <span className="inline-flex items-center rounded-xl bg-[#EEF2FA] px-3 py-2 text-[#19326A]">
+                                الحيوانات مسموحة
+                            </span>
+                        )}
+                        {unit.min_rental_months ? (
+                            <span className="inline-flex items-center rounded-xl bg-[#F8F9FC] px-3 py-2">
+                                أقل مدة إيجار: {unit.min_rental_months} شهور
+                            </span>
+                        ) : null}
+                        {unit.views_count !== undefined && (
+                            <span className="inline-flex items-center gap-1 rounded-xl bg-[#F8F9FC] px-3 py-2 tabular-nums">
+                                <Eye className="h-3.5 w-3.5 text-zinc-500" />
+                                {Number(unit.views_count || 0).toLocaleString('ar-EG')} مشاهدة
+                            </span>
+                        )}
                     </div>
 
                     {unit.description && (
@@ -225,6 +314,14 @@ export default function PublicUnitSharePage() {
                                     <span>واتساب</span>
                                 </a>
                             )}
+                            <button
+                                type="button"
+                                onClick={handleCopyLink}
+                                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                            >
+                                {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                                <span>{copiedLink ? 'تم النسخ' : 'نسخ الرابط'}</span>
+                            </button>
                             {unit.id && (
                                 <Link
                                     to={`/ads/${unit.id}`}
@@ -238,6 +335,40 @@ export default function PublicUnitSharePage() {
                     </div>
                 </div>
             </motion.div>
+
+            {otherOwnerAds.length > 0 && (
+                <section className="mt-8">
+                    <h2 className="text-base font-extrabold text-[#19326A]">وحدات أخرى متاحة للمالك</h2>
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                        {otherOwnerAds.map((other) => (
+                            <Link
+                                key={other.id}
+                                to={other.share_slug ? `/u/${other.share_slug}` : `/ads/${other.id}`}
+                                className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white transition hover:border-[#19326A]"
+                            >
+                                <div className="aspect-[4/3] w-full bg-zinc-100">
+                                    <img
+                                        src={other.main_image || '/images/placeholder-unit.jpg'}
+                                        alt={other.title}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="h-full w-full object-cover"
+                                    />
+                                </div>
+                                <div className="p-3">
+                                    <p className="truncate text-xs font-extrabold text-[#18181B]">{other.title}</p>
+                                    <p className="mt-1 truncate text-[11px] font-semibold text-zinc-500">
+                                        {[other.city_name, other.area_name].filter(Boolean).join(' - ')}
+                                    </p>
+                                    <p className="mt-1.5 text-sm font-black text-[#19326A] tabular-nums">
+                                        {Number(other.price || 0).toLocaleString('ar-EG')} ج.م
+                                    </p>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+                </section>
+            )}
         </div>
     );
 }

@@ -8,6 +8,7 @@ import {
     Bot,
     CheckCircle2,
     Copy,
+    ExternalLink,
     LayoutDashboard,
     Megaphone,
     MessageSquare,
@@ -54,6 +55,8 @@ export default function VendorDashboardPage() {
     const [selectedAdId, setSelectedAdId] = useState('');
     const [matchingTenants, setMatchingTenants] = useState([]);
     const [shareKit, setShareKit] = useState(null);
+    const [shareKitLoadingId, setShareKitLoadingId] = useState(null);
+    const [shareKitFeedback, setShareKitFeedback] = useState('');
     const [editingAd, setEditingAd] = useState(null);
     const [roomTrustTarget, setRoomTrustTarget] = useState(null);
     const [roomForm, setRoomForm] = useState({
@@ -130,12 +133,33 @@ export default function VendorDashboardPage() {
     };
 
     const openShareKit = async (adId) => {
+        setShareKitLoadingId(adId);
+        setShareKitFeedback('');
         try {
             const res = await dashboardApi.getShareKit(adId);
             setShareKit(res?.data || null);
         } catch {
             setMsg('تعذر تحميل أدوات المشاركة.');
+        } finally {
+            setShareKitLoadingId(null);
         }
+    };
+
+    const copyText = (text, successMsg) => {
+        if (!text) return;
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(text).then(
+                () => {
+                    setShareKitFeedback(successMsg);
+                    setMsg(successMsg);
+                },
+                () => {
+                    setShareKitFeedback('تعذر النسخ التلقائي، يرجى النسخ يدوياً.');
+                }
+            );
+            return;
+        }
+        setShareKitFeedback('المتصفح لا يدعم النسخ التلقائي.');
     };
 
     const handleDeleteAd = async (adId) => {
@@ -256,10 +280,15 @@ export default function VendorDashboardPage() {
         }
     };
 
+    const closeShareKit = () => {
+        setShareKit(null);
+        setShareKitFeedback('');
+    };
+
     useEffect(() => {
         if (!shareKit) return undefined;
         const onKeyDown = (e) => {
-            if (e.key === 'Escape') setShareKit(null);
+            if (e.key === 'Escape') closeShareKit();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
@@ -490,11 +519,12 @@ export default function VendorDashboardPage() {
                                             </button>
                                             <button
                                                 type="button"
+                                                disabled={shareKitLoadingId === ad.id}
                                                 onClick={() => openShareKit(ad.id)}
-                                                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white"
+                                                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
                                             >
                                                 <Share2 className="h-3.5 w-3.5" />
-                                                <span>رابط المشاركة</span>
+                                                <span>{shareKitLoadingId === ad.id ? 'جاري التحميل...' : 'رابط المشاركة'}</span>
                                             </button>
                                             <button
                                                 type="button"
@@ -656,17 +686,17 @@ export default function VendorDashboardPage() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setRoomTrustTarget({ id: applicantUserId, name: app.applicant?.name })}
-                                                                className="rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-bold text-[#19326A]"
+                                                                className="inline-flex min-h-[40px] items-center rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-bold text-[#19326A]"
                                                             >
                                                                 ملف الثقة
                                                             </button>
                                                         )}
                                                         {app.status === 'pending' ? (
                                                             <>
-                                                                <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="rounded-xl bg-[#19326A] px-3.5 py-2.5 text-xs font-bold text-white">
+                                                                <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-3.5 py-2 text-xs font-bold text-white">
                                                                     قبول وإصدار عقد
                                                                 </button>
-                                                                <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white">
+                                                                <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="inline-flex min-h-[40px] items-center rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white">
                                                                     رفض
                                                                 </button>
                                                             </>
@@ -890,7 +920,7 @@ export default function VendorDashboardPage() {
                         initial={reduceMotion ? false : { opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={reduceMotion ? undefined : { opacity: 0 }}
-                        onClick={() => setShareKit(null)}
+                        onClick={closeShareKit}
                         className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
                     >
                         <motion.div
@@ -899,31 +929,157 @@ export default function VendorDashboardPage() {
                             exit={reduceMotion ? undefined : { opacity: 0, y: 8 }}
                             transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                             onClick={(e) => e.stopPropagation()}
-                            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                            className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
                         >
-                            <h3 className="text-lg font-extrabold">أدوات المشاركة الاحترافية</h3>
-                            <p className="mt-2 text-xs text-zinc-500">شارك هذا الرابط في مجموعات فيسبوك وواتساب:</p>
-                            <div className="mt-2 flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-2.5 text-xs">
-                                <span className="flex-1 truncate font-bold text-[#19326A]">{shareKit.share_url}</span>
-                                <button
-                                    type="button"
-                                    aria-label="نسخ رابط المشاركة"
-                                    onClick={() => {
-                                        navigator.clipboard?.writeText(shareKit.share_url);
-                                        setMsg('تم نسخ رابط المشاركة.');
-                                    }}
-                                    className="rounded-lg bg-[#19326A] p-2.5 text-white"
-                                >
-                                    <Copy className="h-3.5 w-3.5" />
-                                </button>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setShareKit(null)}
-                                className="mt-4 w-full rounded-xl border border-[#E5E7EB] py-2.5 text-sm font-bold"
-                            >
-                                إغلاق
-                            </button>
+                            {(() => {
+                                const directUrl = shareKit.links?.direct_url || shareKit.share_url || '';
+                                const whatsappUrl = shareKit.links?.whatsapp_url || '';
+                                const facebookUrl = shareKit.links?.facebook_url || '';
+                                const whatsappCopy = shareKit.copy?.whatsapp_copy || '';
+                                const facebookCopy = shareKit.copy?.facebook_copy || '';
+                                const totals = shareKit.analytics?.totals || {};
+
+                                return (
+                                    <>
+                                        <div className="flex flex-wrap items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <h3 className="text-lg font-extrabold text-[#19326A]">أدوات المشاركة الاحترافية</h3>
+                                                {shareKit.ad?.title && (
+                                                    <p className="mt-0.5 break-words text-xs font-bold text-zinc-500">{shareKit.ad.title}</p>
+                                                )}
+                                            </div>
+                                            {directUrl && (
+                                                <a
+                                                    href={directUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                                                >
+                                                    <ExternalLink className="h-3.5 w-3.5" />
+                                                    <span>فتح الصفحة</span>
+                                                </a>
+                                            )}
+                                        </div>
+
+                                        {shareKitFeedback && (
+                                            <div
+                                                role="status"
+                                                aria-live="polite"
+                                                className="mt-3 flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-3 py-2 text-xs font-bold text-[#19326A]"
+                                            >
+                                                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                <span>{shareKitFeedback}</span>
+                                            </div>
+                                        )}
+
+                                        <div className="mt-4 space-y-2.5">
+                                            <div>
+                                                <p className="mb-1 text-xs font-bold text-zinc-600">الرابط المباشر للوحدة</p>
+                                                <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-2.5 text-xs">
+                                                    <span dir="ltr" className="min-w-0 flex-1 truncate font-bold text-[#19326A]">
+                                                        {directUrl || 'غير متوفر'}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        aria-label="نسخ الرابط المباشر"
+                                                        disabled={!directUrl}
+                                                        onClick={() => copyText(directUrl, 'تم نسخ الرابط المباشر للوحدة.')}
+                                                        className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-[#19326A] text-white transition hover:bg-[#122550] disabled:opacity-50"
+                                                    >
+                                                        <Copy className="h-4 w-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                                <button
+                                                    type="button"
+                                                    disabled={!whatsappUrl}
+                                                    onClick={() => copyText(whatsappUrl, 'تم نسخ رابط تتبع واتساب.')}
+                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:opacity-50"
+                                                >
+                                                    <Copy className="h-3.5 w-3.5 text-emerald-700" />
+                                                    <span>نسخ رابط واتساب</span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={!facebookUrl}
+                                                    onClick={() => copyText(facebookUrl, 'تم نسخ رابط تتبع فيسبوك.')}
+                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:opacity-50"
+                                                >
+                                                    <Copy className="h-3.5 w-3.5 text-[#19326A]" />
+                                                    <span>نسخ رابط فيسبوك</span>
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {whatsappCopy && (
+                                            <div className="mt-4">
+                                                <div className="mb-1 flex items-center justify-between gap-2">
+                                                    <p className="text-xs font-bold text-zinc-600">نص جاهز للنشر على واتساب</p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText(whatsappCopy, 'تم نسخ نص مشاركة واتساب.')}
+                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline"
+                                                    >
+                                                        نسخ النص
+                                                    </button>
+                                                </div>
+                                                <pre className="overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 font-sans text-xs leading-relaxed text-zinc-700">
+                                                    {whatsappCopy}
+                                                </pre>
+                                            </div>
+                                        )}
+
+                                        {facebookCopy && (
+                                            <div className="mt-3">
+                                                <div className="mb-1 flex items-center justify-between gap-2">
+                                                    <p className="text-xs font-bold text-zinc-600">نص جاهز لمنشورات فيسبوك</p>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText(facebookCopy, 'تم نسخ نص منشور فيسبوك.')}
+                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline"
+                                                    >
+                                                        نسخ النص
+                                                    </button>
+                                                </div>
+                                                <pre className="overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 font-sans text-xs leading-relaxed text-zinc-700">
+                                                    {facebookCopy}
+                                                </pre>
+                                            </div>
+                                        )}
+
+                                        <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[#F8F9FC] p-3 text-center">
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-zinc-500">مشاهدات الرابط</p>
+                                                <p className="mt-0.5 text-base font-extrabold text-[#19326A] tabular-nums">
+                                                    {totals.views_count ?? 0}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-zinc-500">كليكات واتساب</p>
+                                                <p className="mt-0.5 text-base font-extrabold text-emerald-700 tabular-nums">
+                                                    {totals.whatsapp_clicks ?? 0}
+                                                </p>
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-semibold text-zinc-500">كليكات الهاتف</p>
+                                                <p className="mt-0.5 text-base font-extrabold text-[#E68A2E] tabular-nums">
+                                                    {totals.phone_clicks ?? 0}
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={closeShareKit}
+                                            className="mt-4 min-h-[40px] w-full rounded-xl border border-[#E5E7EB] py-2.5 text-sm font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                        >
+                                            إغلاق
+                                        </button>
+                                    </>
+                                );
+                            })()}
                         </motion.div>
                     </motion.div>
                 )}

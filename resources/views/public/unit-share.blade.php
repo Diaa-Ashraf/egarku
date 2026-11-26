@@ -21,6 +21,8 @@
         if ($waClean && str_starts_with($waClean, '01') && strlen($waClean) === 11) {
             $waClean = '2' . $waClean;
         }
+        $waMessage = "مرحباً، أستفسر عن إعلان \"{$ad->title}\" عبر منصة إيجاركو:\n{$share_url}";
+        $waHref = $waClean ? 'https://wa.me/' . $waClean . '?text=' . rawurlencode($waMessage) : null;
     @endphp
     <title>{{ $ogTitle }} | {{ $siteName }}</title>
     <meta name="description" content="{{ $ogDesc }}">
@@ -76,6 +78,17 @@
             -webkit-font-smoothing: antialiased;
         }
 
+        button {
+            font-family: inherit;
+            cursor: pointer;
+        }
+
+        a:focus-visible,
+        button:focus-visible {
+            outline: 2px solid var(--brand-primary);
+            outline-offset: 2px;
+        }
+
         .container {
             width: 100%;
             max-width: 1080px;
@@ -95,9 +108,10 @@
             margin-inline: auto;
             padding-inline: 1rem;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 1rem;
+            gap: 0.75rem 1rem;
         }
 
         .brand {
@@ -146,6 +160,7 @@
         }
 
         .card {
+            min-width: 0;
             background-color: var(--surface-card);
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-lg);
@@ -168,6 +183,10 @@
             .card {
                 animation: none;
             }
+            .btn,
+            .gallery-thumb-btn {
+                transition: none;
+            }
         }
 
         .gallery-main {
@@ -186,18 +205,35 @@
             margin-block-start: 0.75rem;
         }
 
+        .gallery-thumb-btn {
+            display: block;
+            width: 100%;
+            min-height: 44px;
+            padding: 0;
+            background: transparent;
+            border-radius: 8px;
+            border: 2px solid var(--border-subtle);
+            overflow: hidden;
+            transition: border-color 150ms ease, transform 150ms ease;
+        }
+
+        .gallery-thumb-btn:hover,
+        .gallery-thumb-btn.active {
+            border-color: var(--brand-primary);
+        }
+
         .gallery-thumb {
             width: 100%;
             aspect-ratio: 1;
             object-fit: cover;
-            border-radius: 8px;
-            border: 1px solid var(--border-subtle);
+            display: block;
         }
 
         .unit-title {
             font-size: clamp(1.3rem, 2.4vw, 1.8rem);
             font-weight: 800;
             margin-block: 1rem 0.4rem;
+            overflow-wrap: anywhere;
         }
 
         .unit-meta {
@@ -265,9 +301,16 @@
         .price-banner {
             background-color: var(--surface-muted);
             border: 1px solid var(--border-subtle);
+            border-inline-start: 4px solid var(--brand-accent);
             border-radius: var(--radius-md);
             padding: 1rem;
             margin-block-end: 1rem;
+        }
+
+        .unit-desc {
+            color: var(--text-secondary);
+            white-space: pre-line;
+            overflow-wrap: anywhere;
         }
 
         .price-amount {
@@ -339,6 +382,8 @@
         }
 
         .other-card {
+            min-width: 0;
+            overflow-wrap: anywhere;
             background-color: var(--surface-card);
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-md);
@@ -349,6 +394,7 @@
         }
 
         .other-img {
+            display: block;
             width: 100%;
             aspect-ratio: 4 / 3;
             object-fit: cover;
@@ -374,13 +420,23 @@
         <div class="grid-layout">
             <section class="card">
                 @if($mainImage)
-                    <img src="{{ $mainImage->url }}" alt="{{ $ad->title }}" class="gallery-main" onerror="this.style.display='none'">
+                    <img id="main-gallery-img" src="{{ $mainImage->url }}" alt="{{ $ad->title }}" class="gallery-main" decoding="async" fetchpriority="high" onerror="this.style.display='none'">
                 @endif
 
                 @if($ad->images->count() > 1)
                     <div class="gallery-thumbs">
                         @foreach($ad->images->take(6) as $img)
-                            <img src="{{ $img->url }}" alt="{{ $ad->title }}" class="gallery-thumb" loading="lazy" onerror="this.style.display='none'">
+                            @php($isMainThumb = $mainImage && $img->id === $mainImage->id)
+                            <button
+                                type="button"
+                                class="gallery-thumb-btn {{ $isMainThumb ? 'active' : '' }}"
+                                aria-label="عرض صورة {{ $loop->iteration }}"
+                                aria-pressed="{{ $isMainThumb ? 'true' : 'false' }}"
+                                data-src="{{ $img->url }}"
+                                onclick="switchGalleryImage(this)"
+                            >
+                                <img src="{{ $img->url }}" alt="{{ $ad->title }}" class="gallery-thumb" loading="lazy" decoding="async" onerror="this.closest('button').style.display='none'">
+                            </button>
                         @endforeach
                     </div>
                 @endif
@@ -450,7 +506,7 @@
 
                 <div>
                     <h2 style="font-size: 1.05rem; font-weight: 700; margin-block-end: 0.4rem;">تفاصيل الوحدة</h2>
-                    <p style="color: var(--text-secondary); white-space: pre-line;">{{ $ad->description }}</p>
+                    <p class="unit-desc">{{ $ad->description }}</p>
                 </div>
             </section>
 
@@ -467,8 +523,8 @@
                 </div>
 
                 @if($availability['is_available'])
-                    @if($waClean)
-                        <a href="https://wa.me/{{ $waClean }}" target="_blank" rel="noopener" class="btn btn-primary">
+                    @if($waHref)
+                        <a href="{{ $waHref }}" target="_blank" rel="noopener" class="btn btn-primary">
                             تواصل عبر واتساب
                         </a>
                     @endif
@@ -482,6 +538,13 @@
                         هذه الوحدة {{ $availability['label'] }} حالياً ولا تستقبل طلبات حجز جديدة. يمكنك تصفح الوحدات الأخرى المتاحة للمالك بالأسفل.
                     </div>
                 @endif
+
+                <button type="button" id="copy-share-link-btn" class="btn btn-outline" onclick="copyShareUrl()">
+                    نسخ رابط الوحدة
+                </button>
+                <a href="{{ url('/ads/' . $ad->id) }}" class="btn btn-outline">
+                    عرض الإعلان الكامل على إيجاركو
+                </a>
             </aside>
         </div>
 
@@ -507,5 +570,42 @@
             </section>
         @endif
     </main>
+
+    <script>
+        function switchGalleryImage(btn) {
+            var mainImg = document.getElementById('main-gallery-img');
+            if (!mainImg || !btn) return;
+            var nextSrc = btn.getAttribute('data-src');
+            if (nextSrc) {
+                mainImg.src = nextSrc;
+            }
+            document.querySelectorAll('.gallery-thumb-btn').forEach(function (el) {
+                el.classList.remove('active');
+                el.setAttribute('aria-pressed', 'false');
+            });
+            btn.classList.add('active');
+            btn.setAttribute('aria-pressed', 'true');
+        }
+
+        var copyResetTimer = null;
+        function copyShareUrl() {
+            var btn = document.getElementById('copy-share-link-btn');
+            var url = @json($share_url);
+            if (!navigator.clipboard || !navigator.clipboard.writeText) {
+                if (btn) btn.textContent = 'النسخ غير مدعوم هنا';
+                return;
+            }
+            navigator.clipboard.writeText(url).then(function () {
+                if (!btn) return;
+                btn.textContent = 'تم نسخ الرابط';
+                clearTimeout(copyResetTimer);
+                copyResetTimer = setTimeout(function () {
+                    btn.textContent = 'نسخ رابط الوحدة';
+                }, 2000);
+            }).catch(function () {
+                if (btn) btn.textContent = 'تعذر النسخ التلقائي';
+            });
+        }
+    </script>
 </body>
 </html>

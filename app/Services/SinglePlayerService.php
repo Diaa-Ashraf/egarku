@@ -73,6 +73,33 @@ class SinglePlayerService
                 $ad = Ad::query()
                     ->where('share_slug', $shareSlug)
                     ->where('status', 'active')
+                    ->select([
+                        'id',
+                        'user_id',
+                        'vendor_profile_id',
+                        'category_id',
+                        'area_id',
+                        'title',
+                        'share_slug',
+                        'description',
+                        'price',
+                        'price_unit',
+                        'bedrooms_count',
+                        'bathrooms_count',
+                        'area_sqm',
+                        'is_furnished',
+                        'has_parking',
+                        'pets_allowed',
+                        'is_for_students',
+                        'is_for_expats',
+                        'is_b2b_ready',
+                        'available_from',
+                        'min_rental_months',
+                        'availability_status',
+                        'ownership_verified',
+                        'views_count',
+                        'status',
+                    ])
                     ->with([
                         'images:id,ad_id,path,is_main,sort_order',
                         'area:id,name,city_id',
@@ -178,134 +205,159 @@ class SinglePlayerService
      */
     public function getShareKit(int $adId, int $userId, int $days = 30): array
     {
-        $ad = Ad::with([
-            'area:id,name,city_id',
-            'area.city:id,name',
-            'vendorProfile:id,is_direct_owner_verified',
-        ])->findOrFail($adId);
+        return CacheVersion::remember(
+            'ads',
+            'share_kit',
+            ['ad_id' => $adId, 'user_id' => $userId, 'days' => $days],
+            120,
+            function () use ($adId, $userId, $days): array {
+                $ad = Ad::query()
+                    ->select([
+                        'id',
+                        'user_id',
+                        'vendor_profile_id',
+                        'area_id',
+                        'title',
+                        'share_slug',
+                        'price',
+                        'price_unit',
+                        'bedrooms_count',
+                        'area_sqm',
+                        'ownership_verified',
+                        'availability_status',
+                        'availability_updated_at',
+                    ])
+                    ->with([
+                        'area:id,name,city_id',
+                        'area.city:id,name',
+                        'vendorProfile:id,is_direct_owner_verified',
+                    ])
+                    ->findOrFail($adId);
 
-        if ($ad->user_id !== $userId) {
-            throw new \Exception('غير مصرح بالوصول لأدوات مشاركة هذه الوحدة', 403);
-        }
+                if ($ad->user_id !== $userId) {
+                    throw new \Exception('غير مصرح بالوصول لأدوات مشاركة هذه الوحدة', 403);
+                }
 
-        $baseUrl = url("/u/{$ad->share_slug}");
-        $whatsappUrl = $baseUrl.'?src=wa';
-        $facebookUrl = $baseUrl.'?src=fb';
+                $baseUrl = url("/u/{$ad->share_slug}");
+                $whatsappUrl = $baseUrl.'?src=wa';
+                $facebookUrl = $baseUrl.'?src=fb';
 
-        $location = trim(($ad->area?->city?->name ?? '').' - '.($ad->area?->name ?? ''), ' -');
-        $priceUnitLabel = match ($ad->price_unit) {
-            'daily' => 'يومياً',
-            'weekly' => 'أسبوعياً',
-            'yearly' => 'سنوياً',
-            default => 'شهرياً',
-        };
-        $priceLine = number_format((float) $ad->price).' ج.م '.$priceUnitLabel;
-        $ownerTag = ($ad->ownership_verified || $ad->vendorProfile?->is_direct_owner_verified)
-            ? 'من المالك مباشرة بدون عمولة وسيط'
-            : 'متاح للمعاينة والتعاقد المنظم';
+                $location = trim(($ad->area?->city?->name ?? '').' - '.($ad->area?->name ?? ''), ' -');
+                $priceUnitLabel = match ($ad->price_unit) {
+                    'daily' => 'يومياً',
+                    'weekly' => 'أسبوعياً',
+                    'yearly' => 'سنوياً',
+                    default => 'شهرياً',
+                };
+                $priceLine = number_format((float) $ad->price).' ج.م '.$priceUnitLabel;
+                $ownerTag = ($ad->ownership_verified || $ad->vendorProfile?->is_direct_owner_verified)
+                    ? 'من المالك مباشرة بدون عمولة وسيط'
+                    : 'متاح للمعاينة والتعاقد المنظم';
 
-        $whatsappCopy = "{$ad->title}\n"
-            .($location !== '' ? "الموقع: {$location}\n" : '')
-            ."الإيجار: {$priceLine}\n"
-            ."{$ownerTag}\n"
-            ."التفاصيل والصور والتواصل المباشر عبر الرابط:\n{$whatsappUrl}";
+                $whatsappCopy = "{$ad->title}\n"
+                    .($location !== '' ? "الموقع: {$location}\n" : '')
+                    ."الإيجار: {$priceLine}\n"
+                    ."{$ownerTag}\n"
+                    ."التفاصيل والصور والتواصل المباشر عبر الرابط:\n{$whatsappUrl}";
 
-        $facebookCopy = "{$ad->title} — {$priceLine}\n"
-            .($location !== '' ? "المنطقة: {$location} | " : '')
-            ."{$ownerTag}\n"
-            .($ad->bedrooms_count ? "عدد الغرف: {$ad->bedrooms_count} | " : '')
-            .($ad->area_sqm ? "المساحة: {$ad->area_sqm} م2\n" : "\n")
-            ."لمشاهدة الصور الكاملة وحالة التوفر اللحظية وحجز المعاينة:\n{$facebookUrl}";
+                $facebookCopy = "{$ad->title} — {$priceLine}\n"
+                    .($location !== '' ? "المنطقة: {$location} | " : '')
+                    ."{$ownerTag}\n"
+                    .($ad->bedrooms_count ? "عدد الغرف: {$ad->bedrooms_count} | " : '')
+                    .($ad->area_sqm ? "المساحة: {$ad->area_sqm} م2\n" : "\n")
+                    ."لمشاهدة الصور الكاملة وحالة التوفر اللحظية وحجز المعاينة:\n{$facebookUrl}";
 
-        $sinceDate = now()->subDays(max(1, min(365, $days)))->toDateString();
+                $sinceDate = now()->subDays(max(1, min(365, $days)))->toDateString();
 
-        $rows = DB::table('ad_daily_stats')
-            ->where('ad_id', $ad->id)
-            ->where('stat_date', '>=', $sinceDate)
-            ->select([
-                'stat_date',
-                'source',
-                'views_count',
-                'whatsapp_clicks',
-                'phone_clicks',
-                'inquiries_count',
-            ])
-            ->orderBy('stat_date')
-            ->get();
+                $rows = DB::table('ad_daily_stats')
+                    ->where('ad_id', $ad->id)
+                    ->where('stat_date', '>=', $sinceDate)
+                    ->select([
+                        'stat_date',
+                        'source',
+                        'views_count',
+                        'whatsapp_clicks',
+                        'phone_clicks',
+                        'inquiries_count',
+                    ])
+                    ->orderBy('stat_date')
+                    ->get();
 
-        $totals = [
-            'views_count' => 0,
-            'whatsapp_clicks' => 0,
-            'phone_clicks' => 0,
-            'inquiries_count' => 0,
-        ];
-
-        $bySource = [];
-        $dailyTrendMap = [];
-
-        foreach ($rows as $row) {
-            $totals['views_count'] += (int) $row->views_count;
-            $totals['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
-            $totals['phone_clicks'] += (int) $row->phone_clicks;
-            $totals['inquiries_count'] += (int) $row->inquiries_count;
-
-            if (! isset($bySource[$row->source])) {
-                $bySource[$row->source] = [
-                    'source' => $row->source,
+                $totals = [
                     'views_count' => 0,
                     'whatsapp_clicks' => 0,
                     'phone_clicks' => 0,
                     'inquiries_count' => 0,
                 ];
-            }
-            $bySource[$row->source]['views_count'] += (int) $row->views_count;
-            $bySource[$row->source]['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
-            $bySource[$row->source]['phone_clicks'] += (int) $row->phone_clicks;
-            $bySource[$row->source]['inquiries_count'] += (int) $row->inquiries_count;
 
-            if (! isset($dailyTrendMap[$row->stat_date])) {
-                $dailyTrendMap[$row->stat_date] = [
-                    'stat_date' => $row->stat_date,
-                    'views_count' => 0,
-                    'whatsapp_clicks' => 0,
-                    'phone_clicks' => 0,
-                    'inquiries_count' => 0,
+                $bySource = [];
+                $dailyTrendMap = [];
+
+                foreach ($rows as $row) {
+                    $totals['views_count'] += (int) $row->views_count;
+                    $totals['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
+                    $totals['phone_clicks'] += (int) $row->phone_clicks;
+                    $totals['inquiries_count'] += (int) $row->inquiries_count;
+
+                    if (! isset($bySource[$row->source])) {
+                        $bySource[$row->source] = [
+                            'source' => $row->source,
+                            'views_count' => 0,
+                            'whatsapp_clicks' => 0,
+                            'phone_clicks' => 0,
+                            'inquiries_count' => 0,
+                        ];
+                    }
+                    $bySource[$row->source]['views_count'] += (int) $row->views_count;
+                    $bySource[$row->source]['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
+                    $bySource[$row->source]['phone_clicks'] += (int) $row->phone_clicks;
+                    $bySource[$row->source]['inquiries_count'] += (int) $row->inquiries_count;
+
+                    if (! isset($dailyTrendMap[$row->stat_date])) {
+                        $dailyTrendMap[$row->stat_date] = [
+                            'stat_date' => $row->stat_date,
+                            'views_count' => 0,
+                            'whatsapp_clicks' => 0,
+                            'phone_clicks' => 0,
+                            'inquiries_count' => 0,
+                        ];
+                    }
+                    $dailyTrendMap[$row->stat_date]['views_count'] += (int) $row->views_count;
+                    $dailyTrendMap[$row->stat_date]['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
+                    $dailyTrendMap[$row->stat_date]['phone_clicks'] += (int) $row->phone_clicks;
+                    $dailyTrendMap[$row->stat_date]['inquiries_count'] += (int) $row->inquiries_count;
+                }
+
+                $statusEnum = $ad->availability_status instanceof AvailabilityStatus
+                    ? $ad->availability_status
+                    : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
+
+                return [
+                    'ad' => [
+                        'id' => $ad->id,
+                        'title' => $ad->title,
+                        'share_slug' => $ad->share_slug,
+                        'availability_status' => $statusEnum->value,
+                        'availability_label' => $statusEnum->label(),
+                        'availability_updated_at' => $ad->availability_updated_at?->toIso8601String(),
+                    ],
+                    'links' => [
+                        'direct_url' => $baseUrl,
+                        'whatsapp_url' => $whatsappUrl,
+                        'facebook_url' => $facebookUrl,
+                    ],
+                    'copy' => [
+                        'whatsapp_copy' => $whatsappCopy,
+                        'facebook_copy' => $facebookCopy,
+                    ],
+                    'analytics' => [
+                        'period_days' => $days,
+                        'totals' => $totals,
+                        'by_source' => array_values($bySource),
+                        'daily_trend' => array_values($dailyTrendMap),
+                    ],
                 ];
             }
-            $dailyTrendMap[$row->stat_date]['views_count'] += (int) $row->views_count;
-            $dailyTrendMap[$row->stat_date]['whatsapp_clicks'] += (int) $row->whatsapp_clicks;
-            $dailyTrendMap[$row->stat_date]['phone_clicks'] += (int) $row->phone_clicks;
-            $dailyTrendMap[$row->stat_date]['inquiries_count'] += (int) $row->inquiries_count;
-        }
-
-        $statusEnum = $ad->availability_status instanceof AvailabilityStatus
-            ? $ad->availability_status
-            : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
-
-        return [
-            'ad' => [
-                'id' => $ad->id,
-                'title' => $ad->title,
-                'share_slug' => $ad->share_slug,
-                'availability_status' => $statusEnum->value,
-                'availability_label' => $statusEnum->label(),
-                'availability_updated_at' => $ad->availability_updated_at?->toIso8601String(),
-            ],
-            'links' => [
-                'direct_url' => $baseUrl,
-                'whatsapp_url' => $whatsappUrl,
-                'facebook_url' => $facebookUrl,
-            ],
-            'copy' => [
-                'whatsapp_copy' => $whatsappCopy,
-                'facebook_copy' => $facebookCopy,
-            ],
-            'analytics' => [
-                'period_days' => $days,
-                'totals' => $totals,
-                'by_source' => array_values($bySource),
-                'daily_trend' => array_values($dailyTrendMap),
-            ],
-        ];
+        );
     }
 }
