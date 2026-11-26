@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BarChart3, Eye, MessageSquare, TrendingUp } from 'lucide-react';
+import { BarChart3, Eye, MessageCircle, MessageSquare, Phone, TrendingUp } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 
 const CONTACT_TYPE_LABELS = {
@@ -152,7 +152,7 @@ export default function VendorAnalyticsPanel() {
                                         </span>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-4 text-xs font-bold text-zinc-600 tabular-nums">
+                                <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-zinc-600 tabular-nums">
                                     <span className="inline-flex items-center gap-1">
                                         <Eye className="h-3.5 w-3.5 text-[#E68A2E]" />
                                         {ad.views_count ?? 0} مشاهدة
@@ -160,6 +160,14 @@ export default function VendorAnalyticsPanel() {
                                     <span className="inline-flex items-center gap-1">
                                         <MessageSquare className="h-3.5 w-3.5 text-[#19326A]" />
                                         {ad.contacts_count ?? 0} تواصل
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                                        <MessageCircle className="h-3.5 w-3.5" />
+                                        {ad.whatsapp_clicks ?? 0} واتساب
+                                    </span>
+                                    <span className="inline-flex items-center gap-1 text-[#19326A]">
+                                        <Phone className="h-3.5 w-3.5" />
+                                        {ad.phone_clicks ?? 0} هاتف
                                     </span>
                                 </div>
                             </div>

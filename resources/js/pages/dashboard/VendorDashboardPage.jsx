@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Component, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -40,9 +40,43 @@ import VendorProfileSettingsPanel from '../../components/dashboard/VendorProfile
 import VendorReviewsPanel from '../../components/dashboard/VendorReviewsPanel';
 import VendorServicesPanel from '../../components/dashboard/VendorServicesPanel';
 
+class DashboardTabErrorBoundary extends Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+    }
+
+    static getDerivedStateFromError() {
+        return { hasError: true };
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
+                    <p className="text-sm font-extrabold text-rose-800">تعذر عرض هذا القسم حالياً.</p>
+                    <p className="mt-1 text-xs text-rose-700">حدث خطأ غير متوقع أثناء تحميل البيانات. يمكنك المحاولة مرة أخرى.</p>
+                    <button
+                        type="button"
+                        onClick={() => this.setState({ hasError: false })}
+                        className="mt-4 inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                    >
+                        إعادة المحاولة
+                    </button>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
+}
+
 export default function VendorDashboardPage() {
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const reduceMotion = useReducedMotion();
+    const isCompanyOrDev = advertiserRole === 'company' || advertiserRole === 'developer';
+    const isRoomHost = advertiserRole === 'room_host';
+    const isBroker = advertiserRole === 'broker';
+    const isOwner = !isCompanyOrDev && !isRoomHost && !isBroker;
     const [tab, setTab] = useState('overview');
     const [stats, setStats] = useState(null);
     const [myAds, setMyAds] = useState([]);
@@ -71,12 +105,11 @@ export default function VendorDashboardPage() {
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
 
-    const defaultVerifyType =
-        advertiserRole === 'company' || advertiserRole === 'developer'
-            ? 'commercial_register'
-            : advertiserRole === 'broker'
-              ? 'identity_kyc'
-              : 'ownership_proof';
+    const defaultVerifyType = isCompanyOrDev
+        ? 'commercial_register'
+        : isOwner
+          ? 'ownership_proof'
+          : 'identity_kyc';
 
     const [verifyForm, setVerifyForm] = useState({
         verification_type: defaultVerifyType,
@@ -92,35 +125,72 @@ export default function VendorDashboardPage() {
     useEffect(() => {
         if (!user || !isVendor) return;
         dashboardApi.getStats().then((r) => setStats(r?.data || null)).catch(() => {});
-        dashboardApi.getMyAds().then((r) => {
-            const list = r?.data || [];
-            setMyAds(list);
-            if (list[0]) {
-                setSelectedAdId((prev) => prev || String(list[0].id));
-                setRoomForm((prev) => (prev.ad_id ? prev : { ...prev, ad_id: String(list[0].id) }));
-            }
-        }).catch(() => {});
+        dashboardApi
+            .getMyAds()
+            .then((r) => {
+                const list = Array.isArray(r?.data) ? r.data : [];
+                setMyAds(list);
+                if (list[0]) {
+                    setSelectedAdId((prev) => prev || String(list[0].id));
+                    setRoomForm((prev) => (prev.ad_id ? prev : { ...prev, ad_id: String(list[0].id) }));
+                }
+            })
+            .catch(() => {});
     }, [user, isVendor]);
 
     useEffect(() => {
         if (!user || !isVendor) return;
         if (tab === 'ads') {
-            dashboardApi.getMyAds().then((r) => setMyAds(r?.data || [])).catch(() => {});
+            dashboardApi.getMyAds().then((r) => setMyAds(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'interactions') {
-            dashboardApi.getInteractions().then((r) => setInteractions(r?.data || [])).catch(() => {});
+            dashboardApi.getInteractions().then((r) => setInteractions(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'verification') {
-            dashboardApi.getVerifications().then((r) => setVerifications(r?.data || [])).catch(() => {});
+            dashboardApi.getVerifications().then((r) => setVerifications(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'rooms') {
-            featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || [])).catch(() => {});
+            featuresApi.hostRoomApplications().then((r) => setRoomApps(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'marketing') {
-            dashboardApi.getMarketingCatalog().then((r) => setMarketingCatalog(r?.data || [])).catch(() => {});
-            dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(r?.data || [])).catch(() => {});
+            dashboardApi
+                .getMarketingCatalog()
+                .then((r) => {
+                    const pkgs = Array.isArray(r?.data?.packages)
+                        ? r.data.packages
+                        : Array.isArray(r?.data)
+                          ? r.data
+                          : [];
+                    setMarketingCatalog(pkgs);
+                })
+                .catch(() => setMarketingCatalog([]));
+            dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'plans') {
-            publicApi.getPlans().then((r) => setPlans(r?.data || [])).catch(() => {});
+            const audience = isCompanyOrDev
+                ? 'company'
+                : isBroker
+                  ? 'broker'
+                  : isRoomHost
+                    ? 'room_host'
+                    : isOwner
+                      ? 'owner'
+                      : undefined;
+            publicApi
+                .getPlans(audience ? { target_audience: audience } : {})
+                .then((r) => {
+                    const list = Array.isArray(r?.data) ? r.data : [];
+                    if (list.length === 0 && audience) {
+                        return publicApi.getPlans().then((fallback) => {
+                            setPlans(Array.isArray(fallback?.data) ? fallback.data : []);
+                        });
+                    }
+                    setPlans(list);
+                    return undefined;
+                })
+                .catch(() => {});
         } else if (tab === 'matching' && selectedAdId) {
-            dashboardApi.getMatchingTenants(selectedAdId).then((r) => setMatchingTenants(r?.data || [])).catch(() => setMatchingTenants([]));
+            dashboardApi
+                .getMatchingTenants(selectedAdId)
+                .then((r) => setMatchingTenants(Array.isArray(r?.data) ? r.data : []))
+                .catch(() => setMatchingTenants([]));
         }
-    }, [tab, user, isVendor, selectedAdId]);
+    }, [tab, user, isVendor, selectedAdId, isCompanyOrDev, isBroker, isRoomHost, isOwner]);
 
     const handleAvailability = async (adId, status) => {
         try {
@@ -188,7 +258,10 @@ export default function VendorDashboardPage() {
             await dashboardApi.submitVerification(fd);
             setMsg('تم إرسال طلب التوثيق بنجاح وسيتم مراجعته.');
             setVerifyForm((prev) => ({ ...prev, document_number: '', document_file: null, notes: '' }));
-            dashboardApi.getVerifications().then((r) => setVerifications(r?.data || []));
+            dashboardApi
+                .getVerifications()
+                .then((r) => setVerifications(Array.isArray(r?.data) ? r.data : []))
+                .catch(() => {});
         } catch (err) {
             const firstErr = err?.response?.data?.errors
                 ? Object.values(err.response.data.errors).flat()[0]
@@ -213,7 +286,10 @@ export default function VendorDashboardPage() {
                 window.open(paymentUrl, '_blank', 'noopener');
             }
             setMsg(res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
-            dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(r?.data || [])).catch(() => {});
+            dashboardApi
+                .getMarketingOrders()
+                .then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : []))
+                .catch(() => {});
         } catch (err) {
             setMsg(err?.response?.data?.message || 'تعذر طلب باقة التسويق.');
         }
@@ -238,7 +314,10 @@ export default function VendorDashboardPage() {
                 await featuresApi.rejectRoomApplication(appId);
                 setMsg('تم رفض الطلب.');
             }
-            featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || []));
+            featuresApi
+                .hostRoomApplications()
+                .then((r) => setRoomApps(Array.isArray(r?.data) ? r.data : []))
+                .catch(() => {});
         } catch {
             setMsg('تعذر تنفيذ الإجراء.');
         }
@@ -314,13 +393,13 @@ export default function VendorDashboardPage() {
                     <div className="mt-5 flex flex-wrap justify-center gap-3">
                         <Link
                             to="/"
-                            className="rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                            className="inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
                         >
                             تصفح الإعلانات
                         </Link>
                         <Link
                             to="/saved"
-                            className="rounded-xl border border-[#E5E7EB] px-5 py-2.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
+                            className="inline-flex min-h-[40px] items-center rounded-xl border border-[#E5E7EB] px-5 py-2.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
                         >
                             المفضلة
                         </Link>
@@ -330,19 +409,25 @@ export default function VendorDashboardPage() {
         );
     }
 
+    const verificationTabLabel = isOwner
+        ? 'التوثيق والمالك المباشر'
+        : isCompanyOrDev
+          ? 'توثيق الشركة والسجل التجاري'
+          : 'التوثيق والهوية';
+
     const navItems = [
         { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
-        { id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users },
-        { id: 'analytics', label: 'التحليلات التفصيلية', icon: BarChart3 },
+        ...(isRoomHost ? [{ id: 'rooms', label: 'إدارة الغرف وطلبات الاستئجار', icon: BedDouble }] : []),
+        ...(isCompanyOrDev || isBroker ? [{ id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
         { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
         { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
-        ...(advertiserRole === 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
-        { id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles },
-        ...(advertiserRole !== 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
+        ...(isOwner || isRoomHost ? [{ id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
+        { id: 'analytics', label: 'التحليلات التفصيلية', icon: BarChart3 },
+        ...(!isRoomHost ? [{ id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles }] : []),
         { id: 'services', label: 'خدمات التمييز', icon: Sparkles },
-        { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
+        ...(!isRoomHost ? [{ id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package }] : []),
         { id: 'reviews', label: 'التقييمات', icon: Star },
-        { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
+        { id: 'verification', label: verificationTabLabel, icon: ShieldCheck },
         { id: 'plans', label: 'باقتي والمدفوعات', icon: Award },
         { id: 'settings', label: 'إعدادات ملف المعلن', icon: Settings },
         { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
@@ -380,7 +465,7 @@ export default function VendorDashboardPage() {
                                         setTab(item.id);
                                         setMsg('');
                                     }}
-                                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
                                         tab === item.id
                                             ? 'bg-[#19326A] text-white'
                                             : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
@@ -404,7 +489,7 @@ export default function VendorDashboardPage() {
                                         setTab(item.id);
                                         setMsg('');
                                     }}
-                                    className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${
+                                    className={`flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition ${
                                         tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
                                     }`}
                                 >
@@ -428,6 +513,7 @@ export default function VendorDashboardPage() {
                         </div>
                     )}
 
+                    <DashboardTabErrorBoundary key={tab}>
                     <AnimatePresence mode="wait">
                         <motion.div
                             key={tab}
@@ -448,7 +534,7 @@ export default function VendorDashboardPage() {
                                           : 'حساب معلن / شركة عقارية: أدر عملاءك من نظام الـ CRM وتابع وحداتك الجاهزة للأفراد والشركات B2B.'}
                                 </p>
                             </div>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
                                     <p className="text-xs text-zinc-500">إجمالي الإعلانات</p>
                                     <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
@@ -493,7 +579,14 @@ export default function VendorDashboardPage() {
                                 {myAds.map((ad) => (
                                     <div key={ad.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-[#F8F9FC] p-4">
                                         <div className="min-w-0">
-                                            <p className="font-bold text-[#18181B]">{ad.title}</p>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <p className="font-bold text-[#18181B]">{ad.title}</p>
+                                                {Boolean(ad.is_b2b_ready) && (
+                                                    <span className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-bold text-[#19326A]">
+                                                        جاهز لسكن الشركات B2B
+                                                    </span>
+                                                )}
+                                            </div>
                                             <p className="text-xs text-zinc-500 tabular-nums">
                                                 المشاهدات: {ad.views_count ?? 0} | التواصل: {ad.contacts_count ?? 0} | واتساب: {ad.whatsapp_clicks ?? 0} | هاتف: {ad.phone_clicks ?? 0}
                                             </p>
@@ -552,7 +645,11 @@ export default function VendorDashboardPage() {
                                     onChange={(e) => setSelectedAdId(e.target.value)}
                                     className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
                                 >
-                                    {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                                    {myAds.length === 0 ? (
+                                        <option value="">لا توجد إعلانات متاحة</option>
+                                    ) : (
+                                        myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)
+                                    )}
                                 </select>
                             </div>
                             <div className="mt-4 space-y-3">
@@ -728,26 +825,63 @@ export default function VendorDashboardPage() {
                                         onChange={(e) => setSelectedAdId(e.target.value)}
                                         className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
                                     >
-                                        {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                                        {myAds.length === 0 ? (
+                                            <option value="">لا توجد إعلانات متاحة</option>
+                                        ) : (
+                                            myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)
+                                        )}
                                     </select>
                                 </div>
-                                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                    {marketingCatalog.map((pkg) => (
-                                        <div key={pkg.code} className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
-                                            <div>
-                                                <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
-                                                <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
-                                                <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">{pkg.price} ج.م</p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleOrderMarketing(pkg.code)}
-                                                className="mt-4 h-10 rounded-xl bg-[#19326A] text-xs font-bold text-white hover:bg-[#122550]"
-                                            >
-                                                طلب الباقة للوحدة المحددة
-                                            </button>
-                                        </div>
-                                    ))}
+                                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    {marketingCatalog.length === 0 ? (
+                                        <p className="col-span-full rounded-xl bg-[#F8F9FC] p-6 text-center text-xs font-semibold text-zinc-500">
+                                            لا توجد باقات تسويق متاحة حالياً.
+                                        </p>
+                                    ) : (
+                                        marketingCatalog.map((pkg) => {
+                                            const pkgTitle = pkg.name || pkg.name_ar || pkg.code;
+                                            const items = Array.isArray(pkg.included_items) ? pkg.included_items : [];
+                                            const isSuccessFee = pkg.pricing_model === 'success_fee';
+                                            return (
+                                                <div key={pkg.code} className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
+                                                    <div>
+                                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                                            <p className="font-extrabold text-[#18181B]">{pkgTitle}</p>
+                                                            {pkg.featured_days ? (
+                                                                <span className="rounded-full bg-[#FDF3E7] px-2 py-0.5 text-[11px] font-bold text-[#C9731C] tabular-nums">
+                                                                    {pkg.featured_days} يوم تمييز
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                        {items.length > 0 ? (
+                                                            <ul className="mt-2.5 space-y-1 text-xs text-zinc-600">
+                                                                {items.map((line, i) => (
+                                                                    <li key={i} className="flex items-start gap-1.5">
+                                                                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#E68A2E]" />
+                                                                        <span>{line}</span>
+                                                                    </li>
+                                                                ))}
+                                                            </ul>
+                                                        ) : (
+                                                            pkg.description_ar && <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
+                                                        )}
+                                                        <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">
+                                                            {isSuccessFee
+                                                                ? `0 ج.م مقدم — رسوم نجاح ${pkg.success_fee_pct ?? 50}% عند التعاقد`
+                                                                : `${Number(pkg.upfront_amount ?? pkg.price ?? 0).toLocaleString('ar-EG')} ج.م`}
+                                                        </p>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleOrderMarketing(pkg.code)}
+                                                        className="mt-4 min-h-[40px] rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                                    >
+                                                        طلب الباقة للوحدة المحددة
+                                                    </button>
+                                                </div>
+                                            );
+                                        })
+                                    )}
                                 </div>
                             </div>
 
@@ -800,7 +934,13 @@ export default function VendorDashboardPage() {
                     {tab === 'verification' && (
                         <div className="space-y-6">
                             <form onSubmit={handleVerificationSubmit} className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                                <h2 className="text-lg font-extrabold">تقديم طلب توثيق أو شارة "مالك وليس وسيط"</h2>
+                                <h2 className="text-lg font-extrabold text-[#19326A]">
+                                    {isOwner
+                                        ? 'تقديم طلب توثيق أو شارة "مالك وليس وسيط"'
+                                        : isCompanyOrDev
+                                          ? 'توثيق الشركة العقارية أو المطور'
+                                          : 'توثيق الهوية والاعتماد المهني'}
+                                </h2>
                                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <select
                                         aria-label="نوع التوثيق"
@@ -808,9 +948,13 @@ export default function VendorDashboardPage() {
                                         onChange={(e) => setVerifyForm({ ...verifyForm, verification_type: e.target.value })}
                                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                                     >
-                                        <option value="ownership_proof">إثبات ملكية (لشارة مالك مباشر)</option>
+                                        {isOwner && (
+                                            <option value="ownership_proof">إثبات ملكية (لشارة مالك مباشر)</option>
+                                        )}
                                         <option value="identity_kyc">توثيق الهوية الشخصية</option>
-                                        <option value="commercial_register">السجل التجاري للشركات</option>
+                                        {isCompanyOrDev && (
+                                            <option value="commercial_register">السجل التجاري للشركات</option>
+                                        )}
                                     </select>
                                     <input
                                         type="text"
@@ -821,17 +965,17 @@ export default function VendorDashboardPage() {
                                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                                     />
                                 </div>
-                                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 py-4 text-xs font-bold text-[#19326A]">
+                                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 py-4 text-xs font-bold text-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
                                     <Upload className="h-4 w-4" />
                                     <span>{verifyForm.document_file ? verifyForm.document_file.name : 'إرفاق صورة المستند'}</span>
                                     <input
                                         type="file"
                                         accept="image/*,.pdf"
-                                        className="hidden"
+                                        className="sr-only"
                                         onChange={(e) => setVerifyForm({ ...verifyForm, document_file: e.target.files?.[0] || null })}
                                     />
                                 </label>
-                                <button type="submit" className="mt-4 rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white">
+                                <button type="submit" className="mt-4 min-h-[40px] rounded-xl bg-[#19326A] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#122550]">
                                     إرسال طلب التوثيق
                                 </button>
                             </form>
@@ -842,12 +986,26 @@ export default function VendorDashboardPage() {
                                     {verifications.length === 0 ? (
                                         <p className="text-xs font-semibold text-zinc-500">لم تقم بتقديم أي طلب توثيق بعد.</p>
                                     ) : (
-                                        verifications.map((v) => (
-                                            <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
-                                                <span className="font-bold">{v.verification_type}</span>
-                                                <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">{v.status}</span>
-                                            </div>
-                                        ))
+                                        verifications.map((v) => {
+                                            const vTypeLabels = {
+                                                ownership_proof: 'إثبات ملكية (مالك مباشر)',
+                                                identity_kyc: 'توثيق الهوية الشخصية',
+                                                commercial_register: 'السجل التجاري للشركات',
+                                            };
+                                            const vStatusLabels = {
+                                                pending: 'قيد المراجعة',
+                                                approved: 'معتمد',
+                                                rejected: 'مرفوض',
+                                            };
+                                            return (
+                                                <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] p-3.5 text-sm">
+                                                    <span className="font-bold">{vTypeLabels[v.verification_type] || v.verification_type}</span>
+                                                    <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
+                                                        {vStatusLabels[v.status] || v.status}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })
                                     )}
                                 </div>
                             </div>
@@ -882,6 +1040,7 @@ export default function VendorDashboardPage() {
                     )}
                         </motion.div>
                     </AnimatePresence>
+                    </DashboardTabErrorBoundary>
                 </div>
             </div>
 

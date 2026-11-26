@@ -30,6 +30,11 @@ class DashboardService implements DashboardServiceInterface
             return [
                 'ads' => $stats['ads'],
                 'usage' => $stats['usage'],
+                'clicks' => $stats['clicks'] ?? [
+                    'whatsapp_clicks' => 0,
+                    'phone_clicks' => 0,
+                    'inquiries_count' => 0,
+                ],
                 'subscription' => $subscription,
                 'limits' => [
                     'ad_limit' => $plan?->ad_limit ?? 3,
