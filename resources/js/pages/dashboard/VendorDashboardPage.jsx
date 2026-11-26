@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     Award,
+    BarChart3,
     BedDouble,
     Bot,
     CheckCircle2,
@@ -17,6 +18,7 @@ import {
     Share2,
     ShieldCheck,
     Sparkles,
+    Star,
     Trash2,
     Upload,
     Users,
@@ -29,8 +31,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
 import EditAdModal from '../../components/dashboard/EditAdModal';
+import VendorAnalyticsPanel from '../../components/dashboard/VendorAnalyticsPanel';
+import VendorBillingPanel from '../../components/dashboard/VendorBillingPanel';
 import VendorCrmPanel from '../../components/dashboard/VendorCrmPanel';
 import VendorProfileSettingsPanel from '../../components/dashboard/VendorProfileSettingsPanel';
+import VendorReviewsPanel from '../../components/dashboard/VendorReviewsPanel';
+import VendorServicesPanel from '../../components/dashboard/VendorServicesPanel';
 
 export default function VendorDashboardPage() {
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
@@ -42,6 +48,7 @@ export default function VendorDashboardPage() {
     const [verifications, setVerifications] = useState([]);
     const [roomApps, setRoomApps] = useState([]);
     const [marketingCatalog, setMarketingCatalog] = useState([]);
+    const [marketingOrders, setMarketingOrders] = useState([]);
     const [plans, setPlans] = useState([]);
     const [selectedAdId, setSelectedAdId] = useState('');
     const [matchingTenants, setMatchingTenants] = useState([]);
@@ -75,7 +82,7 @@ export default function VendorDashboardPage() {
         dashboardApi.getMyAds().then((r) => {
             const list = r?.data || [];
             setMyAds(list);
-            if (list[0] && !selectedAdId) setSelectedAdId(String(list[0].id));
+            if (list[0]) setSelectedAdId((prev) => prev || String(list[0].id));
         }).catch(() => {});
     }, [user, isVendor]);
 
@@ -91,6 +98,7 @@ export default function VendorDashboardPage() {
             featuresApi.hostRoomApplications().then((r) => setRoomApps(r?.data || [])).catch(() => {});
         } else if (tab === 'marketing') {
             dashboardApi.getMarketingCatalog().then((r) => setMarketingCatalog(r?.data || [])).catch(() => {});
+            dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(r?.data || [])).catch(() => {});
         } else if (tab === 'plans') {
             publicApi.getPlans().then((r) => setPlans(r?.data || [])).catch(() => {});
         } else if (tab === 'matching' && selectedAdId) {
@@ -163,7 +171,12 @@ export default function VendorDashboardPage() {
                 package_code: packageCode,
                 method: 'paymob',
             });
+            const paymentUrl = res?.data?.payment?.payment_url || res?.data?.payment_url;
+            if (paymentUrl) {
+                window.open(paymentUrl, '_blank', 'noopener');
+            }
             setMsg(res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
+            dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(r?.data || [])).catch(() => {});
         } catch (err) {
             setMsg(err?.response?.data?.message || 'تعذر طلب باقة التسويق.');
         }
@@ -253,14 +266,17 @@ export default function VendorDashboardPage() {
     const navItems = [
         { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
         { id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users },
+        { id: 'analytics', label: 'التحليلات التفصيلية', icon: BarChart3 },
         { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
         { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
         ...(advertiserRole === 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
         { id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles },
         ...(advertiserRole !== 'room_host' ? [{ id: 'rooms', label: 'طلبات استئجار الغرف', icon: BedDouble }] : []),
+        { id: 'services', label: 'خدمات التمييز', icon: Sparkles },
         { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
+        { id: 'reviews', label: 'التقييمات', icon: Star },
         { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
-        { id: 'plans', label: 'باقات المعلنين', icon: Award },
+        { id: 'plans', label: 'باقتي والمدفوعات', icon: Award },
         { id: 'settings', label: 'إعدادات ملف المعلن', icon: Settings },
         { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
     ];
@@ -383,6 +399,8 @@ export default function VendorDashboardPage() {
                     )}
 
                     {tab === 'crm' && <VendorCrmPanel myAds={myAds} />}
+
+                    {tab === 'analytics' && <VendorAnalyticsPanel />}
 
                     {tab === 'create' && (
                         <AdCreateWizard
@@ -527,39 +545,87 @@ export default function VendorDashboardPage() {
                         </div>
                     )}
 
+                    {tab === 'services' && <VendorServicesPanel myAds={myAds} onMsg={setMsg} />}
+
                     {tab === 'marketing' && (
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
-                                <select
-                                    aria-label="اختيار الوحدة لطلب باقة التسويق"
-                                    value={selectedAdId}
-                                    onChange={(e) => setSelectedAdId(e.target.value)}
-                                    className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
-                                >
-                                    {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
-                                </select>
-                            </div>
-                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {marketingCatalog.map((pkg) => (
-                                    <div key={pkg.code} className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
-                                        <div>
-                                            <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
-                                            <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
-                                            <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">{pkg.price} ج.م</p>
+                        <div className="space-y-6">
+                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
+                                    <select
+                                        aria-label="اختيار الوحدة لطلب باقة التسويق"
+                                        value={selectedAdId}
+                                        onChange={(e) => setSelectedAdId(e.target.value)}
+                                        className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
+                                    >
+                                        {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                                    </select>
+                                </div>
+                                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    {marketingCatalog.map((pkg) => (
+                                        <div key={pkg.code} className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
+                                            <div>
+                                                <p className="font-extrabold text-[#18181B]">{pkg.name_ar}</p>
+                                                <p className="mt-1 text-xs text-zinc-600">{pkg.description_ar}</p>
+                                                <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">{pkg.price} ج.م</p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleOrderMarketing(pkg.code)}
+                                                className="mt-4 h-10 rounded-xl bg-[#19326A] text-xs font-bold text-white hover:bg-[#122550]"
+                                            >
+                                                طلب الباقة للوحدة المحددة
+                                            </button>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleOrderMarketing(pkg.code)}
-                                            className="mt-4 rounded-xl bg-[#19326A] py-2 text-xs font-bold text-white hover:bg-[#122550]"
-                                        >
-                                            طلب الباقة للوحدة المحددة
-                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <h3 className="text-base font-extrabold text-[#19326A]">سجل طلبات التسويق السابقة</h3>
+                                {marketingOrders.length === 0 ? (
+                                    <p className="mt-3 text-xs font-semibold text-zinc-500">لا توجد طلبات باقات تسويق سابقة.</p>
+                                ) : (
+                                    <div className="mt-3 space-y-2.5">
+                                        {marketingOrders.map((ord) => {
+                                            const pkgLabels = {
+                                                rent_in_7_days: 'أجر وحدتك في 7 أيام',
+                                                featured_boost: 'تمييز فائق للوحدة',
+                                                professional_shoot: 'باقة التصوير والتسويق',
+                                            };
+                                            const ordStatusLabels = {
+                                                pending_payment: 'بانتظار الدفع',
+                                                active: 'نشط',
+                                                in_progress: 'قيد التنفيذ',
+                                                completed: 'مكتمل',
+                                                cancelled: 'ملغي',
+                                            };
+                                            return (
+                                                <div key={ord.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] p-3.5 text-xs">
+                                                    <div>
+                                                        <p className="font-extrabold text-[#18181B]">
+                                                            {pkgLabels[ord.package_code] || ord.package_name || ord.package_code || 'باقة تسويق'}
+                                                        </p>
+                                                        <p className="text-zinc-500">{ord.ad?.title || `إعلان #${ord.ad_id}`}</p>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-extrabold text-[#19326A] tabular-nums">
+                                                            {ord.upfront_amount ?? ord.transaction?.amount ?? 0} ج.م
+                                                        </span>
+                                                        <span className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 font-bold text-[#19326A]">
+                                                            {ordStatusLabels[ord.status] || ord.status}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
                                     </div>
-                                ))}
+                                )}
                             </div>
                         </div>
                     )}
+
+                    {tab === 'reviews' && <VendorReviewsPanel />}
 
                     {tab === 'verification' && (
                         <div className="space-y-6">
@@ -618,30 +684,7 @@ export default function VendorDashboardPage() {
                         </div>
                     )}
 
-                    {tab === 'plans' && (
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <h2 className="text-lg font-extrabold">باقات المعلنين والملاك</h2>
-                            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                {plans.map((p) => (
-                                    <div key={p.id} className="flex flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-5">
-                                        <div>
-                                            <span className="rounded-full bg-[#FFF4E5] px-2.5 py-0.5 text-[11px] font-bold text-[#C9731C]">{p.target_audience || 'عام'}</span>
-                                            <h3 className="mt-2 text-lg font-extrabold text-[#18181B]">{p.name}</h3>
-                                            <p className="mt-1 text-2xl font-extrabold text-[#19326A] tabular-nums">{p.price} ج.م</p>
-                                            <p className="mt-1 text-xs text-zinc-500">حتى {p.ad_limit} إعلان / {p.duration_days} يوم</p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => dashboardApi.subscribe({ plan_id: p.id, method: 'paymob' }).then(() => setMsg('تم بدء اشتراك الباقة بنجاح.')).catch(() => {})}
-                                            className="mt-4 rounded-xl bg-[#19326A] py-2 text-xs font-bold text-white"
-                                        >
-                                            اشتراك الآن
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
+                    {tab === 'plans' && <VendorBillingPanel plans={plans} onMsg={setMsg} />}
 
                     {tab === 'settings' && <VendorProfileSettingsPanel />}
 
