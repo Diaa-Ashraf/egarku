@@ -30,8 +30,10 @@ export const authApi = {
     updatePassword: (payload) => apiClient.put('/user/password', payload).then((r) => r.data),
     updateAvatar: (formData) =>
         apiClient.post('/user/avatar', formData, { headers: { 'Content-Type': 'multipart/form-data' } }).then((r) => r.data),
+    deleteAccount: (password) => apiClient.delete('/user/account', { data: { password } }).then((r) => r.data),
     getNotifications: (params = {}) => apiClient.get('/notifications', { params }).then((r) => r.data),
     getUnreadCount: () => apiClient.get('/notifications/unread-count').then((r) => r.data),
     markRead: (id) => apiClient.post(`/notifications/${id}/read`).then((r) => r.data),
     markAllRead: () => apiClient.post('/notifications/read-all').then((r) => r.data),
+    deleteNotification: (id) => apiClient.delete(`/notifications/${id}`).then((r) => r.data),
 };

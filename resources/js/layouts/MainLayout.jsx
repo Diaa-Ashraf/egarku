@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
     Building2,
@@ -20,6 +20,7 @@ import {
 import { useAppConfig } from '../contexts/AppContext';
 import { useAuth } from '../contexts/AuthContext';
 import AiChatWidget from '../components/ai/AiChatWidget';
+import NotificationsBell from '../components/layout/NotificationsBell';
 
 export default function MainLayout() {
     const { marketplaces, isFeatureLive } = useAppConfig();
@@ -27,19 +28,31 @@ export default function MainLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [marketsOpen, setMarketsOpen] = useState(false);
 
+    useEffect(() => {
+        if (!mobileOpen && !marketsOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setMobileOpen(false);
+                setMarketsOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [mobileOpen, marketsOpen]);
+
     return (
         <div className="flex min-h-screen flex-col bg-[#F8F9FC] text-[#18181B]">
             <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
-                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                    <div className="flex items-center gap-6">
-                        <Link to="/" className="flex items-center gap-2">
+                <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+                    <div className="flex min-w-0 items-center gap-5">
+                        <Link to="/" className="flex shrink-0 items-center gap-2">
                             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white shadow-xs">
                                 <KeyRound className="h-5 w-5" />
                             </span>
                             <span className="text-xl font-extrabold tracking-tight text-[#19326A]">إيجاركو</span>
                         </Link>
 
-                        <nav className="hidden items-center gap-1 lg:flex">
+                        <nav className="hidden items-center gap-1 xl:flex">
                             <NavLink
                                 to="/"
                                 className={({ isActive }) =>
@@ -160,6 +173,7 @@ export default function MainLayout() {
 
                         {user ? (
                             <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                                <NotificationsBell />
                                 <Link
                                     to="/saved"
                                     aria-label="المفضلة"
@@ -187,24 +201,31 @@ export default function MainLayout() {
                                     className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
                                 >
                                     <User className="h-3.5 w-3.5 shrink-0" />
-                                    <span>{user.name?.split(' ')[0]}</span>
+                                    <span className="max-w-[96px] truncate">{user.name?.split(' ')[0]}</span>
                                 </Link>
                             </div>
                         ) : (
                             <Link
                                 to="/login"
-                                className="hidden items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] sm:inline-flex"
+                                className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] sm:inline-flex"
                             >
                                 <LogIn className="h-3.5 w-3.5" />
                                 <span>تسجيل الدخول</span>
                             </Link>
                         )}
 
+                        {user && (
+                            <div className="sm:hidden">
+                                <NotificationsBell />
+                            </div>
+                        )}
+
                         <button
                             type="button"
                             onClick={() => setMobileOpen((v) => !v)}
                             aria-label="القائمة"
-                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] text-zinc-700 lg:hidden"
+                            aria-expanded={mobileOpen}
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-zinc-700 xl:hidden"
                         >
                             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
                         </button>
@@ -212,7 +233,7 @@ export default function MainLayout() {
                 </div>
 
                 {mobileOpen && (
-                    <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5E7EB] bg-white px-4 py-4 lg:hidden">
+                    <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5E7EB] bg-white px-4 py-4 xl:hidden">
                         <div className="space-y-1">
                             <Link to="/" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
                                 الرئيسية

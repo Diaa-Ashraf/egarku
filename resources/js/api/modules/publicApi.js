@@ -15,6 +15,6 @@ export const publicApi = {
     getVendor: (id, params = {}) => apiClient.get(`/vendors/${id}`, { params }).then((r) => r.data),
     getPlans: (params = {}) => cachedGet('/plans', params, 120000),
     getPricing: () => cachedGet('/services/pricing', {}, 120000),
-    getPublicUnit: (shareSlug) => apiClient.get(`/u/${shareSlug}`).then((r) => r.data),
+    getPublicUnit: (shareSlug, params = {}) => apiClient.get(`/u/${shareSlug}`, { params }).then((r) => r.data),
     chatSearch: (payload) => apiClient.post('/chat', payload).then((r) => r.data),
 };

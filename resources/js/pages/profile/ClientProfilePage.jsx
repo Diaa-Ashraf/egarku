@@ -1,30 +1,52 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../../contexts/AuthContext';
 import { adsApi } from '../../api/modules/adsApi';
 import { authApi } from '../../api/modules/authApi';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
-import { User, Heart, LogOut, Shield } from 'lucide-react';
+import { Camera, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 
 export default function ClientProfilePage({ defaultTab = 'account' }) {
-    const { user, refreshMe, logout, savedIds, isVendor, advertiserRole, vendorMarketplace } = useAuth();
+    const { user, refreshMe, logout, clearSession, savedIds, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const location = useLocation();
+    const navigate = useNavigate();
+    const reduceMotion = useReducedMotion();
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab = location.pathname === '/saved' || searchParams.get('tab') === 'saved' ? 'saved' : defaultTab;
+    const urlTab = searchParams.get('tab');
+    const initialTab =
+        location.pathname === '/saved' || urlTab === 'saved'
+            ? 'saved'
+            : urlTab === 'security'
+              ? 'security'
+              : defaultTab;
 
     const [tab, setTab] = useState(initialTab);
     const [name, setName] = useState('');
     const [phone, setPhone] = useState('');
+    const [avatarBusy, setAvatarBusy] = useState(false);
     const [savedAds, setSavedAds] = useState([]);
     const [savedLoading, setSavedLoading] = useState(false);
     const [savedPage, setSavedPage] = useState(1);
     const [savedMeta, setSavedMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
     const [msg, setMsg] = useState('');
+    const [profileError, setProfileError] = useState('');
+    const [pwForm, setPwForm] = useState({ current_password: '', password: '', password_confirmation: '' });
+    const [pwMsg, setPwMsg] = useState('');
+    const [pwError, setPwError] = useState('');
+    const [deletePassword, setDeletePassword] = useState('');
+    const [deleteError, setDeleteError] = useState('');
 
     useEffect(() => {
-        const nextTab = location.pathname === '/saved' || searchParams.get('tab') === 'saved' ? 'saved' : defaultTab;
+        const qTab = searchParams.get('tab');
+        const nextTab =
+            location.pathname === '/saved' || qTab === 'saved'
+                ? 'saved'
+                : qTab === 'security'
+                  ? 'security'
+                  : defaultTab;
         setTab(nextTab);
     }, [location.pathname, searchParams, defaultTab]);
 
@@ -66,9 +88,11 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
 
     const handleTabChange = (nextTab) => {
         setTab(nextTab);
+        setMsg('');
+        setProfileError('');
         if (location.pathname === '/profile') {
-            if (nextTab === 'saved') {
-                setSearchParams({ tab: 'saved' });
+            if (nextTab === 'saved' || nextTab === 'security') {
+                setSearchParams({ tab: nextTab });
             } else {
                 setSearchParams({});
             }
@@ -92,19 +116,86 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
     const handleUpdate = async (e) => {
         e.preventDefault();
         setMsg('');
+        setProfileError('');
         try {
             await authApi.updateProfile({ name, phone });
             await refreshMe();
             setMsg('تم تحديث بياناتك بنجاح.');
         } catch (err) {
-            setMsg(err?.response?.data?.message || 'تعذر التحديث');
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setProfileError(firstErr || err?.response?.data?.message || 'تعذر تحديث البيانات.');
+        }
+    };
+
+    const handleAvatarChange = async (e) => {
+        const inputEl = e.target;
+        const file = inputEl.files?.[0];
+        if (!file) return;
+        setAvatarBusy(true);
+        setMsg('');
+        setProfileError('');
+        try {
+            const fd = new FormData();
+            fd.append('avatar', file);
+            await authApi.updateAvatar(fd);
+            await refreshMe();
+            setMsg('تم تحديث الصورة الشخصية بنجاح.');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setProfileError(firstErr || err?.response?.data?.message || 'تعذر رفع الصورة الشخصية.');
+        } finally {
+            inputEl.value = '';
+            setAvatarBusy(false);
+        }
+    };
+
+    const handlePasswordUpdate = async (e) => {
+        e.preventDefault();
+        setPwMsg('');
+        setPwError('');
+        try {
+            const res = await authApi.updatePassword(pwForm);
+            setPwMsg(res?.message || 'تم تغيير كلمة المرور بنجاح.');
+            setPwForm({ current_password: '', password: '', password_confirmation: '' });
+            clearSession();
+            navigate('/login');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setPwError(firstErr || err?.response?.data?.message || 'تعذر تغيير كلمة المرور.');
+        }
+    };
+
+    const handleDeleteAccount = async (e) => {
+        e.preventDefault();
+        setDeleteError('');
+        if (!window.confirm('هل أنت متأكد من حذف حسابك نهائياً؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+        try {
+            await authApi.deleteAccount(deletePassword);
+            clearSession();
+            navigate('/');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setDeleteError(firstErr || err?.response?.data?.message || 'تعذر حذف الحساب. تأكد من كلمة المرور.');
         }
     };
 
     if (!user) {
         return (
             <div className="mx-auto max-w-2xl px-4 py-16 text-center">
-                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-10 shadow-xs">
+                <motion.div
+                    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                    className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs sm:p-10"
+                >
                     <Heart className="mx-auto h-10 w-10 text-rose-500" />
                     <h1 className="mt-3 text-lg font-extrabold text-[#19326A]">سجّل دخولك للوصول إلى مفضلتك وحسابك</h1>
                     <p className="mt-1 text-xs font-semibold text-zinc-500">
@@ -112,11 +203,11 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                     </p>
                     <Link
                         to="/login"
-                        className="mt-5 inline-flex rounded-xl bg-[#19326A] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                        className="mt-5 inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-6 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
                     >
                         تسجيل الدخول
                     </Link>
-                </div>
+                </motion.div>
             </div>
         );
     }
@@ -125,11 +216,31 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
 
     return (
         <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-            <div className="mb-8 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                <div className="flex items-center gap-4">
-                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#19326A] text-xl font-extrabold text-white">
-                        {user.name?.charAt(0)}
-                    </div>
+            <motion.div
+                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6"
+            >
+                <div className="flex min-w-0 items-center gap-4">
+                    <label className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-[#19326A] text-xl font-extrabold text-white">
+                        {user.avatar_url ? (
+                            <img src={user.avatar_url} alt={user.name} className="h-full w-full rounded-2xl object-cover" />
+                        ) : (
+                            <span>{user.name?.charAt(0)}</span>
+                        )}
+                        <span className="absolute -bottom-1 -end-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#E68A2E] text-white shadow-xs transition sm:opacity-0 sm:group-hover:opacity-100">
+                            <Camera className="h-3 w-3" />
+                        </span>
+                        <input
+                            type="file"
+                            aria-label="تغيير الصورة الشخصية"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={avatarBusy}
+                            onChange={handleAvatarChange}
+                            className="hidden"
+                        />
+                    </label>
                     <div className="min-w-0">
                         <h1 className="text-lg font-extrabold text-[#19326A]">{user.name}</h1>
                         <p className="break-all text-xs text-zinc-500">{user.email}</p>
@@ -159,18 +270,29 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                 <button
                     type="button"
                     onClick={logout}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
                 >
                     <LogOut className="h-4 w-4" />
                     <span>تسجيل الخروج</span>
                 </button>
-            </div>
+            </motion.div>
 
-            <div className="mb-6 flex gap-2 border-b border-[#E5E7EB] pb-2">
+            {msg && (
+                <div role="status" aria-live="polite" className="mb-4 rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
+                    {msg}
+                </div>
+            )}
+            {profileError && (
+                <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
+                    {profileError}
+                </div>
+            )}
+
+            <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E5E7EB] pb-2">
                 <button
                     type="button"
                     onClick={() => handleTabChange('account')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                         tab === 'account' ? 'bg-[#19326A] text-white' : 'text-zinc-600 hover:bg-zinc-100'
                     }`}
                 >
@@ -180,7 +302,7 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                 <button
                     type="button"
                     onClick={() => handleTabChange('saved')}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                         tab === 'saved' ? 'bg-[#19326A] text-white' : 'text-zinc-600 hover:bg-zinc-100'
                     }`}
                 >
@@ -196,98 +318,227 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                         </span>
                     )}
                 </button>
+                <button
+                    type="button"
+                    onClick={() => handleTabChange('security')}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                        tab === 'security' ? 'bg-[#19326A] text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                    }`}
+                >
+                    <Lock className="h-4 w-4" />
+                    <span>الأمان وكلمة المرور</span>
+                </button>
             </div>
 
-            {tab === 'account' && (
-                <form onSubmit={handleUpdate} className="max-w-lg space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                    {msg && <div className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">{msg}</div>}
-                    <div>
-                        <label className="mb-1 block text-xs font-bold text-zinc-700">الاسم</label>
-                        <input
-                            type="text"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm outline-none focus:border-[#19326A]"
-                        />
-                    </div>
-                    <div>
-                        <label className="mb-1 block text-xs font-bold text-zinc-700">رقم الهاتف</label>
-                        <input
-                            type="text"
-                            value={phone}
-                            onChange={(e) => setPhone(e.target.value)}
-                            className="w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm outline-none focus:border-[#19326A]"
-                        />
-                    </div>
-                    <button
-                        type="submit"
-                        className="inline-flex items-center gap-2 rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
-                    >
-                        <Shield className="h-4 w-4" />
-                        <span>حفظ التغييرات</span>
-                    </button>
-                </form>
-            )}
-
-            {tab === 'saved' && (
-                <div className="space-y-6">
-                    {savedLoading ? (
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                            {Array.from({ length: 6 }).map((_, idx) => (
-                                <SkeletonCard key={idx} />
-                            ))}
-                        </div>
-                    ) : savedAds.length === 0 ? (
-                        <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-12 text-center">
-                            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
-                                <Heart className="h-6 w-6" />
-                            </span>
-                            <h2 className="mt-4 text-base font-extrabold text-[#19326A]">لا توجد إعلانات محفوظة بعد</h2>
-                            <p className="mt-1 text-xs font-semibold text-zinc-500">
-                                اضغط على أيقونة القلب في أي إعلان يعجبك لحفظه هنا والرجوع إليه بسهولة لاحقاً.
-                            </p>
-                            <Link
-                                to="/m/real-estate"
-                                className="mt-5 inline-flex rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
-                            >
-                                تصفح الإعلانات المتاحة
-                            </Link>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                {savedAds.map((ad, idx) => (
-                                    <AdCard key={ad.id} ad={ad} index={idx} onToggleSave={handleToggleSave} />
-                                ))}
+            <AnimatePresence mode="wait">
+                <motion.div
+                    key={tab}
+                    initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                    {tab === 'account' && (
+                        <form onSubmit={handleUpdate} className="max-w-lg space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                            <div>
+                                <label htmlFor="profile-name" className="mb-1 block text-xs font-bold text-zinc-700">
+                                    الاسم
+                                </label>
+                                <input
+                                    id="profile-name"
+                                    type="text"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 text-sm outline-none focus:border-[#19326A]"
+                                />
                             </div>
-
-                            {savedMeta.last_page > 1 && (
-                                <div className="flex items-center justify-center gap-2 pt-2">
-                                    <button
-                                        type="button"
-                                        disabled={savedPage <= 1}
-                                        onClick={() => setSavedPage((p) => Math.max(1, p - 1))}
-                                        className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] disabled:opacity-40"
-                                    >
-                                        السابق
-                                    </button>
-                                    <span className="px-3 text-xs font-bold text-zinc-600 tabular-nums">
-                                        صفحة {savedMeta.current_page} من {savedMeta.last_page}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        disabled={savedPage >= savedMeta.last_page}
-                                        onClick={() => setSavedPage((p) => Math.min(savedMeta.last_page, p + 1))}
-                                        className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] disabled:opacity-40"
-                                    >
-                                        التالي
-                                    </button>
-                                </div>
-                            )}
-                        </>
+                            <div>
+                                <label htmlFor="profile-phone" className="mb-1 block text-xs font-bold text-zinc-700">
+                                    رقم الهاتف
+                                </label>
+                                <input
+                                    id="profile-phone"
+                                    type="tel"
+                                    dir="ltr"
+                                    value={phone}
+                                    onChange={(e) => setPhone(e.target.value)}
+                                    className="h-10 w-full rounded-xl border border-[#E5E7EB] px-3 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+                            <button
+                                type="submit"
+                                className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                            >
+                                <Shield className="h-4 w-4" />
+                                <span>حفظ التغييرات</span>
+                            </button>
+                        </form>
                     )}
-                </div>
-            )}
+
+                    {tab === 'security' && (
+                        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                            <form onSubmit={handlePasswordUpdate} className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <h2 className="flex items-center gap-2 text-base font-extrabold text-[#19326A]">
+                                    <Lock className="h-4 w-4 text-[#E68A2E]" />
+                                    <span>تغيير كلمة المرور</span>
+                                </h2>
+                                {pwMsg && (
+                                    <div role="status" className="rounded-xl bg-emerald-50 p-3 text-xs font-bold text-emerald-700">
+                                        {pwMsg}
+                                    </div>
+                                )}
+                                {pwError && (
+                                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
+                                        {pwError}
+                                    </div>
+                                )}
+                                <div>
+                                    <label htmlFor="pw-current" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        كلمة المرور الحالية
+                                    </label>
+                                    <input
+                                        id="pw-current"
+                                        type="password"
+                                        required
+                                        value={pwForm.current_password}
+                                        onChange={(e) => setPwForm({ ...pwForm, current_password: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="pw-new" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        كلمة المرور الجديدة (8 أحرف على الأقل)
+                                    </label>
+                                    <input
+                                        id="pw-new"
+                                        type="password"
+                                        required
+                                        minLength={8}
+                                        value={pwForm.password}
+                                        onChange={(e) => setPwForm({ ...pwForm, password: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="pw-confirm" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        تأكيد كلمة المرور الجديدة
+                                    </label>
+                                    <input
+                                        id="pw-confirm"
+                                        type="password"
+                                        required
+                                        minLength={8}
+                                        value={pwForm.password_confirmation}
+                                        onChange={(e) => setPwForm({ ...pwForm, password_confirmation: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                >
+                                    <span>تحديث كلمة المرور</span>
+                                </button>
+                            </form>
+
+                            <form onSubmit={handleDeleteAccount} className="space-y-4 rounded-2xl border border-rose-200 bg-white p-6">
+                                <h2 className="flex items-center gap-2 text-base font-extrabold text-rose-700">
+                                    <Trash2 className="h-4 w-4" />
+                                    <span>حذف الحساب نهائياً</span>
+                                </h2>
+                                <p className="text-xs leading-relaxed text-zinc-600">
+                                    سيتم حذف حسابك وإنهاء جميع جلسات الدخول بشكل دائم. يرجى إدخال كلمة المرور للتأكيد.
+                                </p>
+                                {deleteError && (
+                                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-bold text-rose-700">
+                                        {deleteError}
+                                    </div>
+                                )}
+                                <div>
+                                    <label htmlFor="delete-pw" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        كلمة المرور للتأكيد
+                                    </label>
+                                    <input
+                                        id="delete-pw"
+                                        type="password"
+                                        required
+                                        value={deletePassword}
+                                        onChange={(e) => setDeletePassword(e.target.value)}
+                                        className="h-10 w-full rounded-xl border border-rose-200 bg-[#F8F9FC] px-3 text-sm outline-none focus:border-rose-500"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    className="inline-flex h-10 items-center gap-2 rounded-xl bg-rose-600 px-5 text-xs font-bold text-white transition hover:bg-rose-700"
+                                >
+                                    <Trash2 className="h-4 w-4" />
+                                    <span>حذف الحساب</span>
+                                </button>
+                            </form>
+                        </div>
+                    )}
+
+                    {tab === 'saved' && (
+                        <div className="space-y-6">
+                            {savedLoading ? (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    {Array.from({ length: 6 }).map((_, idx) => (
+                                        <SkeletonCard key={idx} />
+                                    ))}
+                                </div>
+                            ) : savedAds.length === 0 ? (
+                                <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-12 text-center">
+                                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-500">
+                                        <Heart className="h-6 w-6" />
+                                    </span>
+                                    <h2 className="mt-4 text-base font-extrabold text-[#19326A]">لا توجد إعلانات محفوظة بعد</h2>
+                                    <p className="mt-1 text-xs font-semibold text-zinc-500">
+                                        اضغط على أيقونة القلب في أي إعلان يعجبك لحفظه هنا والرجوع إليه بسهولة لاحقاً.
+                                    </p>
+                                    <Link
+                                        to="/m/real-estate"
+                                        className="mt-5 inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                    >
+                                        تصفح الإعلانات المتاحة
+                                    </Link>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                        {savedAds.map((ad, idx) => (
+                                            <AdCard key={ad.id} ad={ad} index={idx} onToggleSave={handleToggleSave} />
+                                        ))}
+                                    </div>
+
+                                    {savedMeta.last_page > 1 && (
+                                        <div className="flex items-center justify-center gap-2 pt-2">
+                                            <button
+                                                type="button"
+                                                disabled={savedPage <= 1}
+                                                onClick={() => setSavedPage((p) => Math.max(1, p - 1))}
+                                                className="min-h-[40px] rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] disabled:opacity-40"
+                                            >
+                                                السابق
+                                            </button>
+                                            <span className="px-3 text-xs font-bold text-zinc-600 tabular-nums">
+                                                صفحة {savedMeta.current_page} من {savedMeta.last_page}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                disabled={savedPage >= savedMeta.last_page}
+                                                onClick={() => setSavedPage((p) => Math.min(savedMeta.last_page, p + 1))}
+                                                className="min-h-[40px] rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] disabled:opacity-40"
+                                            >
+                                                التالي
+                                            </button>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    )}
+                </motion.div>
+            </AnimatePresence>
         </div>
     );
 }

@@ -11,20 +11,26 @@ import {
     Megaphone,
     MessageSquare,
     Package,
+    Pencil,
     PlusCircle,
+    Settings,
     Share2,
     ShieldCheck,
     Sparkles,
+    Trash2,
     Upload,
     Users,
 } from 'lucide-react';
+import { adsApi } from '../../api/modules/adsApi';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
+import EditAdModal from '../../components/dashboard/EditAdModal';
 import VendorCrmPanel from '../../components/dashboard/VendorCrmPanel';
+import VendorProfileSettingsPanel from '../../components/dashboard/VendorProfileSettingsPanel';
 
 export default function VendorDashboardPage() {
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
@@ -40,6 +46,7 @@ export default function VendorDashboardPage() {
     const [selectedAdId, setSelectedAdId] = useState('');
     const [matchingTenants, setMatchingTenants] = useState([]);
     const [shareKit, setShareKit] = useState(null);
+    const [editingAd, setEditingAd] = useState(null);
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
@@ -107,6 +114,17 @@ export default function VendorDashboardPage() {
             setShareKit(res?.data || null);
         } catch {
             setMsg('تعذر تحميل أدوات المشاركة.');
+        }
+    };
+
+    const handleDeleteAd = async (adId) => {
+        if (!window.confirm('هل أنت متأكد من حذف هذا الإعلان؟')) return;
+        try {
+            await adsApi.destroy(adId);
+            setMyAds((prev) => prev.filter((item) => Number(item.id) !== Number(adId)));
+            setMsg('تم حذف الإعلان بنجاح.');
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر حذف الإعلان.');
         }
     };
 
@@ -243,13 +261,14 @@ export default function VendorDashboardPage() {
         { id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package },
         { id: 'verification', label: 'التوثيق والمالك المباشر', icon: ShieldCheck },
         { id: 'plans', label: 'باقات المعلنين', icon: Award },
+        { id: 'settings', label: 'إعدادات ملف المعلن', icon: Settings },
         { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
     ];
 
     return (
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                <aside className="rounded-2xl border border-[#E5E7EB] bg-white p-4 lg:col-span-3">
+                <aside className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 lg:col-span-3">
                     <div className="border-b border-zinc-100 pb-4 lg:mb-4">
                         <p className="text-base font-extrabold text-[#19326A]">لوحة تحكم المعلن</p>
                         <p className="text-xs text-zinc-500">{user.vendor_profile?.display_name || user.name}</p>
@@ -314,7 +333,7 @@ export default function VendorDashboardPage() {
                     </nav>
                 </aside>
 
-                <div className="space-y-6 lg:col-span-9">
+                <div className="min-w-0 space-y-6 lg:col-span-9">
                     {msg && (
                         <div
                             role="status"
@@ -376,11 +395,11 @@ export default function VendorDashboardPage() {
 
                     {tab === 'ads' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <h2 className="text-lg font-extrabold">إعلاناتي (Single-Player Mode)</h2>
+                            <h2 className="text-lg font-extrabold">إعلاناتي وأدوات المشاركة</h2>
                             <div className="mt-4 space-y-3">
                                 {myAds.map((ad) => (
                                     <div key={ad.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-[#F8F9FC] p-4">
-                                        <div>
+                                        <div className="min-w-0">
                                             <p className="font-bold text-[#18181B]">{ad.title}</p>
                                             <p className="text-xs text-zinc-500 tabular-nums">
                                                 المشاهدات: {ad.views_count ?? 0} | التواصل: {ad.contacts_count ?? 0}
@@ -388,9 +407,10 @@ export default function VendorDashboardPage() {
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
                                             <select
+                                                aria-label="حالة توفر الإعلان"
                                                 value={ad.availability_status || 'available'}
                                                 onChange={(e) => handleAvailability(ad.id, e.target.value)}
-                                                className="h-9 rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                                className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
                                             >
                                                 <option value="available">متاحة</option>
                                                 <option value="reserved">محجوزة</option>
@@ -398,11 +418,28 @@ export default function VendorDashboardPage() {
                                             </select>
                                             <button
                                                 type="button"
+                                                onClick={() => setEditingAd(ad)}
+                                                className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                                <span>تعديل</span>
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => openShareKit(ad.id)}
-                                                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white"
+                                                className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white"
                                             >
                                                 <Share2 className="h-3.5 w-3.5" />
-                                                رابط المشاركة
+                                                <span>رابط المشاركة</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label="حذف الإعلان"
+                                                onClick={() => handleDeleteAd(ad.id)}
+                                                className="inline-flex h-10 items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <span>حذف</span>
                                             </button>
                                         </div>
                                     </div>
@@ -416,9 +453,10 @@ export default function VendorDashboardPage() {
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h2 className="text-lg font-extrabold">المستأجرون المطابقون لوحداتك</h2>
                                 <select
+                                    aria-label="اختيار الوحدة لعرض المستأجرين المطابقين"
                                     value={selectedAdId}
                                     onChange={(e) => setSelectedAdId(e.target.value)}
-                                    className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
+                                    className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
                                 >
                                     {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
                                 </select>
@@ -428,15 +466,15 @@ export default function VendorDashboardPage() {
                                     <p className="text-xs text-zinc-500">لا توجد طلبات مستأجرين مطابقة لهذه الوحدة حالياً.</p>
                                 ) : (
                                     matchingTenants.map((t) => (
-                                        <div key={t.id} className="flex items-center justify-between rounded-xl bg-[#F8F9FC] p-4 text-sm">
-                                            <div>
+                                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8F9FC] p-4 text-sm">
+                                            <div className="min-w-0">
                                                 <p className="font-bold">{t.title || t.user?.name || 'مستأجر مطابق'}</p>
                                                 <p className="text-xs text-zinc-500">تطابق {t.match_score ?? 90}%</p>
                                             </div>
                                             <button
                                                 type="button"
                                                 onClick={() => handleInviteTenant(t.id)}
-                                                className="rounded-xl bg-[#19326A] px-4 py-2 text-xs font-bold text-white"
+                                                className="h-10 shrink-0 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white"
                                             >
                                                 دعوة للمعاينة
                                             </button>
@@ -473,10 +511,10 @@ export default function VendorDashboardPage() {
                                         </div>
                                         {app.status === 'pending' ? (
                                             <div className="flex gap-2">
-                                                <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="rounded-xl bg-[#19326A] px-3 py-1.5 text-xs font-bold text-white">
+                                                <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="rounded-xl bg-[#19326A] px-3.5 py-2.5 text-xs font-bold text-white">
                                                     قبول وإصدار عقد
                                                 </button>
-                                                <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-bold text-white">
+                                                <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white">
                                                     رفض
                                                 </button>
                                             </div>
@@ -494,9 +532,10 @@ export default function VendorDashboardPage() {
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h2 className="text-lg font-extrabold">باقات تسويق وتأجير الوحدة الفاضية</h2>
                                 <select
+                                    aria-label="اختيار الوحدة لطلب باقة التسويق"
                                     value={selectedAdId}
                                     onChange={(e) => setSelectedAdId(e.target.value)}
-                                    className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
+                                    className="h-10 w-full max-w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold sm:w-auto"
                                 >
                                     {myAds.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
                                 </select>
@@ -528,6 +567,7 @@ export default function VendorDashboardPage() {
                                 <h2 className="text-lg font-extrabold">تقديم طلب توثيق أو شارة "مالك وليس وسيط"</h2>
                                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <select
+                                        aria-label="نوع التوثيق"
                                         value={verifyForm.verification_type}
                                         onChange={(e) => setVerifyForm({ ...verifyForm, verification_type: e.target.value })}
                                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
@@ -538,6 +578,7 @@ export default function VendorDashboardPage() {
                                     </select>
                                     <input
                                         type="text"
+                                        aria-label="رقم المستند أو البطاقة"
                                         placeholder="رقم المستند / البطاقة"
                                         value={verifyForm.document_number}
                                         onChange={(e) => setVerifyForm({ ...verifyForm, document_number: e.target.value })}
@@ -602,6 +643,8 @@ export default function VendorDashboardPage() {
                         </div>
                     )}
 
+                    {tab === 'settings' && <VendorProfileSettingsPanel />}
+
                     {tab === 'ai' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
                             <h2 className="flex items-center gap-2 text-lg font-extrabold">
@@ -630,6 +673,22 @@ export default function VendorDashboardPage() {
             </div>
 
             <AnimatePresence>
+                {editingAd && (
+                    <EditAdModal
+                        ad={editingAd}
+                        onClose={() => setEditingAd(null)}
+                        onSaved={(updated, apiMsg) => {
+                            setMyAds((prev) =>
+                                prev.map((item) => (Number(item.id) === Number(updated.id) ? { ...item, ...updated } : item))
+                            );
+                            setEditingAd(null);
+                            setMsg(apiMsg || 'تم تحديث بيانات الإعلان بنجاح.');
+                        }}
+                    />
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
                 {shareKit && (
                     <motion.div
                         role="dialog"
@@ -656,8 +715,11 @@ export default function VendorDashboardPage() {
                                 <button
                                     type="button"
                                     aria-label="نسخ رابط المشاركة"
-                                    onClick={() => navigator.clipboard?.writeText(shareKit.share_url)}
-                                    className="rounded-lg bg-[#19326A] p-2 text-white"
+                                    onClick={() => {
+                                        navigator.clipboard?.writeText(shareKit.share_url);
+                                        setMsg('تم نسخ رابط المشاركة.');
+                                    }}
+                                    className="rounded-lg bg-[#19326A] p-2.5 text-white"
                                 >
                                     <Copy className="h-3.5 w-3.5" />
                                 </button>

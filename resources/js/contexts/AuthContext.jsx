@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getAuthToken, setAuthToken } from '../api/client';
+import { getAuthToken, invalidateCache, setAuthToken } from '../api/client';
 import { adsApi } from '../api/modules/adsApi';
 import { authApi } from '../api/modules/authApi';
 
@@ -83,6 +83,13 @@ export function AuthProvider({ children }) {
         return res;
     };
 
+    const clearSession = useCallback(() => {
+        setAuthToken(null);
+        invalidateCache();
+        setUser(null);
+        setSavedIds([]);
+    }, []);
+
     const logout = async () => {
         await authApi.logout();
         setUser(null);
@@ -120,6 +127,7 @@ export function AuthProvider({ children }) {
                 login,
                 register,
                 logout,
+                clearSession,
                 refreshMe,
                 isVendor,
                 advertiserRole,

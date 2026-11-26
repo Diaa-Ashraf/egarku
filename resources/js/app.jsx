@@ -9,6 +9,7 @@ const HomePage = lazy(() => import('./pages/front/HomePage'));
 const MarketplacePage = lazy(() => import('./pages/front/MarketplacePage'));
 const SearchPage = lazy(() => import('./pages/front/SearchPage'));
 const AdDetailsPage = lazy(() => import('./pages/front/AdDetailsPage'));
+const PublicUnitSharePage = lazy(() => import('./pages/front/PublicUnitSharePage'));
 const VendorProfilePage = lazy(() => import('./pages/front/VendorProfilePage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
@@ -82,6 +83,7 @@ function App() {
                                 <Route path="/m/:slug" element={<MarketplacePage />} />
                                 <Route path="/search" element={<SearchPage />} />
                                 <Route path="/ads/:id" element={<AdDetailsPage />} />
+                                <Route path="/u/:shareSlug" element={<PublicUnitSharePage />} />
                                 <Route path="/vendors/:id" element={<VendorProfilePage />} />
                                 <Route path="/rooms" element={<RoomsPage />} />
                                 <Route path="/matching" element={<SmartMatchingPage />} />
