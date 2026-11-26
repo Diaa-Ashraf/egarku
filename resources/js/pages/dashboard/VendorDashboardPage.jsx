@@ -9,11 +9,14 @@ import {
     CheckCircle2,
     Copy,
     ExternalLink,
+    Eye,
     LayoutDashboard,
     Megaphone,
+    MessageCircle,
     MessageSquare,
     Package,
     Pencil,
+    Phone,
     PlusCircle,
     Settings,
     Share2,
@@ -416,21 +419,27 @@ export default function VendorDashboardPage() {
           : 'التوثيق والهوية';
 
     const navItems = [
-        { id: 'overview', label: 'نظرة عامة', icon: LayoutDashboard },
-        ...(isRoomHost ? [{ id: 'rooms', label: 'إدارة الغرف وطلبات الاستئجار', icon: BedDouble }] : []),
-        ...(isCompanyOrDev || isBroker ? [{ id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
-        { id: 'create', label: 'إضافة إعلان جديد', icon: PlusCircle },
-        { id: 'ads', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
-        ...(isOwner || isRoomHost ? [{ id: 'crm', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
-        { id: 'analytics', label: 'التحليلات التفصيلية', icon: BarChart3 },
-        ...(!isRoomHost ? [{ id: 'matching', label: 'المستأجرون المطابقون', icon: Sparkles }] : []),
-        { id: 'services', label: 'خدمات التمييز', icon: Sparkles },
-        ...(!isRoomHost ? [{ id: 'marketing', label: 'باقات تسويق الوحدة الفاضية', icon: Package }] : []),
-        { id: 'reviews', label: 'التقييمات', icon: Star },
-        { id: 'verification', label: verificationTabLabel, icon: ShieldCheck },
-        { id: 'plans', label: 'باقتي والمدفوعات', icon: Award },
-        { id: 'settings', label: 'إعدادات ملف المعلن', icon: Settings },
-        { id: 'ai', label: 'مساعد المعلن بالـ AI', icon: Bot },
+        { id: 'overview', group: 'management', label: 'نظرة عامة', icon: LayoutDashboard },
+        ...(isRoomHost ? [{ id: 'rooms', group: 'management', label: 'إدارة الغرف وطلبات الاستئجار', icon: BedDouble }] : []),
+        ...(isCompanyOrDev || isBroker ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
+        { id: 'create', group: 'management', label: 'إضافة إعلان جديد', icon: PlusCircle },
+        { id: 'ads', group: 'management', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
+        ...(isOwner || isRoomHost ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
+        { id: 'analytics', group: 'management', label: 'التحليلات التفصيلية', icon: BarChart3 },
+        ...(!isRoomHost ? [{ id: 'matching', group: 'growth', label: 'المستأجرون المطابقون', icon: Sparkles }] : []),
+        { id: 'services', group: 'growth', label: 'خدمات التمييز', icon: Sparkles },
+        ...(!isRoomHost ? [{ id: 'marketing', group: 'growth', label: 'باقات تسويق الوحدة الفاضية', icon: Package }] : []),
+        { id: 'reviews', group: 'growth', label: 'التقييمات', icon: Star },
+        { id: 'verification', group: 'account', label: verificationTabLabel, icon: ShieldCheck },
+        { id: 'plans', group: 'account', label: 'باقتي والمدفوعات', icon: Award },
+        { id: 'settings', group: 'account', label: 'إعدادات ملف المعلن', icon: Settings },
+        { id: 'ai', group: 'account', label: 'مساعد المعلن بالـ AI', icon: Bot },
+    ];
+
+    const navGroups = [
+        { key: 'management', title: 'الإدارة والعملاء' },
+        { key: 'growth', title: 'النمو والتسويق' },
+        { key: 'account', title: 'الحساب والاشتراك' },
     ];
 
     return (
@@ -478,24 +487,33 @@ export default function VendorDashboardPage() {
                         })}
                     </nav>
 
-                    <nav aria-label="قائمة لوحة المعلن" className="hidden space-y-1 lg:block">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
+                    <nav aria-label="قائمة لوحة المعلن" className="hidden space-y-4 lg:block">
+                        {navGroups.map((grp) => {
+                            const groupItems = navItems.filter((item) => item.group === grp.key);
+                            if (groupItems.length === 0) return null;
                             return (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => {
-                                        setTab(item.id);
-                                        setMsg('');
-                                    }}
-                                    className={`flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition ${
-                                        tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
-                                    }`}
-                                >
-                                    <Icon className="h-4 w-4 shrink-0" />
-                                    <span>{item.label}</span>
-                                </button>
+                                <div key={grp.key} className="space-y-1">
+                                    <p className="px-3 pb-1 text-[11px] font-extrabold text-zinc-400">{grp.title}</p>
+                                    {groupItems.map((item) => {
+                                        const Icon = item.icon;
+                                        return (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setTab(item.id);
+                                                    setMsg('');
+                                                }}
+                                                className={`flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition ${
+                                                    tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
+                                                }`}
+                                            >
+                                                <Icon className="h-4 w-4 shrink-0" />
+                                                <span>{item.label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
                             );
                         })}
                     </nav>
@@ -535,25 +553,159 @@ export default function VendorDashboardPage() {
                                 </p>
                             </div>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
-                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">إجمالي الإعلانات</p>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold text-zinc-500">إجمالي الإعلانات</p>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A]">
+                                            <Megaphone className="h-4 w-4" />
+                                        </span>
+                                    </div>
                                     <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
                                 </div>
-                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">إجمالي المشاهدات</p>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold text-zinc-500">إجمالي المشاهدات</p>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDF3E7] text-[#E68A2E]">
+                                            <Eye className="h-4 w-4" />
+                                        </span>
+                                    </div>
                                     <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.ads?.total_views ?? stats?.total_views ?? 0}</p>
                                 </div>
-                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">إجمالي التواصل</p>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold text-zinc-500">إجمالي التواصل</p>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-[#18181B]">
+                                            <MessageSquare className="h-4 w-4" />
+                                        </span>
+                                    </div>
                                     <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.ads?.total_contacts ?? stats?.total_contacts ?? 0}</p>
                                 </div>
-                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">كليكات الواتساب</p>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold text-zinc-500">كليكات الواتساب</p>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                                            <MessageCircle className="h-4 w-4" />
+                                        </span>
+                                    </div>
                                     <p className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">{stats?.clicks?.whatsapp_clicks ?? 0}</p>
                                 </div>
-                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                    <p className="text-xs text-zinc-500">كليكات الهاتف</p>
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <p className="text-xs font-bold text-zinc-500">كليكات الهاتف</p>
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A]">
+                                            <Phone className="h-4 w-4" />
+                                        </span>
+                                    </div>
                                     <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.clicks?.phone_clicks ?? 0}</p>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 lg:col-span-7">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="flex items-center gap-2 text-base font-extrabold text-[#19326A]">
+                                            <Eye className="h-4 w-4 text-[#E68A2E]" />
+                                            <span>أكثر إعلان مشاهدة</span>
+                                        </h2>
+                                        <button
+                                            type="button"
+                                            onClick={() => setTab('ads')}
+                                            className="inline-flex min-h-[40px] items-center rounded-xl px-3 text-xs font-bold text-[#19326A] transition hover:bg-[#EEF2FA]"
+                                        >
+                                            عرض كل الإعلانات
+                                        </button>
+                                    </div>
+                                    {stats?.most_viewed_ad ? (
+                                        <div className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-100 bg-[#F8F9FC] p-4">
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <img
+                                                    src={stats.most_viewed_ad.main_image || '/images/placeholder-unit.jpg'}
+                                                    alt={stats.most_viewed_ad.title}
+                                                    onError={(e) => {
+                                                        e.currentTarget.onerror = null;
+                                                        e.currentTarget.src = '/images/placeholder-unit.jpg';
+                                                    }}
+                                                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                                                />
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-extrabold text-[#18181B]">
+                                                        {stats.most_viewed_ad.title}
+                                                    </p>
+                                                    <p className="mt-1 text-xs font-semibold text-zinc-500 tabular-nums">
+                                                        {stats.most_viewed_ad.views_count ?? 0} مشاهدة • {stats.most_viewed_ad.contacts_count ?? 0} تواصل
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <Link
+                                                to={`/ads/${stats.most_viewed_ad.id}`}
+                                                className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                            >
+                                                <ExternalLink className="h-3.5 w-3.5" />
+                                                <span>معاينة الإعلان</span>
+                                            </Link>
+                                        </div>
+                                    ) : (
+                                        <div className="mt-4 rounded-xl bg-[#F8F9FC] p-5 text-center">
+                                            <p className="text-xs font-semibold text-zinc-500">لا توجد بيانات إعلانات بعد. ابدأ بإضافة إعلانك الأول.</p>
+                                            <button
+                                                type="button"
+                                                onClick={() => setTab('create')}
+                                                className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                            >
+                                                <PlusCircle className="h-3.5 w-3.5" />
+                                                <span>إضافة إعلان جديد</span>
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-white p-5 lg:col-span-5">
+                                    <div>
+                                        <h2 className="flex items-center gap-2 text-base font-extrabold text-[#19326A]">
+                                            <Award className="h-4 w-4 text-[#E68A2E]" />
+                                            <span>استهلاك الباقة واختصارات سريعة</span>
+                                        </h2>
+                                        <div className="mt-4 grid grid-cols-2 gap-2.5 text-center">
+                                            <div className="rounded-xl bg-[#F8F9FC] p-3">
+                                                <p className="text-[11px] font-bold text-zinc-500">الإعلانات هذا الشهر</p>
+                                                <p className="mt-1 text-lg font-extrabold text-[#19326A] tabular-nums">
+                                                    {stats?.usage?.ads_count ?? 0} / {stats?.limits?.ad_limit ?? 3}
+                                                </p>
+                                            </div>
+                                            <div className="rounded-xl bg-[#F8F9FC] p-3">
+                                                <p className="text-[11px] font-bold text-zinc-500">الإعلانات المميزة</p>
+                                                <p className="mt-1 text-lg font-extrabold text-[#E68A2E] tabular-nums">
+                                                    {stats?.usage?.featured_count ?? 0} / {stats?.limits?.featured_limit ?? 0}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="mt-4 flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setTab('create')}
+                                            className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                        >
+                                            <PlusCircle className="h-3.5 w-3.5" />
+                                            <span>إضافة إعلان</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setTab('crm')}
+                                            className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                                        >
+                                            <Users className="h-3.5 w-3.5" />
+                                            <span>إدارة العملاء</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setTab('analytics')}
+                                            className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                                        >
+                                            <BarChart3 className="h-3.5 w-3.5" />
+                                            <span>التحليلات</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     Building2,
     ChevronDown,
@@ -12,7 +13,6 @@ import {
     Menu,
     Phone,
     PlusCircle,
-    ShieldCheck,
     Sparkles,
     User,
     X,
@@ -25,6 +25,7 @@ import NotificationsBell from '../components/layout/NotificationsBell';
 export default function MainLayout() {
     const { marketplaces, isFeatureLive } = useAppConfig();
     const { user, logout, savedIds, isVendor } = useAuth();
+    const reduceMotion = useReducedMotion();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [marketsOpen, setMarketsOpen] = useState(false);
 
@@ -44,19 +45,19 @@ export default function MainLayout() {
         <div className="flex min-h-screen flex-col bg-[#F8F9FC] text-[#18181B]">
             <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
                 <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                    <div className="flex min-w-0 items-center gap-5">
+                    <div className="flex min-w-0 items-center gap-4">
                         <Link to="/" className="flex shrink-0 items-center gap-2">
                             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white shadow-xs">
                                 <KeyRound className="h-5 w-5" />
                             </span>
-                            <span className="text-xl font-extrabold tracking-tight text-[#19326A]">إيجاركو</span>
+                            <span className="whitespace-nowrap text-xl font-extrabold tracking-tight text-[#19326A]">إيجاركو</span>
                         </Link>
 
                         <nav className="hidden items-center gap-1 xl:flex">
                             <NavLink
                                 to="/"
                                 className={({ isActive }) =>
-                                    `rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                                    `inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
                                         isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                     }`
                                 }
@@ -65,43 +66,51 @@ export default function MainLayout() {
                             </NavLink>
 
                             <div
-                                className="relative"
+                                className="relative shrink-0"
                                 onMouseEnter={() => setMarketsOpen(true)}
                                 onMouseLeave={() => setMarketsOpen(false)}
                             >
                                 <button
                                     type="button"
                                     onClick={() => setMarketsOpen((v) => !v)}
-                                    className="flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-zinc-100"
+                                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-100"
                                 >
                                     <span>الفئات الشائعة</span>
-                                    <ChevronDown className="h-4 w-4" />
+                                    <ChevronDown className="h-4 w-4 shrink-0" />
                                 </button>
 
-                                {marketsOpen && marketplaces.length > 0 && (
-                                    <div className="absolute start-0 top-full w-64 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-xl">
-                                        {marketplaces.map((mp) => (
-                                            <Link
-                                                key={mp.id}
-                                                to={`/m/${mp.slug}`}
-                                                onClick={() => setMarketsOpen(false)}
-                                                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
-                                            >
-                                                <span>{mp.name}</span>
-                                                {mp.ads_count !== undefined && (
-                                                    <span className="text-xs text-zinc-400 tabular-nums">{mp.ads_count}</span>
-                                                )}
-                                            </Link>
-                                        ))}
-                                    </div>
-                                )}
+                                <AnimatePresence>
+                                    {marketsOpen && marketplaces.length > 0 && (
+                                        <motion.div
+                                            initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={reduceMotion ? undefined : { opacity: 0, y: 4 }}
+                                            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                                            className="absolute start-0 top-full w-64 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-xl"
+                                        >
+                                            {marketplaces.map((mp) => (
+                                                <Link
+                                                    key={mp.id}
+                                                    to={`/m/${mp.slug}`}
+                                                    onClick={() => setMarketsOpen(false)}
+                                                    className="flex min-h-[40px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                                >
+                                                    <span>{mp.name}</span>
+                                                    {mp.ads_count !== undefined && (
+                                                        <span className="text-xs text-zinc-400 tabular-nums">{mp.ads_count}</span>
+                                                    )}
+                                                </Link>
+                                            ))}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </div>
 
                             {isFeatureLive('room_rental') && (
                                 <NavLink
                                     to="/rooms"
                                     className={({ isActive }) =>
-                                        `rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                                        `inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
                                             isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
@@ -114,12 +123,12 @@ export default function MainLayout() {
                                 <NavLink
                                     to="/matching"
                                     className={({ isActive }) =>
-                                        `flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                                        `inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
                                             isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
                                 >
-                                    <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
                                     <span>التطابق الذكي</span>
                                 </NavLink>
                             )}
@@ -128,12 +137,12 @@ export default function MainLayout() {
                                 <NavLink
                                     to="/b2b"
                                     className={({ isActive }) =>
-                                        `flex items-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                                        `inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
                                             isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
                                         }`
                                     }
                                 >
-                                    <Building2 className="h-3.5 w-3.5 text-[#19326A]" />
+                                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[#19326A]" />
                                     <span>سكن الشركات</span>
                                 </NavLink>
                             )}
@@ -141,7 +150,7 @@ export default function MainLayout() {
                             <NavLink
                                 to="/coming-soon"
                                 className={({ isActive }) =>
-                                    `rounded-xl px-3 py-2 text-sm font-semibold transition ${
+                                    `inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
                                         isActive ? 'bg-[#FFF4E5] text-[#C9731C]' : 'text-zinc-700 hover:bg-zinc-100'
                                     }`
                                 }
@@ -151,20 +160,11 @@ export default function MainLayout() {
                         </nav>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2.5">
-                        <a
-                            href="tel:+201234567890"
-                            className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-bold text-zinc-600 hover:text-[#19326A] 2xl:inline-flex"
-                            dir="ltr"
-                        >
-                            <Phone className="h-3.5 w-3.5 shrink-0 text-[#19326A]" />
-                            <span>+20 123 456 7890</span>
-                        </a>
-
+                    <div className="flex shrink-0 items-center gap-2">
                         {(!user || isVendor) && (
                             <Link
                                 to={user ? '/dashboard' : '/register'}
-                                className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] sm:inline-flex"
+                                className="hidden min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#19326A] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#122550] md:inline-flex"
                             >
                                 <PlusCircle className="h-4 w-4 shrink-0" />
                                 <span>أضف إعلانك</span>
@@ -172,12 +172,12 @@ export default function MainLayout() {
                         )}
 
                         {user ? (
-                            <div className="hidden shrink-0 items-center gap-2 sm:flex">
+                            <div className="hidden shrink-0 items-center gap-2 md:flex">
                                 <NotificationsBell />
                                 <Link
                                     to="/saved"
                                     aria-label="المفضلة"
-                                    className="relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-rose-300 hover:text-rose-600"
+                                    className="relative inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-rose-300 hover:text-rose-600"
                                 >
                                     <Heart className={`h-3.5 w-3.5 shrink-0 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
                                     <span>المفضلة</span>
@@ -190,7 +190,7 @@ export default function MainLayout() {
                                 {isVendor && (
                                     <Link
                                         to="/dashboard"
-                                        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
+                                        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
                                     >
                                         <LayoutDashboard className="h-3.5 w-3.5 shrink-0" />
                                         <span>لوحة المعلن</span>
@@ -198,7 +198,7 @@ export default function MainLayout() {
                                 )}
                                 <Link
                                     to="/profile"
-                                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3 py-1.5 text-xs font-bold text-[#19326A]"
+                                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-[#EEF2FA] px-3.5 py-2 text-xs font-bold text-[#19326A]"
                                 >
                                     <User className="h-3.5 w-3.5 shrink-0" />
                                     <span className="max-w-[96px] truncate">{user.name?.split(' ')[0]}</span>
@@ -207,7 +207,7 @@ export default function MainLayout() {
                         ) : (
                             <Link
                                 to="/login"
-                                className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] sm:inline-flex"
+                                className="hidden min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A] md:inline-flex"
                             >
                                 <LogIn className="h-3.5 w-3.5" />
                                 <span>تسجيل الدخول</span>
@@ -215,7 +215,7 @@ export default function MainLayout() {
                         )}
 
                         {user && (
-                            <div className="sm:hidden">
+                            <div className="md:hidden">
                                 <NotificationsBell />
                             </div>
                         )}
@@ -232,67 +232,90 @@ export default function MainLayout() {
                     </div>
                 </div>
 
-                {mobileOpen && (
-                    <div className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5E7EB] bg-white px-4 py-4 xl:hidden">
-                        <div className="space-y-1">
-                            <Link to="/" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                الرئيسية
-                            </Link>
-                            {marketplaces.map((mp) => (
-                                <Link
-                                    key={mp.id}
-                                    to={`/m/${mp.slug}`}
-                                    onClick={() => setMobileOpen(false)}
-                                    className="block rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-[#EEF2FA] hover:text-[#19326A]"
-                                >
-                                    {mp.name}
+                <AnimatePresence>
+                    {mobileOpen && (
+                        <motion.div
+                            initial={reduceMotion ? false : { opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="max-h-[calc(100vh-4rem)] overflow-y-auto border-t border-[#E5E7EB] bg-white px-4 py-4 xl:hidden"
+                        >
+                            <div className="space-y-1">
+                                <Link to="/" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                    الرئيسية
                                 </Link>
-                            ))}
-                            <Link to="/rooms" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                إيجار بالغرفة
-                            </Link>
-                            <Link to="/matching" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                التطابق الذكي
-                            </Link>
-                            <Link to="/b2b" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                سكن الشركات B2B
-                            </Link>
-                            <Link to="/contracts" onClick={() => setMobileOpen(false)} className="block rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                عقودي والتقييم المتبادل
-                            </Link>
-                            <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3">
-                                {user ? (
-                                    <>
-                                        {isVendor && (
-                                            <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
-                                                لوحة المعلن
-                                            </Link>
-                                        )}
-                                        <Link to="/saved" onClick={() => setMobileOpen(false)} className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-semibold text-zinc-700">
-                                            <Heart className={`h-4 w-4 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
-                                            <span>المفضلة</span>
-                                            {savedIds.length > 0 && (
-                                                <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
-                                                    {savedIds.length}
-                                                </span>
-                                            )}
-                                        </Link>
-                                        <Link to="/profile" onClick={() => setMobileOpen(false)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-center text-sm font-semibold">
-                                            حسابي ({user.name})
-                                        </Link>
-                                        <button type="button" onClick={() => { logout(); setMobileOpen(false); }} className="rounded-xl px-4 py-2 text-sm font-semibold text-rose-600">
-                                            تسجيل الخروج
-                                        </button>
-                                    </>
-                                ) : (
-                                    <Link to="/login" onClick={() => setMobileOpen(false)} className="rounded-xl bg-[#19326A] px-4 py-2.5 text-center text-sm font-bold text-white">
-                                        تسجيل الدخول / حساب جديد
+                                {marketplaces.map((mp) => (
+                                    <Link
+                                        key={mp.id}
+                                        to={`/m/${mp.slug}`}
+                                        onClick={() => setMobileOpen(false)}
+                                        className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                    >
+                                        {mp.name}
+                                    </Link>
+                                ))}
+                                {isFeatureLive('room_rental') && (
+                                    <Link to="/rooms" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                        إيجار بالغرفة
                                     </Link>
                                 )}
+                                {isFeatureLive('smart_matching') && (
+                                    <Link to="/matching" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                        التطابق الذكي
+                                    </Link>
+                                )}
+                                {isFeatureLive('b2b_housing') && (
+                                    <Link to="/b2b" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                        سكن الشركات B2B
+                                    </Link>
+                                )}
+                                <Link to="/contracts" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                    عقودي والتقييم المتبادل
+                                </Link>
+                                <Link to="/coming-soon" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold text-[#C9731C] hover:bg-[#FFF4E5]">
+                                    قريباً
+                                </Link>
+                                <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3">
+                                    {(!user || isVendor) && (
+                                        <Link to={user ? '/dashboard' : '/register'} onClick={() => setMobileOpen(false)} className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl bg-[#19326A] px-4 py-2 text-sm font-bold text-white">
+                                            <PlusCircle className="h-4 w-4 shrink-0" />
+                                            <span>أضف إعلانك</span>
+                                        </Link>
+                                    )}
+                                    {user ? (
+                                        <>
+                                            {isVendor && (
+                                                <Link to="/dashboard" onClick={() => setMobileOpen(false)} className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#19326A] px-4 py-2 text-sm font-bold text-[#19326A]">
+                                                    لوحة المعلن
+                                                </Link>
+                                            )}
+                                            <Link to="/saved" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-semibold text-zinc-700">
+                                                <Heart className={`h-4 w-4 ${savedIds.length > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
+                                                <span>المفضلة</span>
+                                                {savedIds.length > 0 && (
+                                                    <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold text-white tabular-nums">
+                                                        {savedIds.length}
+                                                    </span>
+                                                )}
+                                            </Link>
+                                            <Link to="/profile" onClick={() => setMobileOpen(false)} className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-semibold">
+                                                حسابي ({user.name})
+                                            </Link>
+                                            <button type="button" onClick={() => { logout(); setMobileOpen(false); }} className="inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-rose-600">
+                                                تسجيل الخروج
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <Link to="/login" onClick={() => setMobileOpen(false)} className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#19326A] px-4 py-2 text-sm font-bold text-white">
+                                            تسجيل الدخول / حساب جديد
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
-                        </div>
-                    </div>
-                )}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
             </header>
 
             <main className="flex-1">
