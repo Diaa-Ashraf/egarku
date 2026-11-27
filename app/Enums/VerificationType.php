@@ -9,6 +9,7 @@ enum VerificationType: string
     case IdentityKyc = 'identity_kyc';
     case CommercialRegister = 'commercial_register';
     case OwnershipProof = 'ownership_proof';
+    case ListingProof = 'listing_proof';
 
     public function label(): string
     {
@@ -16,6 +17,7 @@ enum VerificationType: string
             self::IdentityKyc => 'توثيق الهوية الشخصية',
             self::CommercialRegister => 'سجل تجاري / شركة',
             self::OwnershipProof => 'إثبات ملكية (مالك وليس وسيط)',
+            self::ListingProof => 'توثيق إعلان عقاري (إعلان موثّق)',
         };
     }
 
@@ -24,7 +26,7 @@ enum VerificationType: string
         return match ($this) {
             self::IdentityKyc => 'info',
             self::CommercialRegister => 'primary',
-            self::OwnershipProof => 'success',
+            self::OwnershipProof, self::ListingProof => 'success',
         };
     }
 

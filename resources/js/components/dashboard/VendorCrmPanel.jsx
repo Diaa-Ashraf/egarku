@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Calendar, CheckCircle2, MessageCircle, Phone, Search, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, Calendar, CheckCircle2, Clock, MessageCircle, Phone, Search, ShieldCheck, Users } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import TenantTrustModal from './TenantTrustModal';
 
@@ -36,6 +36,7 @@ export default function VendorCrmPanel({ myAds = [] }) {
     const [savingId, setSavingId] = useState(null);
     const [feedback, setFeedback] = useState('');
     const [trustTarget, setTrustTarget] = useState(null);
+    const [responseReport, setResponseReport] = useState(null);
 
     const fetchLeads = useCallback(async () => {
         setLoading(true);
@@ -49,6 +50,7 @@ export default function VendorCrmPanel({ myAds = [] }) {
             const items = Array.isArray(data.items) ? data.items : [];
             setLeads(items);
             if (data.summary) setSummary(data.summary);
+            if (data.response_report) setResponseReport(data.response_report);
 
             const nextDrafts = {};
             items.forEach((item) => {
@@ -99,6 +101,44 @@ export default function VendorCrmPanel({ myAds = [] }) {
 
     return (
         <div className="space-y-5">
+            {responseReport && (
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2.5">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A]">
+                                <Clock className="h-5 w-5" />
+                            </span>
+                            <div>
+                                <p className="text-sm font-extrabold text-[#19326A]">
+                                    درجة سرعة الرد: {responseReport.label}
+                                </p>
+                                <p className="text-xs text-zinc-500 tabular-nums">
+                                    نسبة الاستجابة: {responseReport.response_rate ?? 0}%
+                                    {responseReport.avg_response_minutes !== null && responseReport.avg_response_minutes !== undefined
+                                        ? ` • متوسط الرد: ${responseReport.avg_response_minutes} دقيقة`
+                                        : ''}
+                                </p>
+                            </div>
+                        </div>
+                        <span className="rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-extrabold text-[#19326A] tabular-nums">
+                            إجمالي المتفاعلين: {responseReport.total_leads ?? 0}
+                        </span>
+                    </div>
+
+                    {Number(responseReport.delayed_unanswered_count || 0) > 0 && (
+                        <div
+                            role="alert"
+                            className="mt-3 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-[#FFF4E5] p-3.5 text-xs font-bold text-[#92400E]"
+                        >
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E68A2E]" />
+                            <span>
+                                تنبيه: لديك {responseReport.delayed_unanswered_count} عملاء ينتظرون رداً منذ أكثر من ساعتين. التأخر في الرد يجعلك تخسر العملاء لمعلنين أسرع استجابة — حدّث حالة العميل الآن.
+                            </span>
+                        </div>
+                    )}
+                </div>
+            )}
+
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 sm:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>

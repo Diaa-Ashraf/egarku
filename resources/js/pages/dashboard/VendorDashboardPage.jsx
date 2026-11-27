@@ -107,6 +107,8 @@ export default function VendorDashboardPage() {
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
+    const [weeklyDigest, setWeeklyDigest] = useState(null);
+    const [confirmingAdId, setConfirmingAdId] = useState(null);
 
     const defaultVerifyType = isCompanyOrDev
         ? 'commercial_register'
@@ -116,6 +118,7 @@ export default function VendorDashboardPage() {
 
     const [verifyForm, setVerifyForm] = useState({
         verification_type: defaultVerifyType,
+        ad_id: '',
         document_number: '',
         document_file: null,
         notes: '',
@@ -128,6 +131,7 @@ export default function VendorDashboardPage() {
     useEffect(() => {
         if (!user || !isVendor) return;
         dashboardApi.getStats().then((r) => setStats(r?.data || null)).catch(() => {});
+        dashboardApi.getWeeklyDigest().then((r) => setWeeklyDigest(r?.data || null)).catch(() => {});
         dashboardApi
             .getMyAds()
             .then((r) => {
@@ -246,6 +250,33 @@ export default function VendorDashboardPage() {
         }
     };
 
+    const handleConfirmAvailability = async (adId) => {
+        setConfirmingAdId(adId);
+        try {
+            const res = await dashboardApi.confirmAdAvailability(adId);
+            const updated = res?.data || {};
+            setMyAds((prev) =>
+                prev.map((a) =>
+                    Number(a.id) === Number(adId)
+                        ? {
+                              ...a,
+                              status: updated.status || a.status,
+                              availability_prompted_at: null,
+                              auto_hidden_at: null,
+                              last_availability_confirmed_at: updated.last_availability_confirmed_at || new Date().toISOString(),
+                          }
+                        : a
+                )
+            );
+            setMsg(res?.message || 'تم تأكيد توفر الإعلان بنجاح.');
+            dashboardApi.getWeeklyDigest().then((r) => setWeeklyDigest(r?.data || null)).catch(() => {});
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر تأكيد توفر الإعلان.');
+        } finally {
+            setConfirmingAdId(null);
+        }
+    };
+
     const handleVerificationSubmit = async (e) => {
         e.preventDefault();
         if (!verifyForm.document_file) {
@@ -255,12 +286,13 @@ export default function VendorDashboardPage() {
         try {
             const fd = new FormData();
             fd.append('verification_type', verifyForm.verification_type);
+            if (verifyForm.ad_id) fd.append('ad_id', verifyForm.ad_id);
             if (verifyForm.document_number) fd.append('document_number', verifyForm.document_number);
             if (verifyForm.notes) fd.append('notes', verifyForm.notes);
             fd.append('documents[]', verifyForm.document_file);
             await dashboardApi.submitVerification(fd);
             setMsg('تم إرسال طلب التوثيق بنجاح وسيتم مراجعته.');
-            setVerifyForm((prev) => ({ ...prev, document_number: '', document_file: null, notes: '' }));
+            setVerifyForm((prev) => ({ ...prev, ad_id: '', document_number: '', document_file: null, notes: '' }));
             dashboardApi
                 .getVerifications()
                 .then((r) => setVerifications(Array.isArray(r?.data) ? r.data : []))
@@ -708,6 +740,70 @@ export default function VendorDashboardPage() {
                                     </div>
                                 </div>
                             </div>
+
+                            {(() => {
+                                const staleAds = myAds.filter((a) => a.availability_prompted_at || a.auto_hidden_at);
+                                return staleAds.length > 0 ? (
+                                    <div className="rounded-2xl border border-amber-200 bg-[#FFF4E5] p-5">
+                                        <p className="text-sm font-extrabold text-[#92400E]">
+                                            تأكيد دوري لتوفر الإعلانات ("لسه متاح؟")
+                                        </p>
+                                        <p className="mt-1 text-xs font-semibold text-[#92400E]/90">
+                                            يرجى تأكيد أن الوحدات التالية ما زالت متاحة حتى يستمر ظهورها للباحثين:
+                                        </p>
+                                        <div className="mt-3 space-y-2">
+                                            {staleAds.map((ad) => (
+                                                <div key={ad.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3 text-xs">
+                                                    <div className="min-w-0">
+                                                        <p className="truncate font-extrabold text-[#18181B]">{ad.title}</p>
+                                                        {ad.auto_hidden_at && (
+                                                            <p className="text-[11px] font-bold text-rose-600">مخفي مؤقتاً لعدم تأكيد التوفر</p>
+                                                        )}
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        disabled={confirmingAdId === ad.id}
+                                                        onClick={() => handleConfirmAvailability(ad.id)}
+                                                        className="inline-flex min-h-[40px] shrink-0 items-center rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                                    >
+                                                        {confirmingAdId === ad.id ? 'جاري التأكيد...' : 'نعم، ما زال متاحاً'}
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ) : null;
+                            })()}
+
+                            {weeklyDigest && (
+                                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <h2 className="flex items-center gap-2 text-base font-extrabold text-[#19326A]">
+                                            <BarChart3 className="h-4 w-4 text-[#E68A2E]" />
+                                            <span>الملخص الأسبوعي وأكثر المناطق طلباً (آخر 7 أيام)</span>
+                                        </h2>
+                                        <span className="rounded-full bg-[#EEF2FA] px-3 py-1 text-[11px] font-bold text-[#19326A] tabular-nums">
+                                            {weeklyDigest.views_count ?? 0} مشاهدة • {weeklyDigest.total_clicks ?? 0} تواصل
+                                        </span>
+                                    </div>
+                                    {weeklyDigest.recommendation && (
+                                        <p className="mt-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold text-zinc-700">
+                                            {weeklyDigest.recommendation}
+                                        </p>
+                                    )}
+                                    {Array.isArray(weeklyDigest.top_demand_areas) && weeklyDigest.top_demand_areas.length > 0 && (
+                                        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                            {weeklyDigest.top_demand_areas.map((area) => (
+                                                <div key={area.area_id} className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs">
+                                                    <p className="font-extrabold text-[#19326A]">{area.area_name}</p>
+                                                    <p className="text-[11px] text-zinc-500">{area.city_name}</p>
+                                                    <p className="mt-1 font-bold text-[#E68A2E] tabular-nums">{area.demand_score} تفاعل</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     )}
 
@@ -733,9 +829,19 @@ export default function VendorDashboardPage() {
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <p className="font-bold text-[#18181B]">{ad.title}</p>
+                                                {Boolean(ad.is_verified_listing) && (
+                                                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                                                        إعلان موثّق
+                                                    </span>
+                                                )}
                                                 {Boolean(ad.is_b2b_ready) && (
                                                     <span className="rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-bold text-[#19326A]">
                                                         جاهز لسكن الشركات B2B
+                                                    </span>
+                                                )}
+                                                {(ad.availability_prompted_at || ad.auto_hidden_at) && (
+                                                    <span className="rounded-full bg-[#FFF4E5] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
+                                                        {ad.auto_hidden_at ? 'مخفي لعدم التأكيد' : 'بانتظار تأكيد التوفر'}
                                                     </span>
                                                 )}
                                             </div>
@@ -744,6 +850,16 @@ export default function VendorDashboardPage() {
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
+                                            {(ad.availability_prompted_at || ad.auto_hidden_at) && (
+                                                <button
+                                                    type="button"
+                                                    disabled={confirmingAdId === ad.id}
+                                                    onClick={() => handleConfirmAvailability(ad.id)}
+                                                    className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                                >
+                                                    {confirmingAdId === ad.id ? 'جاري التأكيد...' : 'نعم، ما زال متاحاً'}
+                                                </button>
+                                            )}
                                             <select
                                                 aria-label="حالة توفر الإعلان"
                                                 value={ad.availability_status || 'available'}
@@ -1103,19 +1219,34 @@ export default function VendorDashboardPage() {
                                         {isOwner && (
                                             <option value="ownership_proof">إثبات ملكية (لشارة مالك مباشر)</option>
                                         )}
+                                        <option value="listing_proof">توثيق إعلان عقاري (إعلان موثّق)</option>
                                         <option value="identity_kyc">توثيق الهوية الشخصية</option>
                                         {isCompanyOrDev && (
                                             <option value="commercial_register">السجل التجاري للشركات</option>
                                         )}
                                     </select>
-                                    <input
-                                        type="text"
-                                        aria-label="رقم المستند أو البطاقة"
-                                        placeholder="رقم المستند / البطاقة"
-                                        value={verifyForm.document_number}
-                                        onChange={(e) => setVerifyForm({ ...verifyForm, document_number: e.target.value })}
-                                        className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                                    />
+                                    {(verifyForm.verification_type === 'listing_proof' || verifyForm.verification_type === 'ownership_proof') ? (
+                                        <select
+                                            aria-label="اختيار الإعلان المراد توثيقه"
+                                            value={verifyForm.ad_id}
+                                            onChange={(e) => setVerifyForm({ ...verifyForm, ad_id: e.target.value })}
+                                            className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
+                                        >
+                                            <option value="">اختر الإعلان المراد توثيقه (اختياري للملكية)</option>
+                                            {myAds.map((a) => (
+                                                <option key={a.id} value={a.id}>{a.title}</option>
+                                            ))}
+                                        </select>
+                                    ) : (
+                                        <input
+                                            type="text"
+                                            aria-label="رقم المستند أو البطاقة"
+                                            placeholder="رقم المستند / البطاقة"
+                                            value={verifyForm.document_number}
+                                            onChange={(e) => setVerifyForm({ ...verifyForm, document_number: e.target.value })}
+                                            className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                        />
+                                    )}
                                 </div>
                                 <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 py-4 text-xs font-bold text-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
                                     <Upload className="h-4 w-4" />
@@ -1141,6 +1272,7 @@ export default function VendorDashboardPage() {
                                         verifications.map((v) => {
                                             const vTypeLabels = {
                                                 ownership_proof: 'إثبات ملكية (مالك مباشر)',
+                                                listing_proof: 'توثيق إعلان عقاري (إعلان موثّق)',
                                                 identity_kyc: 'توثيق الهوية الشخصية',
                                                 commercial_register: 'السجل التجاري للشركات',
                                             };

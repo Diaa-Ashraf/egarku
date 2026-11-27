@@ -46,6 +46,8 @@ class SearchRequest extends FormRequest
             'is_for_students' => 'nullable|boolean',
             'b2b_ready' => 'nullable|boolean',
             'is_b2b_ready' => 'nullable|boolean',
+            'verified_only' => 'nullable|boolean',
+            'is_verified_listing' => 'nullable|boolean',
             'sort' => 'nullable|in:latest,price_asc,price_desc',
             'page' => 'nullable|integer|min:1',
             'per_page' => 'nullable|integer|min:1|max:50',

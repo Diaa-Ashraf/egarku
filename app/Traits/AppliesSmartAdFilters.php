@@ -39,9 +39,13 @@ trait AppliesSmartAdFilters
             'ads.pets_allowed',
             'ads.has_parking',
             'ads.ownership_verified',
+            'ads.is_verified_listing',
             'ads.availability_status',
+            'ads.availability_updated_at',
+            'ads.last_availability_confirmed_at',
             'ads.is_b2b_ready',
             'ads.created_at',
+            'ads.updated_at',
             'areas.id as area_id',
             'areas.name as area_name',
             'cities.id as city_id',
@@ -195,6 +199,10 @@ trait AppliesSmartAdFilters
         if ($this->isTruthyFilter($filters, 'b2b_ready') || $this->isTruthyFilter($filters, 'is_b2b_ready')) {
             $query->where('ads.is_b2b_ready', true);
         }
+
+        if ($this->isTruthyFilter($filters, 'verified_only') || $this->isTruthyFilter($filters, 'is_verified_listing')) {
+            $query->where('ads.is_verified_listing', true);
+        }
     }
 
     protected function applySmartSorting(Builder $query, ?string $sort): void
@@ -220,6 +228,7 @@ trait AppliesSmartAdFilters
             'pets_allowed',
             'has_parking',
             'ownership_verified',
+            'is_verified_listing',
             'is_direct_owner_verified',
             'vendor_is_verified',
             'is_b2b_ready',

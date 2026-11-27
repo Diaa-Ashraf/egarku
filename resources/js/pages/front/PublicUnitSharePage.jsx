@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     ArrowLeft,
     BadgeCheck,
@@ -9,6 +9,7 @@ import {
     Check,
     Copy,
     Eye,
+    Flag,
     MapPin,
     Maximize2,
     MessageCircle,
@@ -43,6 +44,22 @@ export default function PublicUnitSharePage() {
     const [error, setError] = useState('');
     const [activeImgIndex, setActiveImgIndex] = useState(0);
     const [copiedLink, setCopiedLink] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
+    const [reportReason, setReportReason] = useState('fake_listing');
+    const [reportDetails, setReportDetails] = useState('');
+    const [reportStatus, setReportStatus] = useState('');
+    const [reportModalError, setReportModalError] = useState('');
+
+    useEffect(() => {
+        if (!reportOpen) return undefined;
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                setReportOpen(false);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [reportOpen]);
 
     useEffect(() => {
         let active = true;
@@ -142,6 +159,23 @@ export default function PublicUnitSharePage() {
     const trackShareContact = (type) => {
         if (user && unit?.id) {
             adsApi.contact(unit.id, { type }).catch(() => {});
+        }
+    };
+
+    const handleReportSubmit = async (e) => {
+        e.preventDefault();
+        setReportModalError('');
+        if (!user) {
+            setReportModalError('يرجى تسجيل الدخول أولاً لإرسال بلاغ.');
+            return;
+        }
+        try {
+            await adsApi.report(unit.id, { reason: reportReason, details: reportDetails });
+            setReportStatus('تم إرسال البلاغ بنجاح وسيتم مراجعته من الإدارة.');
+            setReportDetails('');
+            setReportOpen(false);
+        } catch (err) {
+            setReportModalError(err?.response?.data?.message || 'تعذر إرسال البلاغ.');
         }
     };
 
@@ -251,6 +285,17 @@ export default function PublicUnitSharePage() {
                                 مالك مباشر موثق
                             </span>
                         )}
+                        {Boolean(unit.is_verified_listing) && (
+                            <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#EEF2FA] px-3 py-2 text-[#19326A]">
+                                <BadgeCheck className="h-4 w-4" />
+                                إعلان موثّق
+                            </span>
+                        )}
+                        {(unit.availability_updated_at || unit.last_availability_confirmed_at || unit.updated_at || unit.created_at) && (
+                            <span className="inline-flex items-center rounded-xl bg-[#F8F9FC] px-3 py-2 tabular-nums">
+                                آخر تحديث: {String(unit.availability_updated_at || unit.last_availability_confirmed_at || unit.updated_at || unit.created_at).slice(0, 10)}
+                            </span>
+                        )}
                         {unit.is_furnished && (
                             <span className="inline-flex items-center rounded-xl bg-[#EEF2FA] px-3 py-2 text-[#19326A]">
                                 مفروشة
@@ -331,10 +376,90 @@ export default function PublicUnitSharePage() {
                                     <ArrowLeft className="h-3.5 w-3.5" />
                                 </Link>
                             )}
+                            {unit.id && (
+                                <button
+                                    type="button"
+                                    onClick={() => setReportOpen(true)}
+                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                                >
+                                    <Flag className="h-3.5 w-3.5" />
+                                    <span>بلّغ عن الإعلان</span>
+                                </button>
+                            )}
                         </div>
                     </div>
+                    {reportStatus && (
+                        <p role="status" className="mt-3 rounded-xl bg-[#EEF2FA] px-3 py-2 text-xs font-bold text-[#19326A]">
+                            {reportStatus}
+                        </p>
+                    )}
                 </div>
             </motion.div>
+
+            <AnimatePresence>
+                {reportOpen && (
+                    <motion.div
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0 }}
+                        transition={{ duration: 0.18 }}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="share-report-title"
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                        onClick={() => setReportOpen(false)}
+                    >
+                        <motion.form
+                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            onSubmit={handleReportSubmit}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+                        >
+                            <h3 id="share-report-title" className="text-lg font-extrabold text-[#18181B]">إبلاغ عن إعلان</h3>
+                            {reportModalError && (
+                                <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                                    <span>{reportModalError} </span>
+                                    {!user && (
+                                        <Link to="/login" className="underline text-[#19326A]">
+                                            تسجيل الدخول
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                            <select
+                                aria-label="سبب البلاغ"
+                                value={reportReason}
+                                onChange={(e) => setReportReason(e.target.value)}
+                                className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                            >
+                                <option value="fake_listing">إعلان وهمي أو غير موجود</option>
+                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك مباشر</option>
+                                <option value="wrong_price">سعر مضلل</option>
+                                <option value="scam">اشتباه احتيال</option>
+                            </select>
+                            <textarea
+                                rows={3}
+                                required
+                                value={reportDetails}
+                                onChange={(e) => setReportDetails(e.target.value)}
+                                placeholder="اشرح تفاصيل البلاغ..."
+                                className="mt-3 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
+                            />
+                            <div className="mt-4 flex gap-2">
+                                <button type="submit" className="min-h-[40px] flex-1 rounded-xl bg-rose-600 py-2 text-sm font-bold text-white">
+                                    إرسال البلاغ
+                                </button>
+                                <button type="button" onClick={() => setReportOpen(false)} className="min-h-[40px] rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-bold">
+                                    إلغاء
+                                </button>
+                            </div>
+                        </motion.form>
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {otherOwnerAds.length > 0 && (
                 <section className="mt-8">

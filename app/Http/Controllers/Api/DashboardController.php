@@ -1,10 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Dashboard\UpdateCrmLeadRequest;
+use App\Http\Resources\Dashboard\AdAvailabilityResource;
+use App\Interfaces\Services\AdServiceInterface;
 use App\Interfaces\Services\DashboardServiceInterface;
+use App\Services\VendorDigestService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,47 +23,42 @@ class DashboardController extends Controller
     ) {}
 
     // GET /api/dashboard/stats
-    // الرئيسية — إحصائيات + أحدث الأنشطة + الأكثر مشاهدة + الباقة
-    public function stats()
+    public function stats(): JsonResponse
     {
         return $this->success(
-            $this->dashboardService->getStats(auth()->id())
+            $this->dashboardService->getStats((int) auth()->id())
         );
     }
 
     // GET /api/dashboard/ads
-    // إدارة الإعلانات
-    public function myAds()
+    public function myAds(): JsonResponse
     {
         return $this->paginated(
-            $this->dashboardService->getMyAds(auth()->id())
+            $this->dashboardService->getMyAds((int) auth()->id())
         );
     }
 
     // GET /api/dashboard/subscription
-    // الباقات
-    public function subscription()
+    public function subscription(): JsonResponse
     {
         return $this->success(
-            $this->dashboardService->getSubscription(auth()->id())
+            $this->dashboardService->getSubscription((int) auth()->id())
         );
     }
 
     // GET /api/dashboard/transactions
-    // المدفوعات
-    public function transactions()
+    public function transactions(): JsonResponse
     {
         return $this->paginated(
-            $this->dashboardService->getTransactions(auth()->id())
+            $this->dashboardService->getTransactions((int) auth()->id())
         );
     }
 
     // GET /api/dashboard/interactions
-    // التفاعل — طلبات التواصل
-    public function interactions()
+    public function interactions(): JsonResponse
     {
         return $this->paginated(
-            $this->dashboardService->getInteractions(auth()->id())
+            $this->dashboardService->getInteractions((int) auth()->id())
         );
     }
 
@@ -73,6 +73,7 @@ class DashboardController extends Controller
         return $this->success([
             'items' => $result['leads']->items(),
             'summary' => $result['summary'],
+            'response_report' => $result['response_report'] ?? null,
             'meta' => [
                 'current_page' => $result['leads']->currentPage(),
                 'last_page' => $result['leads']->lastPage(),
@@ -95,20 +96,37 @@ class DashboardController extends Controller
     }
 
     // GET /api/dashboard/analytics
-    // الإحصائيات التفصيلية
-    public function analytics()
+    public function analytics(): JsonResponse
     {
         return $this->success(
-            $this->dashboardService->getAnalytics(auth()->id())
+            $this->dashboardService->getAnalytics((int) auth()->id())
         );
     }
 
     // GET /api/dashboard/reviews
-    // التقييمات
-    public function reviews()
+    public function reviews(): JsonResponse
     {
         return $this->paginated(
-            $this->dashboardService->getMyReviews(auth()->id())
+            $this->dashboardService->getMyReviews((int) auth()->id())
+        );
+    }
+
+    // POST /api/dashboard/ads/{id}/confirm-availability
+    public function confirmAvailability(int $id, AdServiceInterface $adService): JsonResponse
+    {
+        $ad = $adService->confirmAvailability($id, (int) auth()->id());
+
+        return $this->success(
+            new AdAvailabilityResource($ad),
+            'تم تأكيد توفر الإعلان بنجاح.'
+        );
+    }
+
+    // GET /api/dashboard/weekly-digest
+    public function weeklyDigest(VendorDigestService $digestService): JsonResponse
+    {
+        return $this->success(
+            $digestService->buildWeeklyDigest((int) auth()->id())
         );
     }
 }

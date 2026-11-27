@@ -18,7 +18,8 @@ class VendorController extends Controller
 
     private const ALLOWED_FILTER_KEYS = [
         'page', 'city_id', 'area_id', 'category_id',
-        'price_unit', 'price_min', 'price_max', 'sort', 'fields',
+        'price_unit', 'price_min', 'price_max', 'verified_only',
+        'is_verified_listing', 'sort', 'fields',
     ];
 
     public function __construct(

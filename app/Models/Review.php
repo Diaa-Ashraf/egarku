@@ -23,6 +23,7 @@ class Review extends Model
         'comment',
         'criteria_scores',
         'is_verified_deal',
+        'is_verified_interaction',
         'published_at',
         'is_approved',
     ];
@@ -31,6 +32,7 @@ class Review extends Model
         'review_direction' => ReviewDirection::class,
         'criteria_scores' => 'array',
         'is_verified_deal' => 'boolean',
+        'is_verified_interaction' => 'boolean',
         'published_at' => 'datetime',
         'is_approved' => 'boolean',
     ];

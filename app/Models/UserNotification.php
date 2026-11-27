@@ -82,6 +82,7 @@ class UserNotification extends Model
             'body' => $data['body'] ?? null,
             'related_id' => $data['related_id'] ?? null,
             'related_type' => $data['related_type'] ?? null,
+            'data' => $data['data'] ?? null,
         ]);
     }
 }

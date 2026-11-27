@@ -13,6 +13,7 @@ export const publicApi = {
     getCities: () => cachedGet('/cities', {}, 300000),
     getAreas: (cityId) => cachedGet(`/cities/${cityId}/areas`, {}, 300000),
     getVendor: (id, params = {}) => apiClient.get(`/vendors/${id}`, { params }).then((r) => r.data),
+    submitVendorReview: (vendorId, payload) => apiClient.post(`/vendors/${vendorId}/reviews`, payload).then((r) => r.data),
     getPlans: (params = {}) => cachedGet('/plans', params, 120000),
     getPricing: () => cachedGet('/services/pricing', {}, 120000),
     getPublicUnit: (shareSlug, params = {}) => apiClient.get(`/u/${shareSlug}`, { params }).then((r) => r.data),

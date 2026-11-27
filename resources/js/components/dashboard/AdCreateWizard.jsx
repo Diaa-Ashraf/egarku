@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
@@ -79,8 +79,29 @@ export default function AdCreateWizard({ onCreated }) {
         publicApi.getAreas(form.city_id).then((r) => setAreas(r?.data || [])).catch(() => {});
     }, [form.city_id]);
 
+    const hasValidPrice = Number(form.price) > 0;
+    const hasLocation = Boolean(form.city_id && form.area_id);
+    const hasGoodDescription = String(form.description || '').trim().length >= 30;
+    const hasMinImages = (images?.length || 0) >= 3;
+    const hasContactPhone = Boolean(
+        user?.phone || user?.vendor_profile?.work_phone || user?.vendor_profile?.whatsapp
+    );
+
+    const qualityChecks = [
+        { id: 'price', label: 'سعر إيجار واضح وصحيح (أكبر من صفر)', passed: hasValidPrice },
+        { id: 'area', label: 'تحديد المدينة والمنطقة بدقة', passed: hasLocation },
+        { id: 'desc', label: 'وصف تفصيلي لا يقل عن 30 حرفاً', passed: hasGoodDescription },
+        { id: 'images', label: `3 صور حقيقية على الأقل (${images?.length || 0}/3)`, passed: hasMinImages },
+        { id: 'phone', label: 'رقم هاتف أو واتساب مسجل للتواصل', passed: hasContactPhone },
+    ];
+    const allQualityPassed = qualityChecks.every((item) => item.passed);
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (!allQualityPassed) {
+            setError('يرجى استكمال قائمة فحص جودة الإعلان (السعر، المنطقة، الوصف 30 حرفاً، 3 صور، ورقم التواصل) قبل النشر.');
+            return;
+        }
         setError('');
         setSubmitting(true);
         try {
@@ -311,19 +332,37 @@ export default function AdCreateWizard({ onCreated }) {
                 )}
 
                 {step === 4 && (
-                    <div className="space-y-3">
-                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#19326A]/40 bg-[#EEF2FA]/40 p-8 text-center">
+                    <div className="space-y-4">
+                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#19326A]/40 bg-[#EEF2FA]/40 p-8 text-center focus-within:ring-2 focus-within:ring-[#19326A]">
                             <Upload className="h-8 w-8 text-[#19326A]" />
-                            <span className="mt-2 text-sm font-bold text-[#19326A]">اختر صور الإعلان</span>
+                            <span className="mt-2 text-sm font-bold text-[#19326A]">اختر صور الإعلان (3 صور على الأقل)</span>
                             <span className="mt-1 text-xs text-zinc-500">تم اختيار {images.length} صورة</span>
                             <input
                                 type="file"
                                 multiple
                                 accept="image/*"
-                                className="hidden"
+                                className="sr-only"
                                 onChange={(e) => setImages(e.target.files)}
                             />
                         </label>
+
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
+                            <p className="text-xs font-extrabold text-[#19326A]">قائمة فحص جودة الإعلان قبل النشر</p>
+                            <ul className="mt-2.5 space-y-2 text-xs">
+                                {qualityChecks.map((check) => (
+                                    <li key={check.id} className="flex items-center gap-2 font-semibold">
+                                        {check.passed ? (
+                                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                                        ) : (
+                                            <AlertTriangle className="h-4 w-4 shrink-0 text-[#E68A2E]" />
+                                        )}
+                                        <span className={check.passed ? 'text-zinc-700' : 'text-[#C9731C]'}>
+                                            {check.label}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
                     </div>
                 )}
 
@@ -332,7 +371,7 @@ export default function AdCreateWizard({ onCreated }) {
                         <button
                             type="button"
                             onClick={() => setStep((s) => s - 1)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-bold"
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-bold"
                         >
                             <ChevronRight className="h-4 w-4" />
                             السابق
@@ -343,7 +382,7 @@ export default function AdCreateWizard({ onCreated }) {
                         <button
                             type="button"
                             onClick={() => setStep((s) => s + 1)}
-                            className="inline-flex items-center gap-1 rounded-xl bg-[#19326A] px-5 py-2 text-sm font-bold text-white"
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#19326A] px-5 py-2 text-sm font-bold text-white"
                         >
                             التالي
                             <ChevronLeft className="h-4 w-4" />
@@ -351,8 +390,8 @@ export default function AdCreateWizard({ onCreated }) {
                     ) : (
                         <button
                             type="submit"
-                            disabled={submitting}
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#E68A2E] px-6 py-2.5 text-sm font-bold text-white"
+                            disabled={submitting || !allQualityPassed}
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#E68A2E] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C9731C] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <CheckCircle2 className="h-4 w-4" />
                             {submitting ? 'جاري النشر...' : 'نشر الإعلان'}

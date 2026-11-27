@@ -1,6 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Interfaces\Services;
+
+use App\Models\Ad;
 
 interface AdServiceInterface
 {
@@ -9,6 +13,8 @@ interface AdServiceInterface
     public function store(array $data, int $userId): array;
 
     public function update(int $id, array $data, int $userId): object;
+
+    public function confirmAvailability(int $adId, int $userId): Ad;
 
     public function destroy(int $id, int $userId): void;
 

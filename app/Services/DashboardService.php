@@ -1,13 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services;
 
 use App\Interfaces\DashboardRepositoryInterface;
 use App\Interfaces\Services\DashboardServiceInterface;
 use App\Models\User;
+use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService implements DashboardServiceInterface
@@ -19,9 +21,11 @@ class DashboardService implements DashboardServiceInterface
     // الرئيسية — إحصائيات + أحدث الأنشطة + الأكثر مشاهدة + الباقة
     public function getStats(int $userId): array
     {
-        $vendor = User::find($userId)->vendorProfile;
-
-        return Cache::remember("dashboard_stats_{$userId}", now()->addMinutes(5), function () use ($userId, $vendor) {
+        return CacheVersion::remember('dashboard', 'stats', ['user_id' => $userId], 300, function () use ($userId): array {
+            $vendor = User::query()
+                ->with('vendorProfile:id,user_id')
+                ->select(['id'])
+                ->find($userId)?->vendorProfile;
             $vendorId = $vendor?->id ?? 0;
             $stats = $this->dashboardRepository->getStats($userId, $vendorId);
             $subscription = $vendor ? $this->dashboardRepository->getSubscription($vendorId) : null;
@@ -49,6 +53,7 @@ class DashboardService implements DashboardServiceInterface
                 ],
                 'most_viewed_ad' => $this->dashboardRepository->getMostViewedAd($userId),
                 'recent_activities' => $vendor ? $this->dashboardRepository->getRecentActivities($vendorId) : collect(),
+                'response_report' => $this->dashboardRepository->getResponseReport($userId),
             ];
         });
     }
@@ -127,9 +132,13 @@ class DashboardService implements DashboardServiceInterface
     // الإحصائيات التفصيلية
     public function getAnalytics(int $userId): array
     {
-        return Cache::remember("dashboard_analytics_{$userId}", now()->addMinutes(10), function () use ($userId) {
-            return $this->dashboardRepository->getAnalytics($userId);
-        });
+        return CacheVersion::remember(
+            'dashboard',
+            'analytics',
+            ['user_id' => $userId],
+            600,
+            fn (): array => $this->dashboardRepository->getAnalytics($userId)
+        );
     }
 
     // تقييماتي

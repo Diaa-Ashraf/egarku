@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\UsageEventType;
 use App\Interfaces\SearchRepositoryInterface;
 use App\Interfaces\Services\SearchServiceInterface;
 use App\Support\CacheVersion;
@@ -20,7 +21,7 @@ class SearchService implements SearchServiceInterface
         $normalizedQuery = $rawQuery !== '' ? $this->normalizeArabic($rawQuery) : '';
         $page = (int) ($filters['page'] ?? 1);
 
-        return CacheVersion::remember(
+        $result = CacheVersion::remember(
             'search',
             'results',
             [
@@ -91,6 +92,20 @@ class SearchService implements SearchServiceInterface
                 ];
             }
         );
+
+        $total = (int) ($result['meta']['total'] ?? 0);
+        $eventType = $total === 0 ? UsageEventType::ZeroResultSearch : UsageEventType::SearchPerformed;
+        app(UsageEventService::class)->record($eventType, [
+            'marketplace_id' => $filters['marketplace_id'] ?? ($result['suggested_marketplace']['id'] ?? null),
+            'city_id' => $filters['city_id'] ?? ($result['detected_city']['id'] ?? null),
+            'area_id' => $filters['area_id'] ?? null,
+            'meta' => [
+                'query' => $rawQuery,
+                'results_total' => $total,
+            ],
+        ]);
+
+        return $result;
     }
 
     private function extractCity(string $normalizedQuery, string $rawQuery, $cities): array

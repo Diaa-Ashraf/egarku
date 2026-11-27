@@ -40,6 +40,8 @@ class VendorRepository implements VendorRepositoryInterface
                 'verification_level',
                 'avg_rating',
                 'reviews_count',
+                'avg_response_minutes',
+                'response_rate',
                 'created_at',
             ])
             ->first();
@@ -123,13 +125,15 @@ class VendorRepository implements VendorRepositoryInterface
         return Review::where('vendor_profile_id', $vendorId)
             ->where('is_approved', true)
             ->with('reviewer:id,name,avatar')
-            ->select(['id', 'reviewer_id', 'rating', 'comment', 'created_at'])
+            ->select(['id', 'reviewer_id', 'rating', 'comment', 'is_verified_deal', 'is_verified_interaction', 'created_at'])
             ->latest()
             ->paginate(10)
             ->through(static fn (Review $review): array => [
                 'id' => $review->id,
                 'rating' => $review->rating,
                 'comment' => $review->comment,
+                'is_verified_deal' => (bool) $review->is_verified_deal,
+                'is_verified_interaction' => (bool) $review->is_verified_interaction,
                 'created_at' => $review->created_at?->toISOString(),
                 'reviewer' => $review->reviewer ? [
                     'id' => $review->reviewer->id,

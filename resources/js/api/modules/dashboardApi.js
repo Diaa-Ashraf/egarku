@@ -8,6 +8,12 @@ export const dashboardApi = {
         invalidateCache('/home');
         return res.data;
     },
+    confirmAdAvailability: async (adId) => {
+        const res = await apiClient.post(`/dashboard/ads/${adId}/confirm-availability`);
+        invalidateCache('/home');
+        return res.data;
+    },
+    getWeeklyDigest: () => apiClient.get('/dashboard/weekly-digest').then((r) => r.data),
     getShareKit: (adId) => apiClient.get(`/dashboard/ads/${adId}/share-kit`).then((r) => r.data),
     getInteractions: (params = {}) => apiClient.get('/dashboard/interactions', { params }).then((r) => r.data),
     getCrmLeads: (params = {}) => apiClient.get('/dashboard/crm/leads', { params }).then((r) => r.data),

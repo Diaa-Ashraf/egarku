@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\SinglePlayerController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VendorController;
+use App\Http\Controllers\Api\VendorReviewController;
 use App\Http\Controllers\Api\VerificationRequestController;
 use App\Http\Controllers\AuthUserController;
 use Illuminate\Support\Facades\Route;
@@ -70,6 +71,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/ads/{id}', [AdController::class, 'update']);
     Route::delete('/ads/{id}', [AdController::class, 'destroy']);
     Route::put('/vendor/profile', [VendorController::class, 'update']);
+    Route::post('/vendors/{id}/reviews', [VendorReviewController::class, 'store']);
     Route::get('/vendor/verification-requests', [VerificationRequestController::class, 'index']);
     Route::post('/vendor/verification-requests', [VerificationRequestController::class, 'store']);
     Route::get('/user/profile', [UserController::class, 'profile']);
@@ -89,6 +91,8 @@ Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
     Route::patch('/crm/leads/{id}', [DashboardController::class, 'updateCrmLead']);
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/reviews', [DashboardController::class, 'reviews']);
+    Route::get('/weekly-digest', [DashboardController::class, 'weeklyDigest']);
+    Route::post('/ads/{id}/confirm-availability', [DashboardController::class, 'confirmAvailability']);
 });
 
 Route::middleware(['auth:sanctum', 'feature:smart_matching'])->group(function () {

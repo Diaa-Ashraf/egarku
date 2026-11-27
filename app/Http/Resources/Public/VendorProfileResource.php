@@ -46,6 +46,8 @@ class VendorProfileResource extends JsonResource
                 : $vendor->verification_level,
             'avg_rating' => $vendor->avg_rating,
             'reviews_count' => $vendor->reviews_count,
+            'avg_response_minutes' => $vendor->avg_response_minutes !== null ? (int) $vendor->avg_response_minutes : null,
+            'response_rate' => (int) ($vendor->response_rate ?? 0),
             'logo_url' => $vendor->logo_url,
             'user' => $vendor->relationLoaded('user') && $vendor->user
                 ? [

@@ -1,11 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Ad;
 
 use App\Enums\FinishingType;
 use App\Enums\PropertyType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreAdRequest extends FormRequest
 {
@@ -21,8 +24,8 @@ class StoreAdRequest extends FormRequest
             'category_id' => 'required|exists:categories,id',
             'area_id' => 'required|exists:areas,id',
             'title' => 'required|string|max:255',
-            'description' => 'required|string|max:5000',
-            'price' => 'required|numeric|min:0',
+            'description' => 'required|string|min:30|max:5000',
+            'price' => 'required|numeric|gt:0',
             'weekly_price' => 'nullable|numeric|min:0',
             'price_unit' => 'nullable|in:daily,weekly,monthly,yearly',
             'is_for_expats' => 'boolean',
@@ -46,9 +49,28 @@ class StoreAdRequest extends FormRequest
             'fields.*' => 'string|max:500',
             'amenities' => 'nullable|array',
             'amenities.*' => 'exists:amenities,id',
-            'images' => 'nullable|array|max:10',
+            'images' => 'required|array|min:3|max:10',
             'images.*' => 'image|mimes:jpeg,png,jpg,webp|max:5120',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v): void {
+            $user = $this->user();
+            if (! $user) {
+                return;
+            }
+
+            $user->loadMissing('vendorProfile:id,user_id,work_phone,whatsapp');
+            $hasPhone = ! empty($user->phone)
+                || ! empty($user->vendorProfile?->work_phone)
+                || ! empty($user->vendorProfile?->whatsapp);
+
+            if (! $hasPhone) {
+                $v->errors()->add('contact_phone', 'يجب إضافة رقم هاتف أو واتساب في إعدادات ملفك قبل نشر الإعلان.');
+            }
+        });
     }
 
     public function messages(): array
@@ -59,7 +81,11 @@ class StoreAdRequest extends FormRequest
             'area_id.required' => 'يجب اختيار المنطقة',
             'title.required' => 'العنوان مطلوب',
             'description.required' => 'الوصف مطلوب',
+            'description.min' => 'وصف الإعلان يجب ألا يقل عن 30 حرفاً لضمان وضوح التفاصيل',
+            'description.max' => 'وصف الإعلان يجب ألا يتجاوز 5000 حرف',
             'price.required' => 'السعر مطلوب',
+            'price.numeric' => 'السعر يجب أن يكون رقماً',
+            'price.gt' => 'السعر يجب أن يكون أكبر من صفر',
             'weekly_price.numeric' => 'السعر الأسبوعي يجب أن يكون رقماً',
             'available_from.date' => 'تاريخ التوفر غير صالح',
             'available_to.after_or_equal' => 'تاريخ نهاية التوفر يجب أن يكون مساوياً أو بعد تاريخ البداية',
@@ -69,7 +95,28 @@ class StoreAdRequest extends FormRequest
             'bathrooms_count.integer' => 'عدد الحمامات يجب أن يكون رقماً صحيحاً',
             'area_sqm.integer' => 'المساحة يجب أن تكون رقماً صحيحاً',
             'min_rental_months.integer' => 'الحد الأدنى لمدة الإيجار يجب أن يكون رقماً صحيحاً',
+            'images.required' => 'يجب إرفاق 3 صور حقيقية على الأقل للإعلان',
+            'images.min' => 'يجب إرفاق 3 صور حقيقية على الأقل لضمان جودة الإعلان',
+            'images.max' => 'لا يمكن إرفاق أكثر من 10 صور للإعلان',
+            'images.*.image' => 'يجب أن تكون كل المرفقات صوراً صالحة',
+            'images.*.mimes' => 'صيغ الصور المسموحة هي: jpeg, png, jpg, webp',
             'images.*.max' => 'الصورة يجب أن تكون أقل من 5MB',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'marketplace_id' => 'السوق',
+            'category_id' => 'التصنيف',
+            'area_id' => 'المنطقة',
+            'title' => 'عنوان الإعلان',
+            'description' => 'وصف الإعلان',
+            'price' => 'السعر',
+            'images' => 'الصور',
         ];
     }
 }

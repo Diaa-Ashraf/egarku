@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\UsageEventType;
 use App\Http\Resources\Public\AdDetailResource;
 use App\Interfaces\AdRepositoryInterface;
 use App\Interfaces\Services\AdServiceInterface;
@@ -18,6 +19,7 @@ use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class AdService implements AdServiceInterface
 {
@@ -50,6 +52,14 @@ class AdService implements AdServiceInterface
         );
 
         $this->adRepository->incrementViews($id);
+
+        app(UsageEventService::class)->record(UsageEventType::AdView, [
+            'user_id' => $userId,
+            'ad_id' => $id,
+            'vendor_profile_id' => $payload['ad']['vendor_profile_id'] ?? ($payload['ad']['vendor']['id'] ?? null),
+            'marketplace_id' => $payload['ad']['marketplace_id'] ?? ($payload['ad']['marketplace']['id'] ?? null),
+            'area_id' => $payload['ad']['area_id'] ?? ($payload['ad']['area']['id'] ?? null),
+        ]);
 
         $isSaved = false;
         if ($userId) {
@@ -105,6 +115,7 @@ class AdService implements AdServiceInterface
                 'longitude' => $data['longitude'] ?? null,
                 'address' => $data['address'] ?? null,
                 'status' => 'pending',
+                'last_availability_confirmed_at' => now(),
                 'expires_at' => now()->addDays(90),
             ]);
 
@@ -226,6 +237,38 @@ class AdService implements AdServiceInterface
         return $ad->fresh();
     }
 
+    // تأكيد توفر الإعلان الدوري وإعادة تفعيله إن كان مخفياً تلقائياً
+    public function confirmAvailability(int $adId, int $userId): Ad
+    {
+        $ad = Ad::findOrFail($adId);
+
+        if ((int) $ad->user_id !== $userId) {
+            throw new AccessDeniedHttpException('غير مصرح بتأكيد توفر هذا الإعلان');
+        }
+
+        $now = now();
+        $updates = [
+            'last_availability_confirmed_at' => $now,
+            'availability_updated_at' => $now,
+            'availability_prompted_at' => null,
+        ];
+
+        $canRestore = $ad->auto_hidden_at !== null
+            && $ad->status === 'expired'
+            && ($ad->expires_at === null || $ad->expires_at->isFuture());
+
+        if ($canRestore) {
+            $updates['status'] = 'active';
+            $updates['auto_hidden_at'] = null;
+        }
+
+        Ad::withoutEvents(static fn () => $ad->update($updates));
+
+        CacheVersion::bump('home', 'ads', 'marketplace', 'vendors', 'search', 'dashboard');
+
+        return $ad->fresh();
+    }
+
     // حذف إعلان
     public function destroy(int $id, int $userId): void
     {
@@ -260,6 +303,21 @@ class AdService implements AdServiceInterface
             default => 'inquiries_count',
         };
         app(SinglePlayerService::class)->recordDailyEvent($adId, $source, $metric);
+
+        $usageEvent = match ($type) {
+            'whatsapp' => UsageEventType::WhatsappClick,
+            'phone' => UsageEventType::PhoneClick,
+            default => UsageEventType::InquirySent,
+        };
+        app(UsageEventService::class)->record($usageEvent, [
+            'user_id' => $userId,
+            'ad_id' => $adId,
+            'vendor_profile_id' => $ad->vendor_profile_id,
+            'marketplace_id' => $ad->marketplace_id,
+            'area_id' => $ad->area_id,
+            'ip' => $ip,
+            'meta' => $source ? ['source' => $source] : [],
+        ]);
 
         // notification لصاحب الإعلان لو مش هو اللي بيتواصل
         if ($userId && $ad->user_id !== $userId) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\AvailabilityStatus;
+use App\Enums\UsageEventType;
 use App\Helpers\StorageUrlHelper;
 use App\Models\Ad;
 use App\Support\CacheVersion;
@@ -77,6 +78,7 @@ class SinglePlayerService
                         'id',
                         'user_id',
                         'vendor_profile_id',
+                        'marketplace_id',
                         'category_id',
                         'area_id',
                         'title',
@@ -96,9 +98,14 @@ class SinglePlayerService
                         'available_from',
                         'min_rental_months',
                         'availability_status',
+                        'availability_updated_at',
+                        'last_availability_confirmed_at',
                         'ownership_verified',
+                        'is_verified_listing',
                         'views_count',
                         'status',
+                        'updated_at',
+                        'created_at',
                     ])
                     ->with([
                         'images:id,ad_id,path,is_main,sort_order',
@@ -177,6 +184,13 @@ class SinglePlayerService
         DB::table('ads')->where('id', $ad->id)->increment('views_count');
         $ad->views_count = (int) $ad->views_count + 1;
         $this->recordDailyEvent($ad->id, $rawSource, 'views_count');
+        app(UsageEventService::class)->record(UsageEventType::ShareLinkOpen, [
+            'ad_id' => $ad->id,
+            'vendor_profile_id' => $ad->vendor_profile_id,
+            'marketplace_id' => $ad->marketplace_id ?? null,
+            'area_id' => $ad->area_id,
+            'meta' => $rawSource ? ['source' => $this->normalizeSource($rawSource)] : [],
+        ]);
         $payload['ad'] = $ad;
 
         return $payload;

@@ -12,6 +12,7 @@ use App\Models\Ad;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VerificationRequest;
+use App\Support\CacheVersion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -157,13 +158,27 @@ class VerificationService
                 $vendorProfile->update($vendorUpdates);
             }
 
-            if ($verificationType === VerificationType::OwnershipProof && $verificationRequest->ad_id) {
-                Ad::where('id', $verificationRequest->ad_id)->update(['ownership_verified' => true]);
+            if ($verificationRequest->ad_id) {
+                $adUpdates = [];
+                if ($verificationType === VerificationType::OwnershipProof) {
+                    $adUpdates['ownership_verified'] = true;
+                    $adUpdates['is_verified_listing'] = true;
+                    $adUpdates['verified_listing_at'] = now();
+                } elseif ($verificationType === VerificationType::ListingProof) {
+                    $adUpdates['is_verified_listing'] = true;
+                    $adUpdates['verified_listing_at'] = now();
+                }
+
+                if ($adUpdates !== []) {
+                    Ad::where('id', $verificationRequest->ad_id)->update($adUpdates);
+                }
             }
 
-            $body = $verificationType === VerificationType::OwnershipProof
-                ? 'تمت الموافقة على إثبات الملكية وتفعيل شارة مالك وليس وسيط على حسابك.'
-                : 'تمت الموافقة على طلب التوثيق الخاص بك وتفعيل شارة الحساب الموثق.';
+            $body = match ($verificationType) {
+                VerificationType::OwnershipProof => 'تمت الموافقة على إثبات الملكية وتفعيل شارة مالك وليس وسيط على حسابك.',
+                VerificationType::ListingProof => 'تمت الموافقة على توثيق إعلانك وتفعيل شارة إعلان موثّق عليه.',
+                default => 'تمت الموافقة على طلب التوثيق الخاص بك وتفعيل شارة الحساب الموثق.',
+            };
 
             UserNotification::send([
                 'user_id' => $verificationRequest->user_id,
@@ -175,10 +190,12 @@ class VerificationService
             ]);
         });
 
+        CacheVersion::bump('ads', 'search', 'home', 'marketplace');
+
         return $verificationRequest->fresh([
             'user:id,name',
             'vendorProfile',
-            'ad:id,title,ownership_verified',
+            'ad:id,title,ownership_verified,is_verified_listing',
         ]);
     }
 

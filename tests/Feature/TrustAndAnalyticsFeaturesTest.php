@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\VerificationType;
+use App\Models\Ad;
+use App\Models\Area;
+use App\Models\Category;
+use App\Models\City;
+use App\Models\ContactLog;
+use App\Models\Marketplace;
+use App\Models\User;
+use App\Models\VendorProfile;
+use App\Models\VerificationRequest;
+use App\Services\VerificationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class TrustAndAnalyticsFeaturesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function seedVendorAndMarket(): array
+    {
+        $vendorUser = User::factory()->create(['phone' => '01012345678']);
+        $clientUser = User::factory()->create(['name' => 'مستأجر جاد', 'phone' => '01099998888']);
+        $strangerUser = User::factory()->create(['name' => 'مستخدم لم يتواصل', 'phone' => '01077776666']);
+
+        $city = City::create(['name' => 'القاهرة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'المعادي']);
+        $marketplace = Marketplace::create(['name' => 'عقارات', 'slug' => 'real-estate', 'is_active' => true]);
+        $category = Category::create([
+            'marketplace_id' => $marketplace->id,
+            'name' => 'شقق',
+            'slug' => 'apartments',
+        ]);
+
+        $vendor = VendorProfile::create([
+            'user_id' => $vendorUser->id,
+            'marketplace_id' => $marketplace->id,
+            'display_name' => 'مكتب المعادي العقاري',
+            'advertiser_role' => 'owner',
+            'work_phone' => '01012345678',
+            'whatsapp' => '01012345678',
+        ]);
+
+        return [$vendorUser, $clientUser, $strangerUser, $city, $area, $marketplace, $category, $vendor];
+    }
+
+    public function test_pre_publish_quality_checklist_enforces_images_description_and_phone(): void
+    {
+        Storage::fake('public');
+        [, , , , $area, $marketplace, $category] = $this->seedVendorAndMarket();
+
+        $userWithoutPhone = User::factory()->create(['phone' => null]);
+        Sanctum::actingAs($userWithoutPhone);
+
+        $this->postJson('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة تجربة',
+            'description' => 'وصف قصير',
+            'price' => 0,
+            'images' => [UploadedFile::fake()->image('one.jpg')],
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['description', 'price', 'images', 'contact_phone']);
+
+        $validOwner = User::factory()->create(['phone' => '01011223344']);
+        VendorProfile::create([
+            'user_id' => $validOwner->id,
+            'marketplace_id' => $marketplace->id,
+            'display_name' => 'مالك موثق',
+            'advertiser_role' => 'owner',
+            'work_phone' => '01011223344',
+        ]);
+        Sanctum::actingAs($validOwner);
+
+        $this->postJson('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة سوبر لوكس بجوار مترو المعادي',
+            'description' => 'شقة مميزة جداً للإيجار الشهري مساحتها واسعة ومكيفة بالكامل وقريبة من الخدمات.',
+            'price' => 15000,
+            'price_unit' => 'monthly',
+            'images' => [
+                UploadedFile::fake()->image('1.jpg'),
+                UploadedFile::fake()->image('2.jpg'),
+                UploadedFile::fake()->image('3.jpg'),
+            ],
+        ])->assertCreated();
+    }
+
+    public function test_verified_listing_approval_sets_flag_on_ad(): void
+    {
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $ad = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة للتوثيق',
+            'description' => 'وصف طويل وواضح لشقة حقيقية متاحة للإيجار الشهري في المعادي.',
+            'price' => 14000,
+            'status' => 'active',
+        ]);
+
+        $vr = VerificationRequest::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'ad_id' => $ad->id,
+            'verification_type' => VerificationType::ListingProof->value,
+            'documents' => ['verifications/test.jpg'],
+            'status' => 'pending',
+        ]);
+
+        app(VerificationService::class)->approve($vr);
+
+        $ad->refresh();
+        $this->assertTrue((bool) $ad->is_verified_listing);
+        $this->assertNotNull($ad->verified_listing_at);
+    }
+
+    public function test_usage_events_response_score_and_verified_ratings_work_end_to_end(): void
+    {
+        [$vendorUser, $clientUser, $strangerUser, , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $ad = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة في سرايات المعادي',
+            'description' => 'شقة رائعة واسعة وقريبة من الكورنيش ومتاحة للمعاينة الفورية.',
+            'price' => 17000,
+            'status' => 'active',
+        ]);
+
+        // Unverified stranger cannot rate the vendor
+        Sanctum::actingAs($strangerUser);
+        $this->postJson("/api/vendors/{$vendor->id}/reviews", [
+            'rating' => 5,
+            'comment' => 'تقييم وهمي بدون أي تواصل سابق على المنصة.',
+        ])->assertStatus(403);
+
+        // Client views and clicks WhatsApp, logging UsageEvent + ContactLog
+        Sanctum::actingAs($clientUser);
+        $this->getJson("/api/ads/{$ad->id}")->assertOk();
+        $this->postJson("/api/ads/{$ad->id}/contact", ['type' => 'whatsapp'])->assertOk();
+        $this->getJson('/api/search?q=عبارة_غير_موجودة_نهائيا')->assertOk();
+
+        $this->assertDatabaseHas('usage_events', ['event_type' => 'ad_view', 'ad_id' => $ad->id]);
+        $this->assertDatabaseHas('usage_events', ['event_type' => 'whatsapp_click', 'ad_id' => $ad->id]);
+        $this->assertDatabaseHas('usage_events', ['event_type' => 'zero_result_search']);
+
+        // Vendor updates CRM lead -> stamps first_responded_at and updates response stats
+        $lead = ContactLog::where('ad_id', $ad->id)->where('user_id', $clientUser->id)->firstOrFail();
+        DB::table('contact_logs')->where('id', $lead->id)->update(['created_at' => now()->subMinutes(20)]);
+
+        Sanctum::actingAs($vendorUser);
+        $this->patchJson("/api/dashboard/crm/leads/{$lead->id}", [
+            'lead_status' => 'contacted',
+        ])->assertOk();
+
+        $lead->refresh();
+        $vendor->refresh();
+        $this->assertNotNull($lead->first_responded_at);
+        $this->assertNotNull($vendor->avg_response_minutes);
+        $this->assertSame(100, (int) $vendor->response_rate);
+
+        // Foreign ad_id cannot be attached to another vendor's review
+        $otherAd = Ad::create([
+            'user_id' => $strangerUser->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'إعلان معلن آخر',
+            'description' => 'إعلان لا ينتمي للمعلن المستهدف بالتقييم لاختبار التحقق.',
+            'price' => 10000,
+            'status' => 'active',
+        ]);
+
+        // Verified client cannot bind foreign ad_id (422), then succeeds on own review
+        Sanctum::actingAs($clientUser);
+        $this->postJson("/api/vendors/{$vendor->id}/reviews", [
+            'rating' => 5,
+            'comment' => 'محاولة ربط التقييم بإعلان غير تابع للمعلن.',
+            'ad_id' => $otherAd->id,
+        ])->assertStatus(422);
+
+        $this->postJson("/api/vendors/{$vendor->id}/reviews", [
+            'rating' => 5,
+            'comment' => 'معلن محترم وسريع جداً في الرد والمعاينة.',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.is_verified_interaction', true);
+    }
+
+    public function test_availability_check_and_weekly_digest_endpoints(): void
+    {
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $staleToPrompt = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'إعلان قديم يحتاج سؤال',
+            'description' => 'وصف متكامل لإعلان يحتاج تأكيد توفر دوري.',
+            'price' => 9000,
+            'status' => 'active',
+            'last_availability_confirmed_at' => now()->subDays(15),
+        ]);
+
+        $expiredPromptToHide = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'إعلان لم يؤكد خلال 72 ساعة',
+            'description' => 'وصف متكامل لإعلان انتهت مهلة الرد عليه.',
+            'price' => 11000,
+            'status' => 'active',
+            'last_availability_confirmed_at' => now()->subDays(20),
+            'availability_prompted_at' => now()->subHours(75),
+        ]);
+
+        Artisan::call('ads:check-availability');
+
+        $staleToPrompt->refresh();
+        $expiredPromptToHide->refresh();
+
+        $this->assertNotNull($staleToPrompt->availability_prompted_at);
+        $this->assertSame('expired', $expiredPromptToHide->status);
+        $this->assertNotNull($expiredPromptToHide->auto_hidden_at);
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $vendorUser->id,
+            'type' => 'availability_check',
+            'related_id' => $staleToPrompt->id,
+        ]);
+
+        // Vendor confirms availability -> restores paused auto-hidden ad to active
+        Sanctum::actingAs($vendorUser);
+        $this->postJson("/api/dashboard/ads/{$expiredPromptToHide->id}/confirm-availability")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+
+        $expiredPromptToHide->refresh();
+        $this->assertSame('active', $expiredPromptToHide->status);
+        $this->assertNull($expiredPromptToHide->auto_hidden_at);
+
+        // Weekly digest endpoint returns structure cleanly
+        $this->getJson('/api/dashboard/weekly-digest')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'period_days',
+                    'views_count',
+                    'total_clicks',
+                    'top_demand_areas',
+                    'recommendation',
+                ],
+            ]);
+    }
+}

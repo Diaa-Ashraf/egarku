@@ -39,9 +39,13 @@ class AdDetailResource extends JsonResource
             'price_unit' => $ad->price_unit,
             'is_featured' => (bool) $ad->is_featured,
             'ownership_verified' => (bool) $ad->ownership_verified,
+            'is_verified_listing' => (bool) $ad->is_verified_listing,
+            'verified_listing_at' => $ad->verified_listing_at?->toISOString(),
             'availability_status' => $ad->availability_status instanceof BackedEnum
                 ? $ad->availability_status->value
                 : $ad->availability_status,
+            'availability_updated_at' => $ad->availability_updated_at?->toISOString(),
+            'last_availability_confirmed_at' => $ad->last_availability_confirmed_at?->toISOString(),
             'is_for_expats' => (bool) $ad->is_for_expats,
             'is_for_students' => (bool) $ad->is_for_students,
             'is_b2b_ready' => (bool) $ad->is_b2b_ready,
@@ -61,6 +65,7 @@ class AdDetailResource extends JsonResource
             'has_parking' => (bool) $ad->has_parking,
             'views_count' => $ad->views_count,
             'created_at' => $ad->created_at?->toISOString(),
+            'updated_at' => $ad->updated_at?->toISOString(),
             'images' => $ad->relationLoaded('images')
                 ? $ad->images->map(static fn (object $img): array => [
                     'id' => $img->id,
@@ -146,6 +151,8 @@ class AdDetailResource extends JsonResource
                     'reviewer_id' => $rev->reviewer_id,
                     'rating' => $rev->rating,
                     'comment' => $rev->comment,
+                    'is_verified_deal' => (bool) ($rev->is_verified_deal ?? false),
+                    'is_verified_interaction' => (bool) ($rev->is_verified_interaction ?? false),
                     'created_at' => $rev->created_at?->toISOString(),
                     'reviewer' => $rev->relationLoaded('reviewer') && $rev->reviewer
                         ? [

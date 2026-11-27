@@ -42,6 +42,8 @@ class VendorProfile extends Model
         'verification_level',
         'avg_rating',
         'reviews_count',
+        'avg_response_minutes',
+        'response_rate',
     ];
 
     protected $casts = [
@@ -50,7 +52,39 @@ class VendorProfile extends Model
         'owner_verified_at' => 'datetime',
         'advertiser_role' => AdvertiserRole::class,
         'verification_level' => VerificationLevel::class,
+        'avg_response_minutes' => 'integer',
+        'response_rate' => 'integer',
     ];
+
+    /**
+     * @return array{avg_minutes: ?int, response_rate: int, tier: string, label: string}
+     */
+    public function getResponseTimeMetaAttribute(): array
+    {
+        $minutes = $this->avg_response_minutes !== null ? (int) $this->avg_response_minutes : null;
+        $rate = (int) ($this->response_rate ?? 0);
+
+        if ($minutes === null) {
+            $tier = 'new';
+            $label = 'معلن جديد';
+        } elseif ($minutes <= 60) {
+            $tier = 'fast';
+            $label = 'سريع الرد (خلال ساعة)';
+        } elseif ($minutes <= 360) {
+            $tier = 'same_day';
+            $label = 'يرد في نفس اليوم';
+        } else {
+            $tier = 'slow';
+            $label = 'يتأخر في الرد';
+        }
+
+        return [
+            'avg_minutes' => $minutes,
+            'response_rate' => $rate,
+            'tier' => $tier,
+            'label' => $label,
+        ];
+    }
 
     protected $appends = ['logo_url'];
 

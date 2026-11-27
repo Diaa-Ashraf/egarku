@@ -22,7 +22,9 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -216,19 +218,27 @@ class CoreSpineSchemaTest extends TestCase
 
     public function test_post_ads_endpoint_supports_optional_smart_fields_and_backward_compatibility(): void
     {
+        Storage::fake('public');
         $base = $this->seedBaseEntities();
         Sanctum::actingAs($base['landlord']);
 
-        // Backward compatible payload without new fields
-        $legacyResponse = $this->postJson('/api/ads', [
+        $fakeImages = [
+            UploadedFile::fake()->image('room-1.jpg', 800, 600),
+            UploadedFile::fake()->image('room-2.jpg', 800, 600),
+            UploadedFile::fake()->image('room-3.jpg', 800, 600),
+        ];
+
+        // Backward compatible payload without new smart fields (meets quality checklist)
+        $legacyResponse = $this->post('/api/ads', [
             'marketplace_id' => $base['marketplace']->id,
             'category_id' => $base['category']->id,
             'area_id' => $base['area']->id,
             'title' => 'شقة تقليدية بدون حقول ذكية',
-            'description' => 'شقة بموقع مميز جداً في مدينة نصر',
+            'description' => 'شقة بموقع مميز جداً في مدينة نصر وقريبة من كل الخدمات الأساسية والمواصلات.',
             'price' => 12000,
             'price_unit' => 'monthly',
-        ]);
+            'images' => $fakeImages,
+        ], ['Accept' => 'application/json']);
 
         $legacyResponse->assertStatus(201)
             ->assertJsonPath('status', true)
@@ -237,12 +247,12 @@ class CoreSpineSchemaTest extends TestCase
         $this->assertNotEmpty($legacyResponse->json('data.ad.share_slug'));
 
         // Full smart-filter payload
-        $smartResponse = $this->postJson('/api/ads', [
+        $smartResponse = $this->post('/api/ads', [
             'marketplace_id' => $base['marketplace']->id,
             'category_id' => $base['category']->id,
             'area_id' => $base['area']->id,
             'title' => 'شقة ذكية جاهزة للشركات',
-            'description' => 'تشطيب سوبر لوكس ومفروشة بالكامل',
+            'description' => 'شقة تشطيب سوبر لوكس ومفروشة بالكامل ومجهزة لسكن الشركات والموظفين.',
             'price' => 22000,
             'weekly_price' => 6500,
             'price_unit' => 'monthly',
@@ -258,7 +268,12 @@ class CoreSpineSchemaTest extends TestCase
             'pets_allowed' => false,
             'has_parking' => true,
             'is_b2b_ready' => true,
-        ]);
+            'images' => [
+                UploadedFile::fake()->image('smart-1.jpg', 800, 600),
+                UploadedFile::fake()->image('smart-2.jpg', 800, 600),
+                UploadedFile::fake()->image('smart-3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json']);
 
         $smartResponse->assertStatus(201)
             ->assertJsonPath('data.ad.property_type', PropertyType::Apartment->value)

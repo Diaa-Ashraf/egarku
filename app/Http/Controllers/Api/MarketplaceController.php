@@ -21,7 +21,8 @@ class MarketplaceController extends Controller
         'property_type', 'finishing_type', 'is_furnished', 'move_in_date',
         'rental_duration_months', 'pets_allowed', 'has_parking',
         'direct_owner_only', 'for_expats', 'is_for_expats', 'for_students', 'is_for_students',
-        'b2b_ready', 'is_b2b_ready', 'fields', 'sort', 'page',
+        'b2b_ready', 'is_b2b_ready', 'verified_only', 'is_verified_listing',
+        'fields', 'sort', 'page',
     ];
 
     public function __construct(

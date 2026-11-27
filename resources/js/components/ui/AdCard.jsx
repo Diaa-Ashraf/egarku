@@ -9,6 +9,7 @@ import {
     BedDouble,
     Building2,
     Car,
+    Flag,
     Heart,
     MapPin,
     Maximize2,
@@ -130,6 +131,7 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     const isDirectOwner = Boolean(
         ad?.ownership_verified || ad?.is_direct_owner_verified || ad?.vendor?.is_direct_owner_verified
     );
+    const isVerifiedListing = Boolean(ad?.is_verified_listing);
     const isVerified = Boolean(
         ad?.vendor_is_verified ?? ad?.vendor?.is_verified ?? ad?.is_verified ?? false
     );
@@ -137,7 +139,8 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     const ownerAvatar = ad?.user_avatar || ad?.vendor?.logo_url || ad?.vendor?.logo || ad?.user?.avatar_url || ad?.user?.avatar;
     const categoryBadgeColor = BADGE_PALETTE[ad?.marketplace_slug] || 'bg-[#19326A]';
     const locationText = [ad?.area_name, ad?.city_name].filter(Boolean).join('، ') || 'القاهرة';
-    const dateText = ad?.created_at ? String(ad.created_at).slice(0, 10) : 'حديثاً';
+    const rawUpdated = ad?.availability_updated_at || ad?.last_availability_confirmed_at || ad?.updated_at || ad?.created_at;
+    const dateText = rawUpdated ? String(rawUpdated).slice(0, 10) : 'حديثاً';
     const specs = buildSpecs(ad);
 
     const handleImgError = (e) => {
@@ -256,13 +259,19 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                                             مالك مباشر
                                         </span>
                                     )}
+                                    {isVerifiedListing && (
+                                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[11px] font-bold text-[#19326A]">
+                                            <BadgeCheck className="h-3 w-3" />
+                                            إعلان موثّق
+                                        </span>
+                                    )}
                                 </div>
 
                                 <div className="mt-1.5 flex items-center gap-2 text-xs text-zinc-500">
                                     <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
                                     <span>{locationText}</span>
                                     <span className="text-zinc-300">•</span>
-                                    <span className="tabular-nums">{dateText}</span>
+                                    <span className="tabular-nums">آخر تحديث: {dateText}</span>
                                 </div>
                             </div>
 
@@ -304,6 +313,14 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                             >
                                 <Phone className="h-3.5 w-3.5" />
                                 <span>اتصال</span>
+                            </Link>
+                            <Link
+                                to={`/ads/${ad.id}#report`}
+                                aria-label="بلاغ عن إعلان"
+                                title="بلاغ عن إعلان"
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                            >
+                                <Flag className="h-3.5 w-3.5" />
                             </Link>
                             <Link
                                 to={`/ads/${ad.id}`}
@@ -374,6 +391,12 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                                     مالك مباشر
                                 </span>
                             )}
+                            {isVerifiedListing && (
+                                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[10px] font-bold text-[#19326A]">
+                                    <BadgeCheck className="h-2.5 w-2.5" />
+                                    موثّق
+                                </span>
+                            )}
                         </div>
 
                         <div className="mt-1 flex items-baseline gap-1 text-[#19326A]">
@@ -386,7 +409,7 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                             <span className="truncate">{locationText}</span>
                         </div>
 
-                        <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">{dateText}</p>
+                        <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">آخر تحديث: {dateText}</p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
@@ -396,6 +419,14 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                             className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white shadow-xs transition hover:bg-[#122550]"
                         >
                             <Phone className="h-4 w-4" />
+                        </Link>
+                        <Link
+                            to={`/ads/${ad.id}#report`}
+                            aria-label="بلاغ عن إعلان"
+                            title="بلاغ عن إعلان"
+                            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                            <Flag className="h-3.5 w-3.5" />
                         </Link>
                         <Link
                             to={`/ads/${ad.id}`}

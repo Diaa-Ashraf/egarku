@@ -14,3 +14,5 @@ Schedule::command('subscriptions:expire')->dailyAt('00:00');
 Schedule::command('subscriptions:notify-expiring')->dailyAt('09:00');
 Schedule::command('contracts:request-reviews')->dailyAt('10:00');
 Schedule::command('b2b:generate-invoices')->monthlyOn(1, '02:00');
+Schedule::command('ads:check-availability')->dailyAt('09:30');
+Schedule::command('vendors:send-weekly-digest')->weeklyOn(0, '09:00');

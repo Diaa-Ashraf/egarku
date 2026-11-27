@@ -1,10 +1,15 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Repositories;
 
 use App\Helpers\StorageUrlHelper;
 use App\Interfaces\DashboardRepositoryInterface;
 use App\Models\VendorSubscription;
+use App\Support\CacheVersion;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardRepository implements DashboardRepositoryInterface
@@ -92,7 +97,12 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'ads.is_for_students',
                 'ads.is_for_expats',
                 'ads.is_b2b_ready',
+                'ads.is_verified_listing',
                 'ads.availability_status',
+                'ads.availability_updated_at',
+                'ads.last_availability_confirmed_at',
+                'ads.availability_prompted_at',
+                'ads.auto_hidden_at',
                 'ads.status',
                 'ads.rejection_reason',
                 'ads.is_featured',
@@ -101,6 +111,7 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'ads.contacts_count',
                 'ads.expires_at',
                 'ads.created_at',
+                'ads.updated_at',
                 'areas.name as area_name',
                 'cities.name as city_name',
                 'categories.name as category_name',
@@ -265,19 +276,21 @@ class DashboardRepository implements DashboardRepositoryInterface
         return [
             'leads' => $leads,
             'summary' => $summary,
+            'response_report' => $this->getResponseReport($userId),
         ];
     }
 
     public function updateCrmLead(int $userId, int $leadId, array $data): ?object
     {
-        $owned = DB::table('contact_logs')
+        $existing = DB::table('contact_logs')
             ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
             ->where('contact_logs.id', $leadId)
             ->where('ads.user_id', $userId)
             ->whereNull('ads.deleted_at')
-            ->exists();
+            ->select(['contact_logs.id', 'contact_logs.first_responded_at'])
+            ->first();
 
-        if (! $owned) {
+        if (! $existing) {
             return null;
         }
 
@@ -285,6 +298,10 @@ class DashboardRepository implements DashboardRepositoryInterface
             'lead_status' => $data['lead_status'],
             'updated_at' => now(),
         ];
+
+        if ($existing->first_responded_at === null && $data['lead_status'] !== 'new') {
+            $payload['first_responded_at'] = now();
+        }
 
         if (array_key_exists('vendor_notes', $data)) {
             $payload['vendor_notes'] = $data['vendor_notes'];
@@ -297,6 +314,8 @@ class DashboardRepository implements DashboardRepositoryInterface
         DB::table('contact_logs')
             ->where('id', $leadId)
             ->update($payload);
+
+        $this->recalculateVendorResponseStats($userId);
 
         $lead = DB::table('contact_logs')
             ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
@@ -327,6 +346,84 @@ class DashboardRepository implements DashboardRepositoryInterface
         }
 
         return $lead;
+    }
+
+    /**
+     * @return array{avg_response_minutes: ?int, response_rate: int, tier: string, label: string, delayed_unanswered_count: int, total_leads: int}
+     */
+    public function getResponseReport(int $userId): array
+    {
+        $rows = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->select([
+                'contact_logs.lead_status',
+                'contact_logs.first_responded_at',
+                'contact_logs.created_at',
+            ])
+            ->orderByDesc('contact_logs.id')
+            ->limit(200)
+            ->get();
+
+        $totalLeads = $rows->count();
+        $respondedCount = 0;
+        $totalMinutes = 0;
+        $delayedUnanswered = 0;
+        $cutoff = now()->subHours(2);
+
+        foreach ($rows as $row) {
+            if ($row->first_responded_at !== null) {
+                $respondedCount++;
+                $createdAt = Carbon::parse($row->created_at);
+                $respondedAt = Carbon::parse($row->first_responded_at);
+                $totalMinutes += max(1, (int) $createdAt->diffInMinutes($respondedAt));
+            } elseif ($row->lead_status === 'new' && Carbon::parse($row->created_at)->lte($cutoff)) {
+                $delayedUnanswered++;
+            }
+        }
+
+        $avgMinutes = $respondedCount > 0 ? (int) round($totalMinutes / $respondedCount) : null;
+        $responseRate = $totalLeads > 0 ? (int) round(($respondedCount / $totalLeads) * 100) : 0;
+
+        if ($avgMinutes === null) {
+            $tier = 'new';
+            $label = 'معلن جديد';
+        } elseif ($avgMinutes <= 60) {
+            $tier = 'fast';
+            $label = 'سريع الرد (خلال ساعة)';
+        } elseif ($avgMinutes <= 360) {
+            $tier = 'same_day';
+            $label = 'يرد في نفس اليوم';
+        } else {
+            $tier = 'slow';
+            $label = 'يتأخر في الرد';
+        }
+
+        return [
+            'avg_response_minutes' => $avgMinutes,
+            'response_rate' => $responseRate,
+            'tier' => $tier,
+            'label' => $label,
+            'delayed_unanswered_count' => $delayedUnanswered,
+            'total_leads' => $totalLeads,
+        ];
+    }
+
+    private function recalculateVendorResponseStats(int $userId): void
+    {
+        $report = $this->getResponseReport($userId);
+
+        DB::table('vendor_profiles')
+            ->where('user_id', $userId)
+            ->update([
+                'avg_response_minutes' => $report['avg_response_minutes'],
+                'response_rate' => $report['response_rate'],
+                'updated_at' => now(),
+            ]);
+
+        Cache::forget("vendor_profile_{$userId}");
+        CacheVersion::bump('vendors', 'ads', 'dashboard', 'home', 'marketplace', 'search');
     }
 
     // الإحصائيات التفصيلية لكل إعلان

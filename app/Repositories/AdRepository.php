@@ -27,7 +27,7 @@ class AdRepository implements AdRepositoryInterface
                 'marketplace:id,name,slug',
                 'amenities:id,marketplace_id,name,icon',
                 'fieldValues.field:id,marketplace_id,key,name,type',
-                'vendorProfile:id,user_id,marketplace_id,display_name,company_name,bio,avg_rating,reviews_count,is_verified,vendor_type,advertiser_role,is_direct_owner_verified,verification_level',
+                'vendorProfile:id,user_id,marketplace_id,display_name,company_name,bio,website,avg_rating,reviews_count,avg_response_minutes,response_rate,is_verified,vendor_type,advertiser_role,is_direct_owner_verified,verification_level',
                 'user:id,name,avatar,created_at',
             ])
             ->first();
@@ -46,7 +46,7 @@ class AdRepository implements AdRepositoryInterface
                 Review::where('ad_id', $ad->id)
                     ->where('is_approved', true)
                     ->with('reviewer:id,name,avatar')
-                    ->select(['id', 'ad_id', 'reviewer_id', 'rating', 'comment', 'created_at'])
+                    ->select(['id', 'ad_id', 'reviewer_id', 'rating', 'comment', 'is_verified_deal', 'is_verified_interaction', 'created_at'])
                     ->latest()
                     ->limit(20)
                     ->get()
