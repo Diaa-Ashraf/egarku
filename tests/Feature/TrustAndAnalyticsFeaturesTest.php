@@ -5,22 +5,29 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\VerificationType;
+use App\Filament\Resources\Ads\Pages\CreateAd;
+use App\Filament\Resources\Ads\Pages\EditAd;
 use App\Models\Ad;
+use App\Models\AdminUser;
 use App\Models\Area;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\ContactLog;
 use App\Models\Marketplace;
+use App\Models\RoomListing;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
 use App\Services\VerificationService;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class TrustAndAnalyticsFeaturesTest extends TestCase
@@ -361,5 +368,91 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
 
         $propertyTypeRoomResponse->assertCreated()
             ->assertJsonPath('data.ad.room_listing.room_type', 'private_room');
+    }
+
+    public function test_filament_admin_create_and_edit_ad_syncs_one_step_room_listing(): void
+    {
+        $admin = AdminUser::create([
+            'name' => 'أدمن الغرف',
+            'email' => 'rooms-admin@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $this->seed(RoleSeeder::class);
+        $admin->assignRole('super_admin');
+
+        [$vendorUser, , , , $area, $marketplace, $category] = $this->seedVendorAndMarket();
+
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(CreateAd::class)
+            ->fillForm([
+                'user_id' => $vendorUser->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $area->id,
+                'title' => 'غرفة سكنية من لوحة الأدمن',
+                'price' => 3200,
+                'description' => 'غرفة مفروشة بالكامل قريبة من المترو والجامعة مع إنترنت سريع.',
+                'status' => 'active',
+                'is_room_rental' => true,
+                'room_type' => 'shared_room',
+                'bed_count' => 3,
+                'gender_preference' => 'female_only',
+                'utilities_included' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $ad = Ad::query()->where('title', 'غرفة سكنية من لوحة الأدمن')->firstOrFail();
+        $this->assertSame('room', $ad->property_type);
+
+        $this->assertDatabaseHas('room_listings', [
+            'ad_id' => $ad->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'shared_room',
+            'bed_count' => 3,
+            'gender_preference' => 'female_only',
+            'utilities_included' => 0,
+            'monthly_rent' => 3200,
+            'is_active' => 1,
+        ]);
+
+        // EditAd loads existing room data and updates it on save
+        Livewire::test(EditAd::class, ['record' => $ad->getRouteKey()])
+            ->assertFormSet([
+                'is_room_rental' => true,
+                'room_type' => 'shared_room',
+                'bed_count' => 3,
+                'gender_preference' => 'female_only',
+                'utilities_included' => false,
+            ])
+            ->fillForm([
+                'price' => 3900,
+                'room_type' => 'master_suite',
+                'bed_count' => 1,
+                'utilities_included' => true,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('room_listings', [
+            'ad_id' => $ad->id,
+            'room_type' => 'master_suite',
+            'bed_count' => 1,
+            'utilities_included' => 1,
+            'monthly_rent' => 3900,
+            'is_active' => 1,
+        ]);
+
+        // Disabling is_room_rental deactivates RoomListing safely without deleting it
+        Livewire::test(EditAd::class, ['record' => $ad->getRouteKey()])
+            ->fillForm([
+                'is_room_rental' => false,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $room = RoomListing::query()->where('ad_id', $ad->id)->firstOrFail();
+        $this->assertFalse($room->is_active);
     }
 }

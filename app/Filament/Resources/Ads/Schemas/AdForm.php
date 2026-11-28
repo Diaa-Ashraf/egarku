@@ -1,10 +1,14 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Resources\Ads\Schemas;
 
 use App\Enums\AvailabilityStatus;
 use App\Enums\FinishingType;
+use App\Enums\GenderPreference;
 use App\Enums\PropertyType;
+use App\Enums\RoomType;
 use App\Models\Amenity;
 use App\Models\Area;
 use App\Models\Category;
@@ -19,6 +23,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class AdForm
@@ -236,6 +241,54 @@ class AdForm
                             ->label('خط الطول')
                             ->numeric()
                             ->placeholder('31.3497'),
+                    ]),
+
+                Section::make('إيجار بالغرفة / السرير (سوق الغرف)')
+                    ->description('فعّل هذا الخيار لنشر الإعلان مباشرة في سوق الغرف وتلقي طلبات الاستئجار.')
+                    ->columns(2)
+                    ->components([
+                        Toggle::make('is_room_rental')
+                            ->label('نشر كإيجار بالغرفة / السرير')
+                            ->default(false)
+                            ->live()
+                            ->columnSpanFull(),
+
+                        Select::make('room_type')
+                            ->label('نوع الغرفة')
+                            ->options(
+                                collect(RoomType::cases())
+                                    ->mapWithKeys(fn (RoomType $case): array => [$case->value => $case->label()])
+                                    ->all()
+                            )
+                            ->default(RoomType::PrivateRoom->value)
+                            ->required(fn (Get $get): bool => (bool) $get('is_room_rental'))
+                            ->visible(fn (Get $get): bool => (bool) $get('is_room_rental')),
+
+                        TextInput::make('bed_count')
+                            ->label('عدد الأسرّة')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(1)
+                            ->maxValue(10)
+                            ->default(1)
+                            ->required(fn (Get $get): bool => (bool) $get('is_room_rental'))
+                            ->visible(fn (Get $get): bool => (bool) $get('is_room_rental')),
+
+                        Select::make('gender_preference')
+                            ->label('الفئة المفضلة')
+                            ->options(
+                                collect(GenderPreference::cases())
+                                    ->mapWithKeys(fn (GenderPreference $case): array => [$case->value => $case->label()])
+                                    ->all()
+                            )
+                            ->default(GenderPreference::Any->value)
+                            ->required(fn (Get $get): bool => (bool) $get('is_room_rental'))
+                            ->visible(fn (Get $get): bool => (bool) $get('is_room_rental')),
+
+                        Toggle::make('utilities_included')
+                            ->label('شامل المرافق (كهرباء / مياه / إنترنت)')
+                            ->default(true)
+                            ->visible(fn (Get $get): bool => (bool) $get('is_room_rental')),
                     ]),
 
                 Section::make('مواصفات الوحدة والفلترة الذكية')

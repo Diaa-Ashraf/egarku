@@ -11,6 +11,7 @@ use App\Enums\ContractType;
 use App\Enums\GenderPreference;
 use App\Enums\PropertyType;
 use App\Enums\RoomApplicationStatus;
+use App\Enums\RoomType;
 use App\Interfaces\Services\PaymentServiceInterface;
 use App\Models\Ad;
 use App\Models\ContractPayment;
@@ -20,6 +21,7 @@ use App\Models\RoomListing;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\CacheVersion;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -487,5 +489,101 @@ class RoomRentalService
             'transaction' => $transaction,
             'checkout' => $checkout,
         ];
+    }
+
+    /**
+     * Build default room section fields for the Filament Ad edit form.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAdminRoomFormDefaults(Ad $ad): array
+    {
+        $room = RoomListing::query()
+            ->where('ad_id', $ad->id)
+            ->select([
+                'id',
+                'ad_id',
+                'room_type',
+                'bed_count',
+                'gender_preference',
+                'utilities_included',
+                'is_active',
+            ])
+            ->first();
+
+        return [
+            'is_room_rental' => (bool) ($room && $room->is_active),
+            'room_type' => $room?->room_type?->value ?? RoomType::PrivateRoom->value,
+            'bed_count' => $room?->bed_count ?? 1,
+            'gender_preference' => $room?->gender_preference?->value ?? GenderPreference::Any->value,
+            'utilities_included' => $room ? (bool) $room->utilities_included : true,
+        ];
+    }
+
+    /**
+     * Extract and remove virtual room fields from a Filament Ad form payload.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function extractAdminRoomFormData(array &$data): array
+    {
+        $roomData = [
+            'is_room_rental' => (bool) ($data['is_room_rental'] ?? false),
+            'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
+            'bed_count' => (int) ($data['bed_count'] ?? 1),
+            'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
+            'utilities_included' => (bool) ($data['utilities_included'] ?? true),
+        ];
+
+        unset(
+            $data['is_room_rental'],
+            $data['room_type'],
+            $data['bed_count'],
+            $data['gender_preference'],
+            $data['utilities_included']
+        );
+
+        if ($roomData['is_room_rental'] && empty($data['property_type'])) {
+            $data['property_type'] = PropertyType::Room->value;
+        }
+
+        return $roomData;
+    }
+
+    /**
+     * Create, update, or deactivate the ad's RoomListing from Filament Ad form data.
+     *
+     * @param  array<string, mixed>  $roomData
+     */
+    public function syncFromAdminForm(Ad $ad, array $roomData): void
+    {
+        if (! empty($roomData['is_room_rental'])) {
+            RoomListing::query()->updateOrCreate(
+                ['ad_id' => $ad->id],
+                [
+                    'host_user_id' => $ad->user_id,
+                    'room_type' => $roomData['room_type'] ?? RoomType::PrivateRoom->value,
+                    'bed_count' => (int) ($roomData['bed_count'] ?? 1),
+                    'gender_preference' => $roomData['gender_preference'] ?? GenderPreference::Any->value,
+                    'utilities_included' => (bool) ($roomData['utilities_included'] ?? true),
+                    'monthly_rent' => (float) $ad->price,
+                    'is_active' => true,
+                ]
+            );
+
+            CacheVersion::bump('home', 'ads', 'marketplace', 'vendors', 'search', 'dashboard');
+
+            return;
+        }
+
+        $deactivated = RoomListing::query()
+            ->where('ad_id', $ad->id)
+            ->where('is_active', true)
+            ->update(['is_active' => false]);
+
+        if ($deactivated > 0) {
+            CacheVersion::bump('home', 'ads', 'marketplace', 'vendors', 'search', 'dashboard');
+        }
     }
 }
