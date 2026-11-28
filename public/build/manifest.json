@@ -1,35 +1,35 @@
 {
-  "_GoogleLoginButton-BkCFFzS0.js": {
-    "file": "assets/GoogleLoginButton-BkCFFzS0.js",
+  "_GoogleLoginButton-BWMP-3PJ.js": {
+    "file": "assets/GoogleLoginButton-BWMP-3PJ.js",
     "name": "GoogleLoginButton",
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js"
+      "_vendor-icons-DdqYrb6e.js"
     ]
   },
-  "_Pagination-7Eqv9dRy.js": {
-    "file": "assets/Pagination-7Eqv9dRy.js",
+  "_Pagination-3amlWFsf.js": {
+    "file": "assets/Pagination-3amlWFsf.js",
     "name": "Pagination",
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js"
+      "_vendor-icons-DdqYrb6e.js"
     ]
   },
   "_advertiserRoles-p-yElu5l.js": {
     "file": "assets/advertiserRoles-p-yElu5l.js",
     "name": "advertiserRoles"
   },
-  "_featuresApi-CE0BTgb8.js": {
-    "file": "assets/featuresApi-CE0BTgb8.js",
+  "_featuresApi-BUXR0i79.js": {
+    "file": "assets/featuresApi-BUXR0i79.js",
     "name": "featuresApi",
     "imports": [
       "resources/js/app.jsx"
     ]
   },
-  "_vendor-icons-BzwvAEIS.js": {
-    "file": "assets/vendor-icons-BzwvAEIS.js",
+  "_vendor-icons-DdqYrb6e.js": {
+    "file": "assets/vendor-icons-DdqYrb6e.js",
     "name": "vendor-icons",
     "imports": [
       "_vendor-react-B0zlsc6r.js"
@@ -44,7 +44,7 @@
     "name": "vendor-react"
   },
   "resources/css/app.css": {
-    "file": "assets/app-wxgL8lmT.css",
+    "file": "assets/app-BVQBSp0q.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -53,14 +53,14 @@
     ]
   },
   "resources/js/app.jsx": {
-    "file": "assets/app-DPBKBLpZ.js",
+    "file": "assets/app-DUC1gZVy.js",
     "name": "app",
     "src": "resources/js/app.jsx",
     "isEntry": true,
     "imports": [
       "_vendor-react-B0zlsc6r.js",
       "_vendor-motion-G5ODmOqu.js",
-      "_vendor-icons-BzwvAEIS.js"
+      "_vendor-icons-DdqYrb6e.js"
     ],
     "dynamicImports": [
       "resources/js/components/ai/AiChatWidget.jsx",
@@ -83,44 +83,44 @@
     ]
   },
   "resources/js/components/ai/AiChatWidget.jsx": {
-    "file": "assets/AiChatWidget-Bs3k_siE.js",
+    "file": "assets/AiChatWidget-Bwa9P4sl.js",
     "name": "AiChatWidget",
     "src": "resources/js/components/ai/AiChatWidget.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/auth/GoogleCallbackPage.jsx": {
-    "file": "assets/GoogleCallbackPage-BYXAJTgx.js",
+    "file": "assets/GoogleCallbackPage-DYxCdSDN.js",
     "name": "GoogleCallbackPage",
     "src": "resources/js/pages/auth/GoogleCallbackPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/auth/LoginPage.jsx": {
-    "file": "assets/LoginPage-CHTIFAtP.js",
+    "file": "assets/LoginPage-BRx7bXNr.js",
     "name": "LoginPage",
     "src": "resources/js/pages/auth/LoginPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_GoogleLoginButton-BkCFFzS0.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_GoogleLoginButton-BWMP-3PJ.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/auth/RegisterPage.jsx": {
-    "file": "assets/RegisterPage-CbKXrnHT.js",
+    "file": "assets/RegisterPage-C6g8S-YV.js",
     "name": "RegisterPage",
     "src": "resources/js/pages/auth/RegisterPage.jsx",
     "isDynamicEntry": true,
@@ -128,168 +128,168 @@
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
       "_advertiserRoles-p-yElu5l.js",
-      "_GoogleLoginButton-BkCFFzS0.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_GoogleLoginButton-BWMP-3PJ.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/dashboard/VendorDashboardPage.jsx": {
-    "file": "assets/VendorDashboardPage--wF6QdYS.js",
+    "file": "assets/VendorDashboardPage-Baz1kMtZ.js",
     "name": "VendorDashboardPage",
     "src": "resources/js/pages/dashboard/VendorDashboardPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
+      "_featuresApi-BUXR0i79.js",
       "_advertiserRoles-p-yElu5l.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/B2bPortalPage.jsx": {
-    "file": "assets/B2bPortalPage-D_2cYvd3.js",
+    "file": "assets/B2bPortalPage-4VST-te8.js",
     "name": "B2bPortalPage",
     "src": "resources/js/pages/features/B2bPortalPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/ContractsPage.jsx": {
-    "file": "assets/ContractsPage-gKrckIqS.js",
+    "file": "assets/ContractsPage-CmHb5ADO.js",
     "name": "ContractsPage",
     "src": "resources/js/pages/features/ContractsPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/CreditScorePage.jsx": {
-    "file": "assets/CreditScorePage-DoI4lzqE.js",
+    "file": "assets/CreditScorePage-Bj-4BMqu.js",
     "name": "CreditScorePage",
     "src": "resources/js/pages/features/CreditScorePage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/Phase2WaitlistPage.jsx": {
-    "file": "assets/Phase2WaitlistPage-B0WnqXHi.js",
+    "file": "assets/Phase2WaitlistPage-CiNSuijj.js",
     "name": "Phase2WaitlistPage",
     "src": "resources/js/pages/features/Phase2WaitlistPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/RoomsPage.jsx": {
-    "file": "assets/RoomsPage-CbzQbYrk.js",
+    "file": "assets/RoomsPage-EbQVpWCN.js",
     "name": "RoomsPage",
     "src": "resources/js/pages/features/RoomsPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/features/SmartMatchingPage.jsx": {
-    "file": "assets/SmartMatchingPage-By41u_u6.js",
+    "file": "assets/SmartMatchingPage-Ba40Gzu3.js",
     "name": "SmartMatchingPage",
     "src": "resources/js/pages/features/SmartMatchingPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/front/AdDetailsPage.jsx": {
-    "file": "assets/AdDetailsPage-CcTrs-XT.js",
+    "file": "assets/AdDetailsPage-DtivGx-T.js",
     "name": "AdDetailsPage",
     "src": "resources/js/pages/front/AdDetailsPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/front/MarketplacePage.jsx": {
-    "file": "assets/MarketplacePage-DF2euqc3.js",
+    "file": "assets/MarketplacePage-DjQMEH2J.js",
     "name": "MarketplacePage",
     "src": "resources/js/pages/front/MarketplacePage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_Pagination-7Eqv9dRy.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_Pagination-3amlWFsf.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/front/PublicUnitSharePage.jsx": {
-    "file": "assets/PublicUnitSharePage-ClT5Ynmt.js",
+    "file": "assets/PublicUnitSharePage-su0nDbf8.js",
     "name": "PublicUnitSharePage",
     "src": "resources/js/pages/front/PublicUnitSharePage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/front/SearchPage.jsx": {
-    "file": "assets/SearchPage-DJWzEJ-O.js",
+    "file": "assets/SearchPage-NQLTlFfo.js",
     "name": "SearchPage",
     "src": "resources/js/pages/front/SearchPage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_featuresApi-CE0BTgb8.js",
-      "_Pagination-7Eqv9dRy.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_featuresApi-BUXR0i79.js",
+      "_Pagination-3amlWFsf.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/front/VendorProfilePage.jsx": {
-    "file": "assets/VendorProfilePage-BVvFEZPt.js",
+    "file": "assets/VendorProfilePage-iIUZSQf3.js",
     "name": "VendorProfilePage",
     "src": "resources/js/pages/front/VendorProfilePage.jsx",
     "isDynamicEntry": true,
     "imports": [
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
-      "_Pagination-7Eqv9dRy.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_Pagination-3amlWFsf.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   },
   "resources/js/pages/profile/ClientProfilePage.jsx": {
-    "file": "assets/ClientProfilePage-DjohrCR7.js",
+    "file": "assets/ClientProfilePage-BpC7Bgz0.js",
     "name": "ClientProfilePage",
     "src": "resources/js/pages/profile/ClientProfilePage.jsx",
     "isDynamicEntry": true,
@@ -297,7 +297,7 @@
       "resources/js/app.jsx",
       "_vendor-react-B0zlsc6r.js",
       "_advertiserRoles-p-yElu5l.js",
-      "_vendor-icons-BzwvAEIS.js",
+      "_vendor-icons-DdqYrb6e.js",
       "_vendor-motion-G5ODmOqu.js"
     ]
   }
