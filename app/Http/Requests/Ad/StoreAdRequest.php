@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Requests\Ad;
 
 use App\Enums\FinishingType;
+use App\Enums\GenderPreference;
 use App\Enums\PropertyType;
+use App\Enums\RoomType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -42,6 +44,11 @@ class StoreAdRequest extends FormRequest
             'pets_allowed' => 'boolean',
             'has_parking' => 'boolean',
             'is_b2b_ready' => 'boolean',
+            'is_room_rental' => 'boolean',
+            'room_type' => ['nullable', Rule::enum(RoomType::class)],
+            'bed_count' => 'nullable|integer|min:1|max:10',
+            'gender_preference' => ['nullable', Rule::enum(GenderPreference::class)],
+            'utilities_included' => 'boolean',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'address' => 'nullable|string|max:255',
@@ -101,6 +108,13 @@ class StoreAdRequest extends FormRequest
             'images.*.image' => 'يجب أن تكون كل المرفقات صوراً صالحة',
             'images.*.mimes' => 'صيغ الصور المسموحة هي: jpeg, png, jpg, webp',
             'images.*.max' => 'الصورة يجب أن تكون أقل من 5MB',
+            'is_room_rental.boolean' => 'قيمة خيار تأجير الغرفة غير صالحة',
+            'room_type.enum' => 'نوع الغرفة المختار غير صالح',
+            'bed_count.integer' => 'عدد الأسرة يجب أن يكون رقماً صحيحاً',
+            'bed_count.min' => 'عدد الأسرة يجب أن يكون سرير واحد على الأقل',
+            'bed_count.max' => 'عدد الأسرة لا يتجاوز 10 أسرة',
+            'gender_preference.enum' => 'تفضيل الساكن غير صالح',
+            'utilities_included.boolean' => 'قيمة شمول المرافق غير صالحة',
         ];
     }
 
@@ -117,6 +131,11 @@ class StoreAdRequest extends FormRequest
             'description' => 'وصف الإعلان',
             'price' => 'السعر',
             'images' => 'الصور',
+            'is_room_rental' => 'نشر كإيجار بالغرفة',
+            'room_type' => 'نوع الغرفة',
+            'bed_count' => 'عدد الأسرة',
+            'gender_preference' => 'تفضيل الساكن',
+            'utilities_included' => 'شمول المرافق والإنترنت',
         ];
     }
 }

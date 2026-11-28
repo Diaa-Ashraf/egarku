@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\GenderPreference;
+use App\Enums\PropertyType;
+use App\Enums\RoomType;
 use App\Enums\UsageEventType;
 use App\Http\Resources\Public\AdDetailResource;
 use App\Interfaces\AdRepositoryInterface;
@@ -12,6 +15,7 @@ use App\Models\Ad;
 use App\Models\AdFieldValue;
 use App\Models\AdImage;
 use App\Models\ContactLog;
+use App\Models\RoomListing;
 use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
 use App\Support\CacheVersion;
@@ -84,7 +88,10 @@ class AdService implements AdServiceInterface
             ->select(['id', 'user_id'])
             ->first();
 
-        $ad = DB::transaction(function () use ($data, $userId, $vendor) {
+        $isRoomRental = ! empty($data['is_room_rental'])
+            || (($data['property_type'] ?? null) === PropertyType::Room->value);
+
+        $ad = DB::transaction(function () use ($data, $userId, $vendor, $isRoomRental) {
 
             $ad = $this->adRepository->create([
                 'user_id' => $userId,
@@ -101,7 +108,7 @@ class AdService implements AdServiceInterface
                 'is_for_students' => $data['is_for_students'] ?? false,
                 'available_from' => $data['available_from'] ?? null,
                 'available_to' => $data['available_to'] ?? null,
-                'property_type' => $data['property_type'] ?? null,
+                'property_type' => $data['property_type'] ?? ($isRoomRental ? PropertyType::Room->value : null),
                 'bedrooms_count' => $data['bedrooms_count'] ?? null,
                 'bathrooms_count' => $data['bathrooms_count'] ?? null,
                 'area_sqm' => $data['area_sqm'] ?? null,
@@ -152,6 +159,21 @@ class AdService implements AdServiceInterface
                 AdImage::insert($imageData);
             }
 
+            if ($isRoomRental) {
+                RoomListing::query()->create([
+                    'ad_id' => $ad->id,
+                    'host_user_id' => $userId,
+                    'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
+                    'bed_count' => (int) ($data['bed_count'] ?? 1),
+                    'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
+                    'utilities_included' => array_key_exists('utilities_included', $data)
+                        ? (bool) $data['utilities_included']
+                        : true,
+                    'monthly_rent' => (float) $data['price'],
+                    'is_active' => true,
+                ]);
+            }
+
             return $ad;
         });
 
@@ -166,6 +188,7 @@ class AdService implements AdServiceInterface
             'marketplace:id,name,slug',
             'amenities:id,name,icon',
             'fieldValues.field:id,key,name,type',
+            'roomListing:id,ad_id,room_type,bed_count,gender_preference,utilities_included,monthly_rent,is_active',
             'vendorProfile:id,user_id,display_name,company_name,whatsapp,work_phone,avg_rating,reviews_count,is_verified,vendor_type,advertiser_role,is_direct_owner_verified,verification_level',
             'vendorProfile.user:id,name,avatar',
         ]);

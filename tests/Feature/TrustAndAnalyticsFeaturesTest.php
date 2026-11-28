@@ -276,4 +276,90 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_one_step_room_listing_creation_inside_ad_store(): void
+    {
+        Storage::fake('public');
+        [$vendorUser, , , , $area, $marketplace, $category] = $this->seedVendorAndMarket();
+
+        Sanctum::actingAs($vendorUser);
+
+        // Invalid room validation returns Arabic errors (422)
+        $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة غير مكتملة',
+            'description' => 'غرفة مستقلة بحمام خاص قريبة من المواصلات وشاملة الإنترنت والكهرباء.',
+            'price' => 4500,
+            'is_room_rental' => 'invalid-bool',
+            'room_type' => 'invalid_room_type',
+            'bed_count' => 99,
+            'gender_preference' => 'invalid_gender',
+            'utilities_included' => 'not-bool',
+            'images' => [
+                UploadedFile::fake()->image('bad-1.jpg', 800, 600),
+                UploadedFile::fake()->image('bad-2.jpg', 800, 600),
+                UploadedFile::fake()->image('bad-3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['is_room_rental', 'room_type', 'bed_count', 'gender_preference', 'utilities_included']);
+
+        // 1-step creation via is_room_rental = true and utilities_included = false
+        $response = $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة ماستر فندقية للمغتربين',
+            'description' => 'غرفة مستقلة بحمام خاص قريبة من المواصلات وشاملة الإنترنت والكهرباء.',
+            'price' => 4500,
+            'price_unit' => 'monthly',
+            'is_room_rental' => true,
+            'room_type' => 'master_suite',
+            'bed_count' => 2,
+            'gender_preference' => 'male_only',
+            'utilities_included' => false,
+            'images' => [
+                UploadedFile::fake()->image('r1.jpg', 800, 600),
+                UploadedFile::fake()->image('r2.jpg', 800, 600),
+                UploadedFile::fake()->image('r3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json']);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.ad.property_type', 'room')
+            ->assertJsonPath('data.ad.room_listing.room_type', 'master_suite')
+            ->assertJsonPath('data.ad.room_listing.bed_count', 2)
+            ->assertJsonPath('data.ad.room_listing.utilities_included', false);
+
+        $this->assertDatabaseHas('room_listings', [
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'master_suite',
+            'bed_count' => 2,
+            'gender_preference' => 'male_only',
+            'utilities_included' => 0,
+            'monthly_rent' => 4500,
+            'is_active' => 1,
+        ]);
+
+        // Also creates RoomListing automatically when property_type === 'room' without explicit is_room_rental
+        $propertyTypeRoomResponse = $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة مفروشة في المهندسين',
+            'description' => 'غرفة هادئة وقريبة من جامعة القاهرة ومتاحة للمعاينة اليوم.',
+            'price' => 3800,
+            'property_type' => 'room',
+            'images' => [
+                UploadedFile::fake()->image('p1.jpg', 800, 600),
+                UploadedFile::fake()->image('p2.jpg', 800, 600),
+                UploadedFile::fake()->image('p3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json']);
+
+        $propertyTypeRoomResponse->assertCreated()
+            ->assertJsonPath('data.ad.room_listing.room_type', 'private_room');
+    }
 }

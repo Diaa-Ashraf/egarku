@@ -100,16 +100,25 @@ export default function VendorDashboardPage() {
     const isOwner = !isCompanyOrDev && !isRoomHost && !isBroker;
     const requestedTab = searchParams.get('tab');
     const [tab, setTab] = useState(() => (VALID_TABS.has(requestedTab) ? requestedTab : 'overview'));
+    const [createInRoomMode, setCreateInRoomMode] = useState(false);
 
     useEffect(() => {
         if (VALID_TABS.has(requestedTab)) {
             setTab(requestedTab);
+            if (requestedTab !== 'create') {
+                setCreateInRoomMode(false);
+            }
         }
     }, [requestedTab]);
 
-    const selectTab = (nextTab) => {
+    const selectTab = (nextTab, clearMsg = true) => {
+        if (nextTab !== 'create') {
+            setCreateInRoomMode(false);
+        }
         setTab(nextTab);
-        setMsg('');
+        if (clearMsg) {
+            setMsg('');
+        }
         setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab }, { replace: true });
     };
     const [stats, setStats] = useState(null);
@@ -127,14 +136,6 @@ export default function VendorDashboardPage() {
     const [shareKitFeedback, setShareKitFeedback] = useState('');
     const [editingAd, setEditingAd] = useState(null);
     const [roomTrustTarget, setRoomTrustTarget] = useState(null);
-    const [roomForm, setRoomForm] = useState({
-        ad_id: '',
-        room_type: 'private_room',
-        bed_count: 1,
-        monthly_rent: '',
-        gender_preference: 'any',
-        utilities_included: true,
-    });
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiReply, setAiReply] = useState('');
     const [msg, setMsg] = useState('');
@@ -170,7 +171,6 @@ export default function VendorDashboardPage() {
                 setMyAds(list);
                 if (list[0]) {
                     setSelectedAdId((prev) => prev || String(list[0].id));
-                    setRoomForm((prev) => (prev.ad_id ? prev : { ...prev, ad_id: String(list[0].id) }));
                 }
             })
             .catch(() => {});
@@ -389,31 +389,6 @@ export default function VendorDashboardPage() {
         }
     };
 
-    const handlePublishRoom = async (e) => {
-        e.preventDefault();
-        if (!roomForm.ad_id) {
-            setMsg('يرجى اختيار الإعلان المرتبط بالغرفة أولاً.');
-            return;
-        }
-        try {
-            const res = await featuresApi.publishRoom({
-                ad_id: Number(roomForm.ad_id),
-                room_type: roomForm.room_type,
-                bed_count: Number(roomForm.bed_count || 1),
-                monthly_rent: Number(roomForm.monthly_rent),
-                gender_preference: roomForm.gender_preference,
-                utilities_included: Boolean(roomForm.utilities_included),
-            });
-            setMsg(res?.message || 'تم نشر تفاصيل الغرفة بنجاح.');
-            setRoomForm((prev) => ({ ...prev, monthly_rent: '' }));
-        } catch (err) {
-            const firstErr = err?.response?.data?.errors
-                ? Object.values(err.response.data.errors).flat()[0]
-                : null;
-            setMsg(firstErr || err?.response?.data?.message || 'تعذر نشر الغرفة.');
-        }
-    };
-
     const askVendorAi = async (e) => {
         e.preventDefault();
         if (!aiPrompt.trim()) return;
@@ -483,10 +458,10 @@ export default function VendorDashboardPage() {
 
     const navItems = [
         { id: 'overview', group: 'management', label: 'نظرة عامة', icon: LayoutDashboard },
-        ...(isRoomHost ? [{ id: 'rooms', group: 'management', label: 'إدارة الغرف وطلبات الاستئجار', icon: BedDouble }] : []),
         ...(isCompanyOrDev || isBroker ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
         { id: 'create', group: 'management', label: 'إضافة إعلان جديد', icon: PlusCircle },
         { id: 'ads', group: 'management', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
+        { id: 'rooms', group: 'management', label: 'إيجار الغرف وطلبات الاستئجار', icon: BedDouble },
         ...(isOwner || isRoomHost ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
         { id: 'analytics', group: 'management', label: 'التحليلات التفصيلية', icon: BarChart3 },
         ...(!isRoomHost ? [{ id: 'matching', group: 'growth', label: 'المستأجرون المطابقون', icon: Sparkles }] : []),
@@ -666,7 +641,7 @@ export default function VendorDashboardPage() {
                                         </h2>
                                         <button
                                             type="button"
-                                            onClick={() => setTab('ads')}
+                                            onClick={() => selectTab('ads')}
                                             className="inline-flex min-h-[40px] items-center rounded-xl px-3 text-xs font-bold text-[#19326A] transition hover:bg-[#EEF2FA]"
                                         >
                                             عرض كل الإعلانات
@@ -706,7 +681,7 @@ export default function VendorDashboardPage() {
                                             <p className="text-xs font-semibold text-zinc-500">لا توجد بيانات إعلانات بعد. ابدأ بإضافة إعلانك الأول.</p>
                                             <button
                                                 type="button"
-                                                onClick={() => setTab('create')}
+                                                onClick={() => selectTab('create')}
                                                 className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white transition hover:bg-[#122550]"
                                             >
                                                 <PlusCircle className="h-3.5 w-3.5" />
@@ -740,7 +715,7 @@ export default function VendorDashboardPage() {
                                     <div className="mt-4 flex flex-wrap gap-2">
                                         <button
                                             type="button"
-                                            onClick={() => setTab('create')}
+                                            onClick={() => selectTab('create')}
                                             className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white transition hover:bg-[#122550]"
                                         >
                                             <PlusCircle className="h-3.5 w-3.5" />
@@ -748,7 +723,7 @@ export default function VendorDashboardPage() {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => setTab('crm')}
+                                            onClick={() => selectTab('crm')}
                                             className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
                                         >
                                             <Users className="h-3.5 w-3.5" />
@@ -756,7 +731,7 @@ export default function VendorDashboardPage() {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => setTab('analytics')}
+                                            onClick={() => selectTab('analytics')}
                                             className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
                                         >
                                             <BarChart3 className="h-3.5 w-3.5" />
@@ -838,9 +813,12 @@ export default function VendorDashboardPage() {
 
                     {tab === 'create' && (
                         <AdCreateWizard
+                            key={createInRoomMode ? 'wizard-room' : 'wizard-standard'}
+                            initialRoomMode={createInRoomMode}
                             onCreated={() => {
+                                setCreateInRoomMode(false);
+                                selectTab('ads', false);
                                 setMsg('تم نشر الإعلان بنجاح وهو قيد المراجعة.');
-                                setTab('ads');
                             }}
                         />
                     )}
@@ -985,80 +963,30 @@ export default function VendorDashboardPage() {
 
                     {tab === 'rooms' && (
                         <div className="space-y-6">
-                            <form onSubmit={handlePublishRoom} className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                                <h2 className="text-lg font-extrabold text-[#19326A]">نشر / إعداد غرفة للإيجار</h2>
-                                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                    <select
-                                        aria-label="الإعلان المرتبط بالغرفة"
-                                        value={roomForm.ad_id}
-                                        onChange={(e) => setRoomForm({ ...roomForm, ad_id: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
-                                    >
-                                        <option value="">اختر الإعلان</option>
-                                        {myAds.map((a) => (
-                                            <option key={a.id} value={a.id}>
-                                                {a.title}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <select
-                                        aria-label="نوع الغرفة"
-                                        value={roomForm.room_type}
-                                        onChange={(e) => setRoomForm({ ...roomForm, room_type: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
-                                    >
-                                        <option value="private_room">غرفة خاصة</option>
-                                        <option value="shared_room">غرفة مشتركة</option>
-                                        <option value="master_suite">غرفة ماستر بحمام خاص</option>
-                                        <option value="studio_partition">بارتشن / استوديو مقسم</option>
-                                    </select>
-                                    <input
-                                        type="number"
-                                        min={100}
-                                        required
-                                        aria-label="الإيجار الشهري للغرفة"
-                                        placeholder="الإيجار الشهري (ج.م)"
-                                        value={roomForm.monthly_rent}
-                                        onChange={(e) => setRoomForm({ ...roomForm, monthly_rent: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                                    />
-                                    <input
-                                        type="number"
-                                        min={1}
-                                        max={10}
-                                        aria-label="عدد الأسرة"
-                                        placeholder="عدد الأسرة"
-                                        value={roomForm.bed_count}
-                                        onChange={(e) => setRoomForm({ ...roomForm, bed_count: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                                    />
-                                    <select
-                                        aria-label="تفضيل الساكن"
-                                        value={roomForm.gender_preference}
-                                        onChange={(e) => setRoomForm({ ...roomForm, gender_preference: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
-                                    >
-                                        <option value="any">مفتوح للجميع</option>
-                                        <option value="male_only">شباب فقط</option>
-                                        <option value="female_only">بنات فقط</option>
-                                    </select>
-                                    <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold">
-                                        <input
-                                            type="checkbox"
-                                            checked={roomForm.utilities_included}
-                                            onChange={(e) => setRoomForm({ ...roomForm, utilities_included: e.target.checked })}
-                                            className="h-4 w-4 accent-[#19326A]"
-                                        />
-                                        <span>شامل المرافق والإنترنت</span>
-                                    </label>
+                            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E5E7EB] bg-white p-6">
+                                <div>
+                                    <h2 className="text-lg font-extrabold text-[#19326A]">إيجار الغرف وطلبات الاستئجار</h2>
+                                    <p className="mt-1 text-xs font-semibold text-zinc-500">
+                                        أضف الغرفة مباشرة من نموذج الإعلان، وتابع طلبات المستأجرين واقبل أو ارفض بضغطة واحدة.
+                                    </p>
                                 </div>
-                                <button type="submit" className="mt-4 h-10 rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550]">
-                                    نشر الغرفة في سوق الغرف
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setCreateInRoomMode(true);
+                                        setTab('create');
+                                        setMsg('');
+                                        setSearchParams({ tab: 'create' }, { replace: true });
+                                    }}
+                                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                                >
+                                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                                    <span>إضافة غرفة جديدة</span>
                                 </button>
-                            </form>
+                            </div>
 
                             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                                <h2 className="text-lg font-extrabold">طلبات استئجار الغرف</h2>
+                                <h3 className="text-base font-extrabold text-[#18181B]">طلبات استئجار الغرف</h3>
                                 <div className="mt-4 space-y-3">
                                     {roomApps.length === 0 ? (
                                         <p className="text-xs font-semibold text-zinc-500">لا توجد طلبات استئجار غرف حالياً.</p>

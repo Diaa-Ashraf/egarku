@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 
-export default function AdCreateWizard({ onCreated }) {
+export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
     const { marketplaces, cities } = useAppConfig();
     const { user } = useAuth();
+    const reduceMotion = useReducedMotion();
     const [step, setStep] = useState(1);
     const [areas, setAreas] = useState([]);
     const [categories, setCategories] = useState([]);
@@ -40,6 +42,11 @@ export default function AdCreateWizard({ onCreated }) {
         is_b2b_ready: false,
         pets_allowed: false,
         has_parking: false,
+        is_room_rental: Boolean(initialRoomMode),
+        room_type: 'private_room',
+        bed_count: 1,
+        gender_preference: 'any',
+        utilities_included: true,
     });
 
     useEffect(() => {
@@ -49,9 +56,10 @@ export default function AdCreateWizard({ onCreated }) {
             ...prev,
             marketplace_id: vendorMarketplaceId && !prev.marketplace_id ? String(vendorMarketplaceId) : prev.marketplace_id,
             is_b2b_ready: role === 'company' || role === 'developer' ? true : prev.is_b2b_ready,
-            is_for_students: role === 'room_host' ? true : prev.is_for_students,
+            is_for_students: role === 'room_host' || initialRoomMode ? true : prev.is_for_students,
+            is_room_rental: role === 'room_host' || initialRoomMode ? true : prev.is_room_rental,
         }));
-    }, [user]);
+    }, [user, initialRoomMode]);
 
     useEffect(() => {
         if (!form.marketplace_id) {
@@ -128,14 +136,14 @@ export default function AdCreateWizard({ onCreated }) {
 
     return (
         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-            <div className="mb-6 flex items-center justify-between border-b border-zinc-100 pb-4">
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
                 <div>
                     <h2 className="text-lg font-extrabold text-[#18181B]">إضافة إعلان جديد</h2>
                     <p className="text-xs text-zinc-500">خطوة {step} من 4</p>
                 </div>
                 <div className="flex gap-1.5">
                     {[1, 2, 3, 4].map((n) => (
-                        <span key={n} className={`h-2 w-8 rounded-full ${step >= n ? 'bg-[#19326A]' : 'bg-zinc-200'}`} />
+                        <span key={n} className={`h-2 w-6 rounded-full sm:w-8 ${step >= n ? 'bg-[#19326A]' : 'bg-zinc-200'}`} />
                     ))}
                 </div>
             </div>
@@ -161,7 +169,17 @@ export default function AdCreateWizard({ onCreated }) {
                             <select
                                 required
                                 value={form.category_id}
-                                onChange={(e) => setForm({ ...form, category_id: e.target.value })}
+                                onChange={(e) => {
+                                    const nextCatId = e.target.value;
+                                    const selectedCat = categories.find((c) => String(c.id) === String(nextCatId));
+                                    const isRoomCategory = selectedCat?.slug === 'rooms';
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        category_id: nextCatId,
+                                        is_room_rental: isRoomCategory ? true : prev.is_room_rental,
+                                        property_type: isRoomCategory ? 'room' : prev.property_type,
+                                    }));
+                                }}
                                 className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                             >
                                 <option value="">اختر الفئة الفرعية</option>
@@ -327,7 +345,75 @@ export default function AdCreateWizard({ onCreated }) {
                                 <input type="checkbox" checked={form.has_parking} onChange={(e) => setForm({ ...form, has_parking: e.target.checked })} />
                                 موقف سيارة
                             </label>
+                            <label className="flex items-center gap-1.5 text-[#19326A]">
+                                <input
+                                    type="checkbox"
+                                    className="accent-[#19326A]"
+                                    checked={form.is_room_rental}
+                                    onChange={(e) =>
+                                        setForm((prev) => ({
+                                            ...prev,
+                                            is_room_rental: e.target.checked,
+                                            property_type: e.target.checked ? 'room' : prev.property_type,
+                                        }))
+                                    }
+                                />
+                                نشر كإيجار بالغرفة / السرير (يظهر في سوق الغرف)
+                            </label>
                         </div>
+
+                        {form.is_room_rental && (
+                            <motion.div
+                                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                                className="mt-3 rounded-2xl border border-[#19326A]/20 bg-[#EEF2FA]/50 p-4"
+                            >
+                                <p className="text-xs font-extrabold text-[#19326A]">بيانات سوق الغرف (تُنشر تلقائياً مع الإعلان)</p>
+                                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                    <select
+                                        aria-label="نوع الغرفة"
+                                        value={form.room_type}
+                                        onChange={(e) => setForm({ ...form, room_type: e.target.value })}
+                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
+                                    >
+                                        <option value="private_room">غرفة خاصة</option>
+                                        <option value="shared_room">غرفة مشتركة</option>
+                                        <option value="master_suite">غرفة ماستر بحمام خاص</option>
+                                        <option value="studio_partition">بارتشن / استوديو مقسم</option>
+                                    </select>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        aria-label="عدد الأسرة"
+                                        placeholder="عدد الأسرة"
+                                        value={form.bed_count}
+                                        onChange={(e) => setForm({ ...form, bed_count: e.target.value })}
+                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
+                                    />
+                                    <select
+                                        aria-label="تفضيل الساكن"
+                                        value={form.gender_preference}
+                                        onChange={(e) => setForm({ ...form, gender_preference: e.target.value })}
+                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
+                                    >
+                                        <option value="any">مفتوح للجميع</option>
+                                        <option value="male_only">شباب فقط</option>
+                                        <option value="female_only">بنات فقط</option>
+                                    </select>
+                                    <label className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-bold">
+                                        <input
+                                            type="checkbox"
+                                            checked={form.utilities_included}
+                                            onChange={(e) => setForm({ ...form, utilities_included: e.target.checked })}
+                                            className="h-4 w-4 shrink-0 accent-[#19326A]"
+                                        />
+                                        <span>شامل المرافق والإنترنت</span>
+                                    </label>
+                                </div>
+                            </motion.div>
+                        )}
                     </div>
                 )}
 
