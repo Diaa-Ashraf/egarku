@@ -44,6 +44,7 @@ class RoleSeeder extends Seeder
             'marketplaces.view' => 'عرض الأسواق',
             'marketplaces.manage' => 'إدارة الأسواق (إضافة / تعديل / حذف)',
             'categories.manage' => 'إدارة التصنيفات والأقسام',
+            'analytics.view' => 'عرض سجل أحداث الاستخدام والتحليلات',
 
             // المدفوعات والمعاملات
             'payments.view' => 'عرض المعاملات المالية',
@@ -157,6 +158,7 @@ class RoleSeeder extends Seeder
             'verifications.manage',
             'reports.manage',
             'matching.view',
+            'analytics.view',
             'marketing_orders.manage',
             'rooms.manage',
             'credit_scores.manage',
@@ -198,7 +200,8 @@ class RoleSeeder extends Seeder
         // ══════════════════════════════════════════════════════
 
         // إسناد الدور للسوبر أدمن
-        $admin = AdminUser::where('email', 'admin@ejarku.com')->first();
+        $admin = AdminUser::where('email', 'admin@ejarku.com')->first()
+            ?? AdminUser::query()->orderBy('id')->first();
         if ($admin && ! $admin->hasRole('super_admin')) {
             $admin->assignRole('super_admin');
         }

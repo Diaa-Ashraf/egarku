@@ -1,9 +1,48 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
 
+function resolveNotificationRoute(item) {
+    const adId = item?.data?.ad_id || item?.related_id;
+
+    switch (item?.type) {
+        case 'availability_check':
+        case 'ad_auto_hidden':
+        case 'ad_approved':
+        case 'ad_rejected':
+            return '/dashboard?tab=ads';
+        case 'new_contact':
+            return '/dashboard?tab=crm';
+        case 'new_review':
+            return '/dashboard?tab=reviews';
+        case 'weekly_digest':
+            return '/dashboard';
+        case 'verification_update':
+            return '/dashboard?tab=verification';
+        case 'subscription_expiring':
+        case 'payment_confirmed':
+        case 'payment_rejected':
+            return '/dashboard?tab=plans';
+        case 'b2b_invoice':
+            return '/b2b';
+        case 'room_application':
+            return '/rooms';
+        case 'contract_update':
+        case 'review_request':
+            return '/contracts';
+        case 'property_match_alert':
+            return '/matching';
+        case 'report_update':
+            return adId ? `/ads/${adId}` : '/dashboard';
+        default:
+            return null;
+    }
+}
+
 export default function NotificationsBell() {
+    const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
     const containerRef = useRef(null);
     const [open, setOpen] = useState(false);
@@ -39,6 +78,13 @@ export default function NotificationsBell() {
 
     useEffect(() => {
         fetchUnread();
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                fetchUnread();
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
     }, [fetchUnread]);
 
     useEffect(() => {
@@ -74,6 +120,17 @@ export default function NotificationsBell() {
         }
     };
 
+    const handleNotificationClick = (item, isUnread) => {
+        if (isUnread) {
+            handleMarkRead(item.id);
+        }
+        const target = resolveNotificationRoute(item);
+        if (target) {
+            setOpen(false);
+            navigate(target);
+        }
+    };
+
     const handleMarkAllRead = async () => {
         try {
             await authApi.markAllRead();
@@ -103,7 +160,7 @@ export default function NotificationsBell() {
                 onClick={() => setOpen((v) => !v)}
                 className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E7EB] bg-white text-zinc-700 transition hover:border-[#19326A] hover:text-[#19326A]"
             >
-                <Bell className="h-4 w-4" />
+                <Bell aria-hidden="true" className="h-4 w-4" />
                 {unreadCount > 0 && (
                     <span className="absolute -end-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E68A2E] px-1 text-[10px] font-extrabold text-white tabular-nums">
                         {unreadCount > 99 ? '99+' : unreadCount}
@@ -130,7 +187,7 @@ export default function NotificationsBell() {
                                     onClick={handleMarkAllRead}
                                     className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E68A2E] hover:underline"
                                 >
-                                    <CheckCheck className="h-3.5 w-3.5" />
+                                    <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" />
                                     <span>تعليم الكل كمقروء</span>
                                 </button>
                             )}
@@ -153,7 +210,7 @@ export default function NotificationsBell() {
                                         >
                                             <button
                                                 type="button"
-                                                onClick={() => isUnread && handleMarkRead(item.id)}
+                                                onClick={() => handleNotificationClick(item, isUnread)}
                                                 className="min-w-0 flex-1 text-start"
                                             >
                                                 <p className="font-extrabold text-[#18181B]">{item.title || 'إشعار جديد'}</p>
@@ -165,7 +222,7 @@ export default function NotificationsBell() {
                                                 onClick={() => handleDelete(item.id, isUnread)}
                                                 className="shrink-0 rounded-lg p-2 text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600"
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
                                             </button>
                                         </div>
                                     );

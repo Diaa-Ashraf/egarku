@@ -2,8 +2,6 @@
 
 namespace App\Filament\Resources\VendorSubscriptions;
 
-use App\Filament\Resources\VendorSubscriptions\Pages\CreateVendorSubscription;
-use App\Filament\Resources\VendorSubscriptions\Pages\EditVendorSubscription;
 use App\Filament\Resources\VendorSubscriptions\Pages\ListVendorSubscriptions;
 use App\Filament\Resources\VendorSubscriptions\Schemas\VendorSubscriptionForm;
 use App\Filament\Resources\VendorSubscriptions\Tables\VendorSubscriptionsTable;
@@ -17,12 +15,20 @@ use UnitEnum;
 
 class VendorSubscriptionResource extends Resource
 {
-    protected static ?string $model                = VendorSubscription::class;
-    protected static ?string $recordTitleAttribute = null;
-    protected static ?string $navigationLabel      = 'الاشتراكات';
+    protected static ?string $model = VendorSubscription::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-rectangle-stack';
-    protected static string|UnitEnum|null   $navigationGroup = 'المالية';
+    protected static ?string $recordTitleAttribute = null;
+
+    protected static ?string $navigationLabel = 'الاشتراكات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
+
+    protected static string|UnitEnum|null $navigationGroup = 'المالية';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('subscriptions.view') ?? false;
+    }
 
     // Eager Loading
     public static function getEloquentQuery(): Builder

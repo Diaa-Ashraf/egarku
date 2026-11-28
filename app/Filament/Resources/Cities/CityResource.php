@@ -21,8 +21,14 @@ class CityResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $navigationLabel      = 'المحافظات';
-protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+    protected static ?string $navigationLabel = 'المحافظات';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('locations.manage') ?? false;
+    }
 
     protected static ?string $recordTitleAttribute = 'name';
 

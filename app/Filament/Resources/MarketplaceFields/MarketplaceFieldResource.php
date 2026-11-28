@@ -17,12 +17,20 @@ use UnitEnum;
 
 class MarketplaceFieldResource extends Resource
 {
-    protected static ?string $model                = MarketplaceField::class;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $navigationLabel      = 'الفيلدات الديناميكية';
+    protected static ?string $model = MarketplaceField::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-adjustments-horizontal';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعداد';
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'الفيلدات الديناميكية';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-adjustments-horizontal';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('fields.manage') ?? false;
+    }
 
     // Eager Loading - marketplace مع كل field في query واحدة
     public static function getEloquentQuery(): Builder
@@ -48,9 +56,9 @@ class MarketplaceFieldResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListMarketplaceFields::route('/'),
+            'index' => ListMarketplaceFields::route('/'),
             'create' => CreateMarketplaceField::route('/create'),
-            'edit'   => EditMarketplaceField::route('/{record}/edit'),
+            'edit' => EditMarketplaceField::route('/{record}/edit'),
         ];
     }
 }

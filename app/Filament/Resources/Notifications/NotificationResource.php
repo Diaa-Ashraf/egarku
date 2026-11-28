@@ -16,12 +16,20 @@ use UnitEnum;
 
 class NotificationResource extends Resource
 {
-    protected static ?string $model                = Notification::class;
-    protected static ?string $recordTitleAttribute = 'title';
-    protected static ?string $navigationLabel      = 'إدارة الإشعارات';
+    protected static ?string $model = Notification::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-bell-alert';
-    protected static string|UnitEnum|null   $navigationGroup = 'النظام';
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $navigationLabel = 'إدارة الإشعارات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-bell-alert';
+
+    protected static string|UnitEnum|null $navigationGroup = 'النظام';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('notifications.manage') ?? false;
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -46,7 +54,7 @@ class NotificationResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListNotifications::route('/'),
+            'index' => ListNotifications::route('/'),
             'create' => CreateNotification::route('/create'),
         ];
     }

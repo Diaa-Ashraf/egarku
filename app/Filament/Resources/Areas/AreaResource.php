@@ -23,8 +23,14 @@ class AreaResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel      = 'المناطق';
-protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+    protected static ?string $navigationLabel = 'المناطق';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('locations.manage') ?? false;
+    }
 
     public static function form(Schema $schema): Schema
     {

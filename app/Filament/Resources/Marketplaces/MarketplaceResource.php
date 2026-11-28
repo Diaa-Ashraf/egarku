@@ -23,8 +23,14 @@ class MarketplaceResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static ?string $navigationLabel      = 'الأسواق';
-protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+    protected static ?string $navigationLabel = 'الأسواق';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('marketplaces.view') ?? false;
+    }
 
     public static function form(Schema $schema): Schema
     {

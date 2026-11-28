@@ -9,6 +9,7 @@ use App\Models\Ad;
 use App\Models\ContactLog;
 use App\Models\RentalContract;
 use App\Models\Review;
+use App\Models\UserNotification;
 use App\Models\VendorProfile;
 use App\Support\CacheVersion;
 use Illuminate\Support\Facades\Cache;
@@ -122,6 +123,19 @@ class VendorReviewService
 
         Cache::forget("vendor_profile_{$vendor->user_id}");
         CacheVersion::bump('vendors', 'ads', 'dashboard');
+
+        UserNotification::send([
+            'user_id' => $vendor->user_id,
+            'type' => UserNotification::TYPE_NEW_REVIEW,
+            'title' => 'تقييم موثّق جديد لحسابك',
+            'body' => "حصلت على تقييم {$review->rating} نجوم من أحد العملاء الموثقين.",
+            'related_id' => $review->id,
+            'related_type' => Review::class,
+            'data' => [
+                'review_id' => $review->id,
+                'ad_id' => $adId,
+            ],
+        ]);
 
         return $review;
     }

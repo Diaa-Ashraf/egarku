@@ -109,5 +109,7 @@ class AppServiceProvider extends ServiceProvider
 
         \App\Models\Ad::observe(\App\Observers\AdObserver::class);
         \App\Models\Banner::observe(\App\Observers\BannerObserver::class);
+        \App\Models\Notification::observe(\App\Observers\NotificationObserver::class);
+        \App\Models\UserNotification::observe(\App\Observers\NotificationObserver::class);
     }
 }

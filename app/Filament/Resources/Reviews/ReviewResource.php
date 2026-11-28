@@ -25,6 +25,11 @@ class ReviewResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
 
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('reviews.view') ?? false;
+    }
+
     // badge عدد التقييمات الغير موافق عليها
     public static function getNavigationBadge(): ?string
     {

@@ -1,5 +1,5 @@
 import React, { Component, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     Award,
@@ -73,14 +73,45 @@ class DashboardTabErrorBoundary extends Component {
     }
 }
 
+const VALID_TABS = new Set([
+    'overview',
+    'rooms',
+    'crm',
+    'create',
+    'ads',
+    'analytics',
+    'matching',
+    'services',
+    'marketing',
+    'reviews',
+    'verification',
+    'plans',
+    'settings',
+    'ai',
+]);
+
 export default function VendorDashboardPage() {
+    const [searchParams, setSearchParams] = useSearchParams();
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const reduceMotion = useReducedMotion();
     const isCompanyOrDev = advertiserRole === 'company' || advertiserRole === 'developer';
     const isRoomHost = advertiserRole === 'room_host';
     const isBroker = advertiserRole === 'broker';
     const isOwner = !isCompanyOrDev && !isRoomHost && !isBroker;
-    const [tab, setTab] = useState('overview');
+    const requestedTab = searchParams.get('tab');
+    const [tab, setTab] = useState(() => (VALID_TABS.has(requestedTab) ? requestedTab : 'overview'));
+
+    useEffect(() => {
+        if (VALID_TABS.has(requestedTab)) {
+            setTab(requestedTab);
+        }
+    }, [requestedTab]);
+
+    const selectTab = (nextTab) => {
+        setTab(nextTab);
+        setMsg('');
+        setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab }, { replace: true });
+    };
     const [stats, setStats] = useState(null);
     const [myAds, setMyAds] = useState([]);
     const [interactions, setInteractions] = useState([]);
@@ -502,10 +533,7 @@ export default function VendorDashboardPage() {
                                 <button
                                     key={item.id}
                                     type="button"
-                                    onClick={() => {
-                                        setTab(item.id);
-                                        setMsg('');
-                                    }}
+                                    onClick={() => selectTab(item.id)}
                                     className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
                                         tab === item.id
                                             ? 'bg-[#19326A] text-white'
@@ -532,10 +560,7 @@ export default function VendorDashboardPage() {
                                             <button
                                                 key={item.id}
                                                 type="button"
-                                                onClick={() => {
-                                                    setTab(item.id);
-                                                    setMsg('');
-                                                }}
+                                                onClick={() => selectTab(item.id)}
                                                 className={`flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition ${
                                                     tab === item.id ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-600 hover:bg-zinc-50'
                                                 }`}

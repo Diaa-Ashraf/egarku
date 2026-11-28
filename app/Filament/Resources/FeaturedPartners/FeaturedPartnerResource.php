@@ -18,13 +18,23 @@ use UnitEnum;
 class FeaturedPartnerResource extends Resource
 {
     protected static ?string $model = FeaturedPartner::class;
+
     protected static ?string $recordTitleAttribute = 'name';
+
     protected static ?string $navigationLabel = 'الشركات المميزة';
+
     protected static ?string $modelLabel = 'شركة مميزة';
+
     protected static ?string $pluralModelLabel = 'الشركات المميزة';
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعلانات';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('partners.manage') ?? false;
+    }
 
     public static function getEloquentQuery(): Builder
     {
@@ -49,9 +59,9 @@ class FeaturedPartnerResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListFeaturedPartners::route('/'),
+            'index' => ListFeaturedPartners::route('/'),
             'create' => CreateFeaturedPartner::route('/create'),
-            'edit'   => EditFeaturedPartner::route('/{record}/edit'),
+            'edit' => EditFeaturedPartner::route('/{record}/edit'),
         ];
     }
 }

@@ -32,6 +32,11 @@ class UsageEventResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'التحليلات';
 
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('analytics.view') ?? false;
+    }
+
     public static function getNavigationBadge(): ?string
     {
         $zeroResults = CacheVersion::remember(
@@ -65,8 +70,8 @@ class UsageEventResource extends Resource
                 TextColumn::make('event_type')
                     ->label('الحدث')
                     ->badge()
-                    ->color(fn ($state) => $state instanceof UsageEventType ? $state->color() : (UsageEventType::tryFrom((string) $state)?->color() ?? 'gray'))
-                    ->formatStateUsing(fn ($state) => $state instanceof UsageEventType ? $state->label() : (UsageEventType::tryFrom((string) $state)?->label() ?? (string) $state)),
+                    ->color(fn (mixed $state): string => $state instanceof UsageEventType ? $state->color() : (UsageEventType::tryFrom((string) $state)?->color() ?? 'gray'))
+                    ->formatStateUsing(fn (mixed $state): string => $state instanceof UsageEventType ? $state->label() : (UsageEventType::tryFrom((string) $state)?->label() ?? (string) $state)),
 
                 TextColumn::make('ad.title')
                     ->label('الإعلان')

@@ -13,12 +13,20 @@ use UnitEnum;
 
 class ContactLogResource extends Resource
 {
-    protected static ?string $model                = ContactLog::class;
-    protected static ?string $recordTitleAttribute = 'id';
-    protected static ?string $navigationLabel      = 'سجل التواصل';
+    protected static ?string $model = ContactLog::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-phone-arrow-up-right';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعلانات';
+    protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'سجل التواصل';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-phone-arrow-up-right';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('contact_logs.view') ?? false;
+    }
 
     // badge عدد الاستفسارات الجديدة (آخر 24 ساعة)
     public static function getNavigationBadge(): ?string

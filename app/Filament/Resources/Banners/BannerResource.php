@@ -17,12 +17,20 @@ use UnitEnum;
 
 class BannerResource extends Resource
 {
-    protected static ?string $model                = Banner::class;
-    protected static ?string $recordTitleAttribute = 'id';
-    protected static ?string $navigationLabel      = 'البانرات';
+    protected static ?string $model = Banner::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-photo';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعلانات';
+    protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'البانرات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-photo';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('banners.manage') ?? false;
+    }
 
     // Eager Loading
     public static function getEloquentQuery(): Builder
@@ -48,9 +56,9 @@ class BannerResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListBanners::route('/'),
+            'index' => ListBanners::route('/'),
             'create' => CreateBanner::route('/create'),
-            'edit'   => EditBanner::route('/{record}/edit'),
+            'edit' => EditBanner::route('/{record}/edit'),
         ];
     }
 }

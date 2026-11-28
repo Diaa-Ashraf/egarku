@@ -16,12 +16,20 @@ use UnitEnum;
 
 class CategoryResource extends Resource
 {
-    protected static ?string $model                = Category::class;
-    protected static ?string $navigationLabel      = 'الكاتيجوريز';
+    protected static ?string $model = Category::class;
+
+    protected static ?string $navigationLabel = 'الكاتيجوريز';
+
     protected static ?string $recordTitleAttribute = 'name';
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-tag';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعداد';
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-tag';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('categories.manage') ?? false;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -41,9 +49,9 @@ class CategoryResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListCategories::route('/'),
+            'index' => ListCategories::route('/'),
             'create' => CreateCategory::route('/create'),
-            'edit'   => EditCategory::route('/{record}/edit'),
+            'edit' => EditCategory::route('/{record}/edit'),
         ];
     }
 }

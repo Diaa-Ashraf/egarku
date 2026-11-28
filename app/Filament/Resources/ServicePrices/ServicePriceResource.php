@@ -34,6 +34,11 @@ class ServicePriceResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'service_type';
 
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('services.manage') ?? false;
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema

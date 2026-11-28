@@ -13,12 +13,20 @@ use UnitEnum;
 
 class FeaturedPurchaseResource extends Resource
 {
-    protected static ?string $model                = FeaturedPurchase::class;
-    protected static ?string $recordTitleAttribute = 'id';
-    protected static ?string $navigationLabel      = 'مشتريات التمييز';
+    protected static ?string $model = FeaturedPurchase::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-sparkles';
-    protected static string|UnitEnum|null   $navigationGroup = 'المالية';
+    protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'مشتريات التمييز';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-sparkles';
+
+    protected static string|UnitEnum|null $navigationGroup = 'المالية';
+
+    public static function canAccess(): bool
+    {
+        return auth('admin')->user()?->can('payments.view') ?? false;
+    }
 
     public static function getEloquentQuery(): Builder
     {
