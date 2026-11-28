@@ -206,6 +206,7 @@ class HomeRepository implements HomeRepositoryInterface
                 'address',
                 'site_address',
                 'site_tagline',
+                'site_logo',
             ];
             $rows = DB::table('settings')
                 ->whereIn('key', $keys)
@@ -222,11 +223,14 @@ class HomeRepository implements HomeRepositoryInterface
                 return null;
             };
 
+            $siteLogo = $pick('site_logo');
+
             return [
                 'site_phone' => $pick('contact_phone', 'site_phone'),
                 'site_email' => $pick('contact_email', 'site_email'),
                 'site_address' => $pick('address', 'site_address'),
                 'site_tagline' => $pick('site_tagline'),
+                'site_logo' => $siteLogo ? asset('storage/'.ltrim($siteLogo, '/')) : '/images/logo.webp',
             ];
         });
     }

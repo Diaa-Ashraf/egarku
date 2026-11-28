@@ -4,7 +4,6 @@ import {
     Building2,
     ChevronDown,
     Heart,
-    KeyRound,
     LayoutDashboard,
     LogIn,
     Mail,
@@ -57,17 +56,19 @@ export default function MainLayout() {
     const hasContactDetails = Boolean(
         siteSettings?.site_address || siteSettings?.site_phone || siteSettings?.site_email
     );
+    const logoSrc = siteSettings?.site_logo || '/images/logo.webp';
 
     return (
         <div className="flex min-h-screen flex-col bg-[#F8F9FC] text-[#18181B]">
             <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
                 <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <div className="flex min-w-0 items-center gap-4">
-                        <Link to="/" className="flex shrink-0 items-center gap-2">
-                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#19326A] text-white shadow-xs">
-                                <KeyRound className="h-5 w-5" />
-                            </span>
-                            <span className="whitespace-nowrap text-xl font-extrabold tracking-tight text-[#19326A]">إيجاركو</span>
+                        <Link to="/" className="flex shrink-0 items-center">
+                            <img
+                                src={logoSrc}
+                                alt="إيجاركو"
+                                className="h-10 w-auto object-contain sm:h-11"
+                            />
                         </Link>
 
                         <nav className="hidden items-center gap-1 xl:flex">
@@ -328,12 +329,13 @@ export default function MainLayout() {
             <footer className="mt-16 bg-[#122550] text-slate-300">
                 <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
                     <div>
-                        <div className="flex items-center gap-2 text-white">
-                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#122550]">
-                                <KeyRound className="h-4 w-4" />
-                            </span>
-                            <span className="text-lg font-extrabold">إيجاركو</span>
-                        </div>
+                        <Link to="/" className="inline-flex items-center rounded-xl bg-white px-3 py-1.5 shadow-xs">
+                            <img
+                                src={logoSrc}
+                                alt="إيجاركو"
+                                className="h-9 w-auto object-contain"
+                            />
+                        </Link>
                         {siteSettings?.site_tagline && (
                             <p className="mt-3 text-xs leading-relaxed text-slate-400">
                                 {siteSettings.site_tagline}

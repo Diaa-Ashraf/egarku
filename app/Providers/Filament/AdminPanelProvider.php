@@ -60,10 +60,10 @@ class AdminPanelProvider extends PanelProvider
 
         // تطبيق اللوجو والفافيكون لو موجودين
         $panel
-            ->brandLogo(fn () => $this->getSettingUrl('site_logo'))
-            ->darkModeBrandLogo(fn () => $this->getSettingUrl('site_logo_dark') ?: $this->getSettingUrl('site_logo'))
+            ->brandLogo(fn () => $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
+            ->darkModeBrandLogo(fn () => $this->getSettingUrl('site_logo_dark') ?: $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
             ->brandLogoHeight('2.5rem')
-            ->favicon(fn () => $this->getSettingUrl('site_favicon'));
+            ->favicon(fn () => $this->getSettingUrl('site_favicon') ?: asset('images/logo.webp'));
 
         return $panel;
     }
