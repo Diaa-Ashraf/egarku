@@ -1,15 +1,27 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { publicApi } from '../api/modules/publicApi';
 
 const AppContext = createContext(null);
 
+function readBootstrap() {
+    if (typeof window === 'undefined') return null;
+    return window.__EJARKU_BOOTSTRAP__ || null;
+}
+
 export function AppProvider({ children }) {
-    const [marketplaces, setMarketplaces] = useState([]);
-    const [features, setFeatures] = useState({});
-    const [cities, setCities] = useState([]);
-    const [ready, setReady] = useState(false);
+    const [bootstrap] = useState(() => readBootstrap());
+    const [marketplaces, setMarketplaces] = useState(() => bootstrap?.marketplaces || []);
+    const [features, setFeatures] = useState(() => bootstrap?.features || {});
+    const [cities, setCities] = useState(() => bootstrap?.cities || []);
+    const [siteSettings] = useState(() => bootstrap?.site_settings || {});
+    const [initialHome] = useState(() => bootstrap?.home || null);
+    const [ready, setReady] = useState(() => Boolean(bootstrap));
 
     useEffect(() => {
+        if (bootstrap) {
+            return undefined;
+        }
+
         let mounted = true;
         Promise.allSettled([
             publicApi.getMarketplaces(),
@@ -31,15 +43,28 @@ export function AppProvider({ children }) {
         return () => {
             mounted = false;
         };
-    }, []);
+    }, [bootstrap]);
 
-    const isFeatureLive = (key) => {
-        const status = features?.[key]?.status;
-        return status === 'live' || status === 'pilot';
-    };
+    const isFeatureLive = useCallback(
+        (key) => {
+            const status = features?.[key]?.status;
+            return status === 'live' || status === 'pilot';
+        },
+        [features]
+    );
 
     return (
-        <AppContext.Provider value={{ marketplaces, features, cities, ready, isFeatureLive }}>
+        <AppContext.Provider
+            value={{
+                marketplaces,
+                features,
+                cities,
+                siteSettings,
+                initialHome,
+                ready,
+                isFeatureLive,
+            }}
+        >
             {children}
         </AppContext.Provider>
     );

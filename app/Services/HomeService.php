@@ -30,6 +30,8 @@ class HomeService implements HomeServiceInterface
                     'featured_partners' => $this->homeRepository->getFeaturedPartners(),
                     'ads_by_marketplace' => $this->homeRepository->getAdsByMarketplace(),
                     'latest_nearby_ads' => $this->homeRepository->getLatestNearbyAds($cityId),
+                    'top_cities' => $this->homeRepository->getTopCities(),
+                    'site_settings' => $this->homeRepository->getSiteSettings(),
                 ];
             }
         );

@@ -23,22 +23,10 @@ import PartnerMarquee from '../../components/ui/PartnerMarquee';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 import Pagination from '../../components/ui/Pagination';
 
-const MARKETPLACE_TITLES = {
-    'real-estate': 'عقارات سكنية وتجارية',
-    real_estate: 'عقارات سكنية وتجارية',
-    apartments: 'شقق سكنية ومفروشة',
-    hotels: 'فنادق وشاليهات وقرى سياحية',
-    cars: 'سيارات ونقل وسياحة',
-    expats: 'سكن المغتربين والوافدين',
-    student_housing: 'سكن الطلبة وقريب من الجامعات',
-    projects: 'مشروعات تجارية وإدارية',
-    ateliers: 'أتيليهات وقاعات مناسبات',
-};
-
 export default function MarketplacePage() {
     const { slug } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
-    const { cities } = useAppConfig();
+    const { cities, marketplaces } = useAppConfig();
 
     const [metaData, setMetaData] = useState(null);
     const [notFound, setNotFound] = useState(false);
@@ -233,7 +221,8 @@ export default function MarketplacePage() {
     };
 
     const marketplace = metaData?.marketplace;
-    const marketplaceDisplayName = MARKETPLACE_TITLES[slug] || marketplace?.name || 'سوق العقارات';
+    const matchedMarketplace = marketplaces.find((m) => m.slug === slug);
+    const marketplaceDisplayName = marketplace?.name || matchedMarketplace?.name || '';
     const categories = metaData?.categories || [];
     const dynamicFields = metaData?.fields || [];
     const topBanner = metaData?.top_banners?.[0];
@@ -491,9 +480,10 @@ export default function MarketplacePage() {
             {/* 1. HERO SECTION MATCHING HOME PAGE STYLE */}
             <section className="relative overflow-hidden bg-[#122550] pb-12 pt-8 text-white sm:pb-16 sm:pt-10">
                 <img
-                    src={marketplace?.image || '/images/hero-bg.jpg'}
+                    src={marketplace?.image || '/images/hero-bg.webp'}
                     alt=""
                     aria-hidden="true"
+                    fetchPriority="high"
                     className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-[#122550]/88 via-[#19326A]/82 to-[#19326A]/92 backdrop-blur-[0.5px]" />
@@ -637,19 +627,21 @@ export default function MarketplacePage() {
                 </div>
             )}
 
-            {/* 3. SEAMLESS DUAL-TRACK INFINITE MARQUEE PARTNERS MATCHING HOME */}
-            <section className="border-b border-zinc-200/60 bg-[#FAF8F2] py-7">
-                <div className="mx-auto mb-4 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-                    <h2 className="text-lg font-black text-[#19326A] sm:text-xl">
-                        <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
-                    </h2>
-                    <p className="mt-0.5 text-xs font-semibold text-zinc-500">
-                        نعتز بشراكتنا مع كبرى شركات التطوير العقاري وإدارة الأصول في مصر
-                    </p>
-                </div>
+            {/* 3. SEAMLESS DUAL-TRACK INFINITE MARQUEE PARTNERS (DB ONLY) */}
+            {Array.isArray(metaData?.featured_partners) && metaData.featured_partners.length > 0 && (
+                <section className="border-b border-zinc-200/60 bg-[#FAF8F2] py-7">
+                    <div className="mx-auto mb-4 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
+                        <h2 className="text-lg font-black text-[#19326A] sm:text-xl">
+                            <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
+                        </h2>
+                        <p className="mt-0.5 text-xs font-semibold text-zinc-500">
+                            نعتز بشراكتنا مع كبرى شركات التطوير العقاري وإدارة الأصول في مصر
+                        </p>
+                    </div>
 
-                <PartnerMarquee apiPartners={metaData?.featured_partners || []} compact keyPrefix="mp" />
-            </section>
+                    <PartnerMarquee apiPartners={metaData.featured_partners} compact keyPrefix="mp" />
+                </section>
+            )}
 
             {/* 4. MAIN ADS EXPLORER (Sidebar Filters + Results Grid) */}
             <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

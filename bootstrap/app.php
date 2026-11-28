@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \App\Http\Middleware\CheckPermission::class,
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
+            'public.cache' => \App\Http\Middleware\PublicCacheHeaders::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

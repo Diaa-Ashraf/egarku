@@ -526,7 +526,7 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                                         اضغط على أيقونة القلب في أي إعلان يعجبك لحفظه هنا والرجوع إليه بسهولة لاحقاً.
                                     </p>
                                     <Link
-                                        to="/m/real-estate"
+                                        to="/search"
                                         className="mt-5 inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
                                     >
                                         تصفح الإعلانات المتاحة

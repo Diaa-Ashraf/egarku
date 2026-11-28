@@ -34,7 +34,7 @@ use App\Http\Controllers\AuthUserController;
 use Illuminate\Support\Facades\Route;
 
 // ── Public ───────────────────────────────────────────────────
-Route::get('/config/features', [FeatureConfigController::class, 'index']);
+Route::get('/config/features', [FeatureConfigController::class, 'index'])->middleware('public.cache:120,600');
 Route::post('/waitlist', [FeatureConfigController::class, 'joinWaitlist']);
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthUserController::class, 'register']);
@@ -120,7 +120,7 @@ Route::middleware('feature:vacant_marketing')->group(function () {
     });
 });
 
-Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show']);
+Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show'])->middleware('public.cache:60,300');
 
 Route::middleware('feature:room_rental')->group(function () {
     Route::get('/rooms', [RoomRentalController::class, 'index']);
@@ -191,18 +191,20 @@ Route::prefix('phase2')->middleware('auth:sanctum')->group(function () {
         Route::get('/{id}', [ManagedPropertyController::class, 'show']);
     });
 });
-Route::get('/home', [HomeController::class, 'index']);
+Route::middleware('public.cache:60,300')->group(function () {
+    Route::get('/home', [HomeController::class, 'index']);
+    Route::get('/marketplaces', [MarketplaceController::class, 'index']);
+    Route::get('/marketplace/{slug}', [MarketplaceController::class, 'show']);
+    Route::get('/marketplace/{slug}/ads', [MarketplaceController::class, 'ads']);
+    Route::get('/cities', [LocationController::class, 'cities']);
+    Route::get('/cities/{cityId}/areas', [LocationController::class, 'areas']);
+    Route::get('/plans', [PaymentController::class, 'plans']);
+    Route::get('/services/pricing', [ServiceController::class, 'pricing']);
+    Route::get('/featured-ads', [FeaturedAdsController::class, 'index']);
+});
 Route::get('/ads/{id}', [AdController::class, 'show']);
-Route::get('/marketplaces', [MarketplaceController::class, 'index']);
-Route::get('/marketplace/{slug}', [MarketplaceController::class, 'show']);
-Route::get('/marketplace/{slug}/ads', [MarketplaceController::class, 'ads']);
-Route::get('/cities', [LocationController::class, 'cities']);
-Route::get('/cities/{cityId}/areas', [LocationController::class, 'areas']);
 Route::get('/vendors/{id}', [VendorController::class, 'show']);
-Route::get('/plans', [PaymentController::class, 'plans']);
-Route::get('/services/pricing', [ServiceController::class, 'pricing']);
 Route::post('/payment/paymob/callback', [PaymentController::class, 'paymobCallback']);
 Route::post('/payment/fawry/callback', [PaymentController::class, 'fawryCallback']);
-Route::get('/featured-ads', [FeaturedAdsController::class, 'index']);
 Route::get('/search', [SearchController::class, 'index']);
 Route::post('/chat', [ChatController::class, 'search']);

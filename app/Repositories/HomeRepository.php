@@ -168,6 +168,69 @@ class HomeRepository implements HomeRepositoryInterface
         });
     }
 
+    public function getTopCities(): object
+    {
+        return CacheVersion::remember('home', 'top_cities', [], 1800, static function (): object {
+            return DB::table('ads')
+                ->join('areas', 'ads.area_id', '=', 'areas.id')
+                ->join('cities', 'areas.city_id', '=', 'cities.id')
+                ->where('ads.status', 'active')
+                ->where(static function ($q): void {
+                    $q->where('ads.availability_status', \App\Enums\AvailabilityStatus::Available->value)
+                        ->orWhereNull('ads.availability_status');
+                })
+                ->whereNull('ads.deleted_at')
+                ->select([
+                    'cities.id',
+                    'cities.name',
+                    DB::raw('COUNT(ads.id) as ads_count'),
+                ])
+                ->groupBy('cities.id', 'cities.name')
+                ->orderByDesc('ads_count')
+                ->limit(6)
+                ->get();
+        });
+    }
+
+    /**
+     * @return array<string, ?string>
+     */
+    public function getSiteSettings(): array
+    {
+        return CacheVersion::remember('settings', 'public_site', [], 3600, static function (): array {
+            $keys = [
+                'contact_phone',
+                'site_phone',
+                'contact_email',
+                'site_email',
+                'address',
+                'site_address',
+                'site_tagline',
+            ];
+            $rows = DB::table('settings')
+                ->whereIn('key', $keys)
+                ->pluck('value', 'key');
+
+            $pick = static function (string ...$candidates) use ($rows): ?string {
+                foreach ($candidates as $candidate) {
+                    $val = $rows->get($candidate);
+                    if (is_string($val) && trim($val) !== '') {
+                        return trim($val);
+                    }
+                }
+
+                return null;
+            };
+
+            return [
+                'site_phone' => $pick('contact_phone', 'site_phone'),
+                'site_email' => $pick('contact_email', 'site_email'),
+                'site_address' => $pick('address', 'site_address'),
+                'site_tagline' => $pick('site_tagline'),
+            ];
+        });
+    }
+
     private function getBannersByPosition(string $position, ?int $cityId): object
     {
         return CacheVersion::remember('banners', $position, ['city_id' => $cityId], 1800, static function () use ($position, $cityId): object {

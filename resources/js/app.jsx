@@ -4,8 +4,8 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react
 import { AuthProvider } from './contexts/AuthContext';
 import { AppProvider } from './contexts/AppContext';
 import MainLayout from './layouts/MainLayout';
+import HomePage from './pages/front/HomePage';
 
-const HomePage = lazy(() => import('./pages/front/HomePage'));
 const MarketplacePage = lazy(() => import('./pages/front/MarketplacePage'));
 const SearchPage = lazy(() => import('./pages/front/SearchPage'));
 const AdDetailsPage = lazy(() => import('./pages/front/AdDetailsPage'));

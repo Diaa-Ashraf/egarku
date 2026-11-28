@@ -1,17 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
-export const FALLBACK_PARTNERS = [
-    { id: 'p1', name: 'EMAAR', logo: '/images/partners/emaar.svg', website: 'https://emaar.com' },
-    { id: 'p2', name: 'MOUNTAIN VIEW', logo: '/images/partners/mountain-view.svg', website: 'https://mountainviewegypt.com' },
-    { id: 'p3', name: 'HASSAN ALLAM', logo: '/images/partners/hassan-allam.svg', website: 'https://hassanallam.com' },
-    { id: 'p4', name: 'CITY EDGE', logo: '/images/partners/city-edge.svg', website: 'https://cityedgedevelopments.com' },
-    { id: 'p5', name: 'PALM HILLS', logo: '/images/partners/palm-hills.svg', website: 'https://palmhillsdevelopments.com' },
-    { id: 'p6', name: 'OUD الشرقيون', logo: '/images/partners/oud.svg', website: 'https://oud-egypt.com' },
-    { id: 'p7', name: 'معمار المرشدى', logo: '/images/partners/marshady.svg', website: 'https://morshedy.com' },
-    { id: 'p8', name: 'SODIC', logo: '/images/partners/sodic.svg', website: 'https://sodic.com' },
-];
-
 function PartnerLogoCard({ partner, compact = false, decorative = false }) {
     const [imgError, setImgError] = useState(false);
 
@@ -28,6 +17,7 @@ function PartnerLogoCard({ partner, compact = false, decorative = false }) {
                 alt={partner.name}
                 onError={() => setImgError(true)}
                 className={imgClassName}
+                loading="lazy"
             />
         ) : (
             <span className="text-xs font-black tracking-wide text-[#19326A]">{partner.name}</span>
@@ -50,21 +40,20 @@ function PartnerLogoCard({ partner, compact = false, decorative = false }) {
 }
 
 /**
- * Shared seamless dual-track horizontal partner marquee linking to partner ads.
+ * Shared seamless dual-track horizontal partner marquee backed exclusively by live database partners.
  */
 export default function PartnerMarquee({ apiPartners = [], compact = false, keyPrefix = 'p' }) {
-    const repeatedPartners = useMemo(() => {
-        const list =
-            apiPartners.length > 0
-                ? apiPartners.map((p) => ({
-                      ...p,
-                      logo: p.logo || `/images/partners/${String(p.name || '').toLowerCase().replace(/\s+/g, '-')}.svg`,
-                  }))
-                : FALLBACK_PARTNERS;
+    const list = useMemo(() => (Array.isArray(apiPartners) ? apiPartners : []), [apiPartners]);
 
+    const repeatedPartners = useMemo(() => {
+        if (list.length === 0) return [];
         const repeats = Math.max(2, Math.ceil(16 / list.length));
         return Array.from({ length: repeats }, () => list).flat();
-    }, [apiPartners]);
+    }, [list]);
+
+    if (repeatedPartners.length === 0) {
+        return null;
+    }
 
     return (
         <div className="relative overflow-hidden" dir="ltr">
