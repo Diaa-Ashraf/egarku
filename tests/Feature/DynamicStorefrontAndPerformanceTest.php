@@ -101,14 +101,34 @@ class DynamicStorefrontAndPerformanceTest extends TestCase
         $webResponse->assertOk()
             ->assertSee('__EJARKU_BOOTSTRAP__', false)
             ->assertSee('عقارات سكنية وتجارية', false)
-            ->assertSee('الجيزة', false);
+            ->assertSee('الجيزة', false)
+            ->assertSee('<link rel="icon" href="/images/logo.webp">', false);
         $this->assertCount(0, $warmQueries);
 
-        // Updating Filament SiteSettings key immediately invalidates settings & home caches
+        // Whitespace-only favicon falls back to site_logo automatically across SPA + Admin
         Setting::set('contact_email', 'support@ejarku.com', 'general');
+        Setting::set('site_logo', 'settings/logos/brand-logo.webp', 'branding');
+        Setting::set('site_favicon', '   ', 'branding');
+
         $this->get('/')
             ->assertOk()
-            ->assertSee('support@ejarku.com', false);
+            ->assertSee('support@ejarku.com', false)
+            ->assertSee('<link rel="icon" href="/storage/settings/logos/brand-logo.webp">', false)
+            ->assertSee('<link rel="apple-touch-icon" href="/storage/settings/logos/brand-logo.webp">', false);
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('/storage/settings/logos/brand-logo.webp', false);
+
+        // Explicit site_favicon overrides site_logo when present
+        Setting::set('site_favicon', 'settings/logos/brand-favicon.png', 'branding');
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('<link rel="icon" href="/storage/settings/logos/brand-favicon.png">', false);
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('/storage/settings/logos/brand-favicon.png', false);
 
         // Guest API response carries public CDN/browser cache headers and real top_cities
         $guestHome = $this->getJson('/api/home');

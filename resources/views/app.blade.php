@@ -5,7 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>إيجاركو | منصة الإيجارات الذكية في مصر</title>
-    <link rel="icon" type="image/webp" href="/images/logo.webp">
+    @php
+        $faviconUrl = collect([
+            $bootstrap['site_settings']['site_favicon'] ?? null,
+            $bootstrap['site_settings']['site_logo'] ?? null,
+        ])->first(fn (mixed $value): bool => is_string($value) && trim($value) !== '') ?? '/images/logo.webp';
+        $faviconUrl = trim($faviconUrl);
+    @endphp
+    <link rel="icon" href="{{ $faviconUrl }}">
+    <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">

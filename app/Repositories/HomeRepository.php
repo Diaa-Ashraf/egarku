@@ -207,6 +207,8 @@ class HomeRepository implements HomeRepositoryInterface
                 'site_address',
                 'site_tagline',
                 'site_logo',
+                'site_logo_dark',
+                'site_favicon',
             ];
             $rows = DB::table('settings')
                 ->whereIn('key', $keys)
@@ -223,14 +225,18 @@ class HomeRepository implements HomeRepositoryInterface
                 return null;
             };
 
-            $siteLogo = $pick('site_logo');
+            $siteLogoPath = $pick('site_logo');
+            $siteLogoDarkPath = $pick('site_logo_dark', 'site_logo');
+            $siteFaviconPath = $pick('site_favicon', 'site_logo');
 
             return [
                 'site_phone' => $pick('contact_phone', 'site_phone'),
                 'site_email' => $pick('contact_email', 'site_email'),
                 'site_address' => $pick('address', 'site_address'),
                 'site_tagline' => $pick('site_tagline'),
-                'site_logo' => $siteLogo ? asset('storage/'.ltrim($siteLogo, '/')) : '/images/logo.webp',
+                'site_logo' => StorageUrlHelper::url($siteLogoPath) ?? '/images/logo.webp',
+                'site_logo_dark' => StorageUrlHelper::url($siteLogoDarkPath) ?? '/images/logo.webp',
+                'site_favicon' => StorageUrlHelper::url($siteFaviconPath) ?? '/images/logo.webp',
             ];
         });
     }

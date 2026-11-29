@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Helpers\StorageUrlHelper;
 use App\Models\Setting;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -17,7 +18,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
@@ -63,7 +63,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogo(fn () => $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
             ->darkModeBrandLogo(fn () => $this->getSettingUrl('site_logo_dark') ?: $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
             ->brandLogoHeight('2.5rem')
-            ->favicon(fn () => $this->getSettingUrl('site_favicon') ?: asset('images/logo.webp'));
+            ->favicon(fn () => $this->getSettingUrl('site_favicon') ?: $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'));
 
         return $panel;
     }
@@ -95,11 +95,11 @@ class AdminPanelProvider extends PanelProvider
 
         try {
             $path = Setting::get($key);
-            if (! empty($path)) {
-                return asset('storage/'.ltrim($path, '/'));
+            if (is_string($path) && trim($path) !== '') {
+                return StorageUrlHelper::url(trim($path));
             }
         } catch (\Throwable) {
-            // تجاهل في حالة عدم توفر الاتصال بالقاعدة
+            // Ignore when DB connection is not yet ready
         }
 
         return null;
