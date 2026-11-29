@@ -55,8 +55,16 @@ return [
 
     'glm' => [
         'api_key' => env('GLM_API_KEY', ''),
-        'base_url' => 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
-        'model' => 'glm-4-plus',
+        'base_url' => env('GLM_BASE_URL', 'https://open.bigmodel.cn/api/paas/v4/chat/completions'),
+        'model' => env('GLM_MODEL', 'glm-4-flash'),
+    ],
+
+    'ai' => [
+        'provider' => env('AI_PROVIDER', 'glm'),
+        'gemini_api_key' => env('GEMINI_API_KEY', ''),
+        'gemini_model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'openai_api_key' => env('OPENAI_API_KEY', ''),
+        'openai_model' => env('OPENAI_MODEL', 'gpt-4o-mini'),
     ],
 
     'google' => [

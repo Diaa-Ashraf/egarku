@@ -8,6 +8,8 @@ use App\Enums\UsageEventType;
 use App\Interfaces\ChatRepositoryInterface;
 use App\Interfaces\Services\ChatServiceInterface;
 use App\Models\Setting;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -18,12 +20,13 @@ class ChatService implements ChatServiceInterface
     ) {}
 
     /**
-     * Feature 1: البحث الذكي بالذكاء الاصطناعي (Public)
+     * Public AI search & real-time market analysis.
+     *
+     * @return array{reply: string, ads: Collection, market_summary: array<string, mixed>, fallback: bool}
      */
     public function smartSearch(string $message, ?int $marketplaceId, ?int $cityId): array
     {
-        // 1. فحص هل ميزة الذكاء الاصطناعي مفعلة من لوحة التحكم
-        $aiEnabled = Setting::get('ai_enabled', true);
+        $aiEnabled = (bool) Setting::get('ai_enabled', true);
 
         app(UsageEventService::class)->record(UsageEventType::AiChatQuestion, [
             'marketplace_id' => $marketplaceId,
@@ -31,136 +34,380 @@ class ChatService implements ChatServiceInterface
             'meta' => ['question' => $message],
         ]);
 
-        // 2. استخراج كلمات مفتاحية من رسالة المستخدم
         $keywords = $this->extractKeywords($message);
-
-        // 3. جلب الإعلانات المطابقة كبطاقات مرئية
         $ads = $this->chatRepository->searchAdsByKeywords($keywords, $cityId, $marketplaceId, 6);
+        $marketSummary = $this->chatRepository->getMarketSummary($marketplaceId, $cityId);
 
         if (! $aiEnabled) {
             return [
-                'reply' => 'إليك الإعلانات المطابقة لبحثك في منصة إيجاركو.',
+                'reply' => $this->buildSmartSearchFallback($message, $ads, $marketSummary),
                 'ads' => $ads,
+                'market_summary' => $marketSummary,
+                'fallback' => true,
             ];
         }
 
-        // 4. جلب سياق الإعلانات النشطة
         $contextAds = $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20);
         $adsContextText = $this->formatAdsContext($contextAds);
+        $marketContextText = $this->formatMarketSummaryContext($marketSummary);
 
-        // 5. تجهيز الـ System Prompt
-        $systemPrompt = "أنت مساعد ذكي ومستشار خبير في منصة 'إيجاركو' (منصة إيجارات رائدة في مصر للعقارات والسيارات والفنادق والخدمات).\n"
-            ."مهمتك مساعدة المستخدم في العثور على أفضل الإيجارات المناسبة لطلبه.\n"
+        $systemPrompt = "أنت مساعد ذكي ومستشار عقاري في منصة 'إيجاركو' (منصة إيجارات متخصصة في مصر للعقارات والسيارات والفنادق والخدمات).\n"
+            ."مهمتك مساعدة المستخدم في العثور على أفضل الإيجارات أو تحليل وضع السوق والأسعار بدقة.\n"
             ."قواعد الرد الإلزامية:\n"
-            ."1. تحدث باللغة العربية بأسلوب ودود، محترف وواضح.\n"
-            ."2. اعتمد على بيانات الإعلانات المتاحة لديك في السياق.\n"
-            ."3. اذكر تفاصيل مهمة مثل السعر، المنطقة، والمميزات باختصار.\n"
-            ."4. إذا لم تجد طلباً مطابقاً تماماً، اقترح بدائل قريبة متوفرة وشجع المستخدم على تصفح المنصة.\n\n"
-            ."قائمة الإعلانات المتاحة حالياً في المنصة:\n".$adsContextText;
+            ."1. تحدث باللغة العربية بأسلوب عملي وواضح ومختصر.\n"
+            ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق.\n"
+            ."3. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح.\n"
+            ."4. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، واقترح أقرب البدائل إذا لم يوجد تطابق كامل.\n\n"
+            ."ملخص السوق الحقيقي من قاعدة البيانات:\n".$marketContextText."\n"
+            ."قائمة أحدث الإعلانات النشطة:\n".$adsContextText;
 
-        // 6. استدعاء GLM-4 API
-        $reply = $this->callGlm($systemPrompt, $message);
+        $reply = $this->callAiProvider($systemPrompt, $message);
+        $isFallback = $reply === null;
 
         return [
-            'reply' => $reply,
+            'reply' => $reply ?? $this->buildSmartSearchFallback($message, $ads, $marketSummary),
             'ads' => $ads,
+            'market_summary' => $marketSummary,
+            'fallback' => $isFallback,
         ];
     }
 
     /**
-     * Feature 2: تحليل أداء التاجر بالذكاء الاصطناعي (Protected)
+     * Protected vendor analytics AI & DB-backed performance insights.
+     *
+     * @return array{reply: string, stats: array<string, mixed>, fallback: bool}
      */
     public function vendorAnalytics(string $message, int $userId): array
     {
-        // 1. جلب إحصائيات التاجر
         $stats = $this->chatRepository->getVendorStats($userId);
+        $aiEnabled = (bool) Setting::get('ai_enabled', true);
 
-        // 2. فحص هل ميزة الذكاء الاصطناعي مفعلة
-        $aiEnabled = Setting::get('ai_enabled', true);
         if (! $aiEnabled) {
             return [
-                'reply' => 'تم جلب إحصائياتك بنجاح. ميزة التحليل الذكي معطلة حالياً.',
+                'reply' => $this->buildVendorAnalyticsFallback($stats),
                 'stats' => $stats,
+                'fallback' => true,
             ];
         }
 
-        // 3. تحويل الإحصائيات إلى نص سياق
         $statsContext = $this->formatVendorStatsContext($stats);
 
-        // 4. بناء الـ System Prompt
-        $systemPrompt = "أنت خبير تسويق واستشاري تطوير أعمال في منصة 'إيجاركو'.\n"
-            ."مهمتك تحليل أداء متجر وإعلانات التاجر وتقديم رؤى عملية ونصائح واضحة لزيادة المشاهدات والتواصل والأرباح.\n"
+        $systemPrompt = "أنت مستشار تطوير أعمال وتسويق عقاري في منصة 'إيجاركو'.\n"
+            ."مهمتك تحليل أداء إعلانات المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية لزيادة المشاهدات والتواصل.\n"
             ."قواعد التحليل الإلزامية:\n"
-            ."1. تحدث باللغة العربية بأسلوب احترافي ومشجع للتاجر.\n"
-            ."2. حلل الأرقام بدقة (نسبة التواصل للمشاهدات، حالة الإعلانات، قنوات التواصل الأكثر تفاعلاً).\n"
-            ."3. قدم 3 إلى 4 نصائح عملية وقابلة للتطبيق الفوري (مثل تحسين الصور، العناوين، التسعير، تجديد الإعلانات المنتهية).\n\n"
-            ."بيانات أداء التاجر الحالية:\n".$statsContext;
+            ."1. تحدث باللغة العربية بأسلوب عملي ومشجع.\n"
+            ."2. حلل الأرقام بدقة (نسبة التواصل للمشاهدات، الإعلانات النشطة والمعلقة والمنتهية، قنوات التواصل).\n"
+            ."3. قدم 3 خطوات عملية قابلة للتنفيذ فوراً.\n\n"
+            ."بيانات أداء المعلن الحالية:\n".$statsContext;
 
-        // 5. استدعاء GLM-4 API
-        $reply = $this->callGlm($systemPrompt, $message);
+        $reply = $this->callAiProvider($systemPrompt, $message);
+        $isFallback = $reply === null;
 
         return [
-            'reply' => $reply,
+            'reply' => $reply ?? $this->buildVendorAnalyticsFallback($stats),
             'stats' => $stats,
+            'fallback' => $isFallback,
         ];
     }
 
-    /**
-     * استدعاء GLM-4 API (Zhipu AI)
-     */
-    private function callGlm(string $systemPrompt, string $userMessage): string
+    private function callAiProvider(string $systemPrompt, string $userMessage): ?string
     {
-        // الأولوية لإعدادات لوحة التحكم، وإذا لم تكن موجودة نستخدم config
-        $apiKey = Setting::get('glm_api_key') ?: config('services.glm.api_key');
-        $baseUrl = config('services.glm.base_url', 'https://open.bigmodel.cn/api/paas/v4/chat/completions');
-        $model = Setting::get('glm_model', config('services.glm.model', 'glm-4'));
-        $temperature = (float) Setting::get('ai_temperature', 0.7);
-        $maxTokens = (int) Setting::get('ai_max_tokens', 1000);
+        $provider = strtolower(trim((string) (Setting::get('ai_provider') ?: config('services.ai.provider', 'glm'))));
+        $rawTemp = Setting::get('ai_temperature');
+        $temperature = is_numeric($rawTemp) ? min(1.0, max(0.0, (float) $rawTemp)) : 0.7;
+        $maxTokens = max(100, (int) Setting::get('ai_max_tokens', 1000));
 
-        if (empty($apiKey)) {
-            Log::warning('GLM API Key is not configured.');
+        return match ($provider) {
+            'gemini' => $this->callGemini($systemPrompt, $userMessage, $temperature, $maxTokens),
+            'openai' => $this->callOpenAiCompatible(
+                providerLabel: 'OpenAI',
+                baseUrl: 'https://api.openai.com/v1/chat/completions',
+                apiKey: (string) (Setting::get('openai_api_key') ?: config('services.ai.openai_api_key', '')),
+                model: (string) (Setting::get('openai_model') ?: config('services.ai.openai_model', 'gpt-4o-mini')),
+                systemPrompt: $systemPrompt,
+                userMessage: $userMessage,
+                temperature: $temperature,
+                maxTokens: $maxTokens
+            ),
+            default => $this->callOpenAiCompatible(
+                providerLabel: 'GLM',
+                baseUrl: (string) config('services.glm.base_url', 'https://open.bigmodel.cn/api/paas/v4/chat/completions'),
+                apiKey: (string) (Setting::get('glm_api_key') ?: config('services.glm.api_key', '')),
+                model: (string) (Setting::get('glm_model') ?: config('services.glm.model', 'glm-4-flash')),
+                systemPrompt: $systemPrompt,
+                userMessage: $userMessage,
+                temperature: $temperature,
+                maxTokens: $maxTokens
+            ),
+        };
+    }
 
-            return 'مساعد إيجاركو الذكي جاهز لخدمتك، يرجى تفعيل مفتاح الـ API من إعدادات النظام.';
+    private function callOpenAiCompatible(
+        string $providerLabel,
+        string $baseUrl,
+        string $apiKey,
+        string $model,
+        string $systemPrompt,
+        string $userMessage,
+        float $temperature,
+        int $maxTokens
+    ): ?string {
+        if (trim($apiKey) === '') {
+            Log::warning("{$providerLabel} API Key is not configured.");
+
+            return null;
         }
 
-        try {
-            $response = Http::withHeaders([
-                'Authorization' => 'Bearer '.$apiKey,
-                'Content-Type' => 'application/json',
-            ])
-                ->timeout(30)
-                ->post($baseUrl, [
-                    'model' => $model,
-                    'messages' => [
-                        ['role' => 'system', 'content' => $systemPrompt],
-                        ['role' => 'user',   'content' => $userMessage],
+        $response = $this->postAiRequest(
+            providerLabel: $providerLabel,
+            url: $baseUrl,
+            headers: ['Authorization' => 'Bearer '.trim($apiKey)],
+            payload: [
+                'model' => $model,
+                'messages' => [
+                    ['role' => 'system', 'content' => $systemPrompt],
+                    ['role' => 'user', 'content' => $userMessage],
+                ],
+                'temperature' => $temperature,
+                'max_tokens' => $maxTokens,
+            ],
+            model: $model
+        );
+
+        if (! $response) {
+            return null;
+        }
+
+        $content = $response->json('choices.0.message.content');
+
+        return is_string($content) && trim($content) !== '' ? trim($content) : null;
+    }
+
+    private function callGemini(
+        string $systemPrompt,
+        string $userMessage,
+        float $temperature,
+        int $maxTokens
+    ): ?string {
+        $apiKey = trim((string) (Setting::get('gemini_api_key') ?: config('services.ai.gemini_api_key', '')));
+        $model = trim((string) (Setting::get('gemini_model') ?: config('services.ai.gemini_model', 'gemini-2.5-flash')));
+
+        if ($apiKey === '') {
+            Log::warning('Gemini API Key is not configured.');
+
+            return null;
+        }
+
+        $response = $this->postAiRequest(
+            providerLabel: 'Gemini',
+            url: "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent",
+            headers: ['x-goog-api-key' => $apiKey],
+            payload: [
+                'system_instruction' => [
+                    'parts' => [['text' => $systemPrompt]],
+                ],
+                'contents' => [
+                    [
+                        'role' => 'user',
+                        'parts' => [['text' => $userMessage]],
                     ],
+                ],
+                'generationConfig' => [
                     'temperature' => $temperature,
-                    'max_tokens' => $maxTokens,
-                ]);
+                    'maxOutputTokens' => $maxTokens,
+                ],
+            ],
+            model: $model
+        );
 
-            if ($response->successful()) {
-                $data = $response->json();
-
-                return $data['choices'][0]['message']['content'] ?? 'تم استلام طلبك بنجاح.';
-            }
-
-            Log::error('GLM API Error: '.$response->body(), [
-                'status' => $response->status(),
-            ]);
-
-            return 'أهلاً بك في إيجاركو! لقد راجعنا طلبك ويمكنك الاطلاع على أفضل العروض المقترحة أدناه.';
-        } catch (\Exception $e) {
-            Log::error('GLM API Connection Failed: '.$e->getMessage());
-
-            return 'أهلاً بك! يمكنك تصفح الإعلانات المتاحة والمقترحة لك حالياً بالأسفل.';
+        if (! $response) {
+            return null;
         }
+
+        $content = $response->json('candidates.0.content.parts.0.text');
+
+        return is_string($content) && trim($content) !== '' ? trim($content) : null;
     }
 
     /**
-     * تنسيق الإعلانات كنص سياق لنموذج الذكاء الاصطناعي
+     * Send an HTTP POST request to an external AI provider with unified error logging.
+     *
+     * @param  array<string, string>  $headers
+     * @param  array<string, mixed>  $payload
      */
-    private function formatAdsContext($ads): string
+    private function postAiRequest(
+        string $providerLabel,
+        string $url,
+        array $headers,
+        array $payload,
+        string $model
+    ): ?Response {
+        try {
+            $response = Http::withHeaders([
+                ...$headers,
+                'Content-Type' => 'application/json',
+            ])
+                ->timeout(25)
+                ->post($url, $payload);
+
+            if ($response->successful()) {
+                return $response;
+            }
+
+            Log::error("{$providerLabel} API Error: ".$response->body(), [
+                'status' => $response->status(),
+                'model' => $model,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("{$providerLabel} API Connection Failed: ".$e->getMessage());
+        }
+
+        return null;
+    }
+
+    /**
+     * Build a real data-backed Arabic response when the external AI provider is unavailable.
+     *
+     * @param  array<string, mixed>  $marketSummary
+     */
+    private function buildSmartSearchFallback(string $message, Collection $ads, array $marketSummary): string
+    {
+        $totalAds = (int) ($marketSummary['total_active_ads'] ?? 0);
+
+        if ($totalAds === 0 && $ads->isEmpty()) {
+            return 'لا توجد إعلانات نشطة مسجلة حالياً في هذا النطاق. يمكنك تصفح باقي الأسواق أو إضافة إعلانك الآن من زر أضف إعلانك.';
+        }
+
+        $avgPrice = number_format((float) ($marketSummary['avg_price'] ?? 0), 0);
+        $minPrice = number_format((float) ($marketSummary['min_price'] ?? 0), 0);
+        $maxPrice = number_format((float) ($marketSummary['max_price'] ?? 0), 0);
+
+        $topCitiesText = collect($marketSummary['top_cities'] ?? [])
+            ->take(3)
+            ->map(static fn (array $city): string => "{$city['name']} ({$city['ads_count']})")
+            ->implode('، ');
+
+        $topCategoriesText = collect($marketSummary['top_categories'] ?? [])
+            ->take(3)
+            ->map(static fn (array $cat): string => "{$cat['name']} ({$cat['ads_count']})")
+            ->implode('، ');
+
+        if ($this->isMarketAnalysisIntent($message)) {
+            $lines = [
+                "تحليل السوق الحالي على إيجاركو ({$totalAds} إعلان نشط):",
+                "- نطاق الأسعار: يبدأ من {$minPrice} ج.م ويصل إلى {$maxPrice} ج.م بمتوسط {$avgPrice} ج.م.",
+            ];
+
+            if ($topCitiesText !== '') {
+                $lines[] = "- أكثر المدن توفراً: {$topCitiesText}.";
+            }
+
+            if ($topCategoriesText !== '') {
+                $lines[] = "- أبرز الفئات النشطة: {$topCategoriesText}.";
+            }
+
+            if ($ads->isNotEmpty()) {
+                $lines[] = 'عرضنا لك بالأسفل أبرز الوحدات المتاحة حالياً لتقييم العرض والطلب مباشرة.';
+            }
+
+            return implode("\n", $lines);
+        }
+
+        $count = $ads->count();
+        $firstAd = $ads->first();
+
+        if ($count > 0 && $firstAd) {
+            $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);
+
+            return "وجدنا لك {$count} عروض متاحة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق، بمتوسط سعر {$avgPrice} ج.م). أقرب خيار هو \"{$firstAd->title}\" بسعر {$samplePrice} ج.م في {$firstAd->city_name} - {$firstAd->area_name}.";
+        }
+
+        return "يوجد حالياً {$totalAds} وحدة نشطة في السوق بأسعار تبدأ من {$minPrice} ج.م. جرّب تعديل كلمات البحث أو تصفح صفحة البحث الشامل.";
+    }
+
+    /**
+     * Build a real data-backed Arabic performance report for vendors when AI is unavailable.
+     *
+     * @param  array<string, mixed>  $stats
+     */
+    private function buildVendorAnalyticsFallback(array $stats): string
+    {
+        $totalAds = (int) ($stats['total_ads'] ?? 0);
+        $activeAds = (int) ($stats['active_ads'] ?? 0);
+        $pendingAds = (int) ($stats['pending_ads'] ?? 0);
+        $expiredAds = (int) ($stats['expired_ads'] ?? 0);
+        $totalViews = (int) ($stats['total_views'] ?? 0);
+        $totalContacts = (int) ($stats['total_contacts'] ?? 0);
+
+        if ($totalAds === 0) {
+            return "لا توجد إعلانات مسجلة في حسابك حتى الآن.\nابدأ بنشر أول إعلان مع 3 صور واضحة وسعر تنافسي ليظهر في نتائج البحث فوراً.";
+        }
+
+        $conversionRate = $totalViews > 0 ? round(($totalContacts / $totalViews) * 100, 1) : 0.0;
+        $lines = [
+            'ملخص أداء إعلاناتك الفعلي:',
+            "- الإعلانات: {$totalAds} إجمالي ({$activeAds} نشط، {$pendingAds} قيد المراجعة، {$expiredAds} منتهي).",
+            "- التفاعل: {$totalViews} مشاهدة و{$totalContacts} طلب تواصل (نسبة التحويل {$conversionRate}%).",
+        ];
+
+        $topAd = $stats['top_performing_ads'][0] ?? null;
+        if ($topAd) {
+            $lines[] = "- أعلى إعلان أداءً: \"{$topAd->title}\" ({$topAd->views_count} مشاهدة، {$topAd->contacts_count} تواصل).";
+        }
+
+        $recommendations = [];
+        if ($expiredAds > 0) {
+            $recommendations[] = "جدد {$expiredAds} إعلان منتهي من لوحة المعلن لاستعادة الظهور.";
+        }
+        if ($totalViews > 20 && $conversionRate < 3.0) {
+            $recommendations[] = 'نسبة التواصل أقل من 3%؛ حسّن العنوان والسعر وأضف تفاصيل المزايا والصور لتشجيع المستأجرين على الاتصال.';
+        }
+        if ($pendingAds > 0) {
+            $recommendations[] = "لديك {$pendingAds} إعلان بانتظار المراجعة وتفعيل الظهور.";
+        }
+        if (empty($recommendations)) {
+            $recommendations[] = 'أداؤك متوازن؛ حافظ على تأكيد توفر الوحدات أسبوعياً والرد السريع على الاستفسارات لرفع ترتيبك.';
+        }
+
+        $lines[] = 'التوصية: '.implode(' ', $recommendations);
+
+        return implode("\n", $lines);
+    }
+
+    private function isMarketAnalysisIntent(string $message): bool
+    {
+        $normalized = $this->normalizeArabicText($message);
+        $signals = ['تحليل', 'احلل', 'حلل', 'السوق', 'سوق', 'متوسط', 'اسعار', 'سعر', 'احصائيات', 'اعلانات', 'مناطق', 'ارخص', 'اغلي'];
+
+        foreach ($signals as $signal) {
+            if (str_contains($normalized, $signal)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $summary
+     */
+    private function formatMarketSummaryContext(array $summary): string
+    {
+        $topCities = collect($summary['top_cities'] ?? [])
+            ->map(static fn (array $c): string => "{$c['name']} ({$c['ads_count']})")
+            ->implode('، ');
+
+        $topCategories = collect($summary['top_categories'] ?? [])
+            ->map(static fn (array $c): string => "{$c['name']} ({$c['ads_count']})")
+            ->implode('، ');
+
+        return "إجمالي الإعلانات النشطة: {$summary['total_active_ads']}\n"
+            ."متوسط السعر: {$summary['avg_price']} ج.م | أقل سعر: {$summary['min_price']} ج.م | أعلى سعر: {$summary['max_price']} ج.م\n"
+            .'أكثر المدن: '.($topCities !== '' ? $topCities : 'غير متوفر')."\n"
+            .'أكثر الفئات: '.($topCategories !== '' ? $topCategories : 'غير متوفر')."\n";
+    }
+
+    private function formatAdsContext(Collection $ads): string
     {
         if ($ads->isEmpty()) {
             return "لا توجد إعلانات متاحة حالياً في قاعدة البيانات.\n";
@@ -183,9 +430,6 @@ class ChatService implements ChatServiceInterface
         return $text;
     }
 
-    /**
-     * تنسيق إحصائيات التاجر كنص سياق للذكاء الاصطناعي
-     */
     private function formatVendorStatsContext(array $stats): string
     {
         $breakdownText = '';
@@ -216,26 +460,40 @@ class ChatService implements ChatServiceInterface
             ."أفضل الإعلانات أداءً:\n".$topAdsText;
     }
 
-    /**
-     * استخراج الكلمات المفتاحية من جملة المستخدم
-     */
     private function extractKeywords(string $message): array
     {
-        // حذف حروف الجر والكلمات الشائعة
-        $stopWords = ['عايز', 'اريد', 'أريد', 'ابحث', 'أبحث', 'عن', 'في', 'من', 'الى', 'إلى', 'مع', 'على', 'هل', 'يوجد', 'لو', 'سمحت', 'كام', 'بكام', 'ممكن'];
+        $stopWords = [
+            'عايز', 'اريد', 'ابحث', 'عن', 'في', 'من', 'الي', 'مع', 'علي', 'هل', 'يوجد', 'لو',
+            'سمحت', 'كام', 'بكام', 'ممكن', 'تحليل', 'احلل', 'حلل', 'ليا', 'لي', 'للمستخدم',
+            'السوق', 'سوق', 'اعلانات', 'الاعلانات', 'اداء',
+        ];
 
-        $cleaned = preg_replace('/[إأآا]/u', 'ا', mb_strtolower($message, 'UTF-8'));
-        $cleaned = preg_replace('/[ة]/u', 'ه', $cleaned);
-        $cleaned = preg_replace('/[ى]/u', 'ي', $cleaned);
-        $cleaned = preg_replace('/[ًٌٍَُِّْ]/u', '', $cleaned);
-        $cleaned = preg_replace('/[^\p{Arabic}\p{L}\p{N}\s]/u', ' ', $cleaned);
+        $stripped = preg_replace('/[ًٌٍَُِّْ]/u', '', mb_strtolower($message, 'UTF-8')) ?? $message;
+        $stripped = preg_replace('/[^\p{Arabic}\p{L}\p{N}\s]/u', ' ', $stripped) ?? $stripped;
 
-        $words = array_filter(explode(' ', $cleaned));
+        $tokens = [];
+        foreach (array_filter(explode(' ', $stripped)) as $rawWord) {
+            $normalizedWord = $this->normalizeArabicText($rawWord);
+            if (mb_strlen($normalizedWord) < 2 || in_array($normalizedWord, $stopWords, true)) {
+                continue;
+            }
 
-        $filtered = array_filter($words, function ($word) use ($stopWords) {
-            return mb_strlen($word) >= 2 && ! in_array($word, $stopWords);
-        });
+            // Include both original and normalized forms so SQL LIKE matches e.g. both "شقة" and "شقه"
+            $tokens[] = $rawWord;
+            if ($normalizedWord !== $rawWord) {
+                $tokens[] = $normalizedWord;
+            }
+        }
 
-        return array_values($filtered);
+        return array_values(array_unique($tokens));
+    }
+
+    private function normalizeArabicText(string $text): string
+    {
+        $normalized = preg_replace('/[إأآا]/u', 'ا', mb_strtolower($text, 'UTF-8')) ?? $text;
+        $normalized = preg_replace('/[ة]/u', 'ه', $normalized) ?? $normalized;
+        $normalized = preg_replace('/[ى]/u', 'ي', $normalized) ?? $normalized;
+
+        return preg_replace('/[ًٌٍَُِّْ]/u', '', $normalized) ?? $normalized;
     }
 }

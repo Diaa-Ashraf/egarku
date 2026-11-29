@@ -12,6 +12,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use UnitEnum;
 
@@ -83,10 +84,15 @@ class SiteSettings extends Page
             'paymob_enabled' => (bool) Setting::get('paymob_enabled', true),
             'fawry_enabled' => (bool) Setting::get('fawry_enabled', true),
 
-            // 8. إعدادات الذكاء الاصطناعي (AI & GLM-4)
+            // 8. AI Assistant & Multi-Provider Settings
             'ai_enabled' => (bool) Setting::get('ai_enabled', true),
+            'ai_provider' => Setting::get('ai_provider', config('services.ai.provider', 'glm')),
             'glm_api_key' => Setting::get('glm_api_key', config('services.glm.api_key')),
-            'glm_model' => Setting::get('glm_model', 'glm-4-plus'),
+            'glm_model' => Setting::get('glm_model', config('services.glm.model', 'glm-4-flash')),
+            'gemini_api_key' => Setting::get('gemini_api_key', config('services.ai.gemini_api_key')),
+            'gemini_model' => Setting::get('gemini_model', config('services.ai.gemini_model', 'gemini-2.5-flash')),
+            'openai_api_key' => Setting::get('openai_api_key', config('services.ai.openai_api_key')),
+            'openai_model' => Setting::get('openai_model', config('services.ai.openai_model', 'gpt-4o-mini')),
             'ai_temperature' => Setting::get('ai_temperature', '0.7'),
             'ai_max_tokens' => Setting::get('ai_max_tokens', 1000),
 
@@ -285,40 +291,93 @@ class SiteSettings extends Page
                             ->label('تفعيل بوابة Fawry (فوري باي)'),
                     ]),
 
-                Section::make('إعدادات الذكاء الاصطناعي (AI & GLM-4)')
-                    ->description('التحكم في نموذج الذكاء الاصطناعي ومفتاح الربط للبحث وتحليل التجار')
+                Section::make('إعدادات الذكاء الاصطناعي (AI Assistant)')
+                    ->description('التحكم في مزود الذكاء الاصطناعي، النموذج، ومفتاح الربط للبحث وتحليل السوق وإعلانات التجار')
                     ->columns(3)
                     ->components([
                         Toggle::make('ai_enabled')
                             ->label('تفعيل ميزات الذكاء الاصطناعي (AI Assistant)')
-                            ->helperText('تفعيل أو تعطيل البحث الذكي وتحليلات التجار')
-                            ->columnSpanFull(),
+                            ->helperText('تفعيل أو تعطيل البحث الذكي وتحليلات السوق والتجار (مع بقاء التحليل الاحتياطي من قاعدة البيانات نشطاً)')
+                            ->columnSpan(2),
+
+                        Select::make('ai_provider')
+                            ->label('مزود الذكاء الاصطناعي')
+                            ->options([
+                                'glm' => 'Zhipu GLM',
+                                'gemini' => 'Google Gemini',
+                                'openai' => 'OpenAI',
+                            ])
+                            ->default('glm')
+                            ->required()
+                            ->live(),
 
                         TextInput::make('glm_api_key')
                             ->label('مفتاح API الخاص بـ GLM (Zhipu AI Key)')
                             ->password()
                             ->revealable()
                             ->helperText('إذا ترك فارغاً سيتم استخدام القيمة من ملف .env')
+                            ->visible(fn (Get $get): bool => ($get('ai_provider') ?? 'glm') === 'glm')
                             ->columnSpan(2),
 
                         Select::make('glm_model')
-                            ->label('موديل الذكاء الاصطناعي')
+                            ->label('موديل GLM')
                             ->options([
-                                'glm-4-plus' => 'GLM-4-Plus (الافتراضي - الأقوى والأشمل)',
+                                'glm-4-flash' => 'GLM-4-Flash (سريع ومجاني)',
+                                'glm-4-plus' => 'GLM-4-Plus (الأقوى)',
                                 'glm-4.5' => 'GLM-4.5 (الجيل الأحدث)',
-                                'glm-zero-preview' => 'GLM-Zero-Preview (التفكير والاستنتاج العميق)',
+                                'glm-zero-preview' => 'GLM-Zero-Preview (الاستنتاج العميق)',
                             ])
-                            ->default('glm-4-plus'),
+                            ->default('glm-4-flash')
+                            ->visible(fn (Get $get): bool => ($get('ai_provider') ?? 'glm') === 'glm'),
+
+                        TextInput::make('gemini_api_key')
+                            ->label('مفتاح API الخاص بـ Google Gemini')
+                            ->password()
+                            ->revealable()
+                            ->helperText('إذا ترك فارغاً سيتم استخدام GEMINI_API_KEY من .env')
+                            ->visible(fn (Get $get): bool => $get('ai_provider') === 'gemini')
+                            ->columnSpan(2),
+
+                        Select::make('gemini_model')
+                            ->label('موديل Gemini')
+                            ->options([
+                                'gemini-2.5-flash' => 'Gemini 2.5 Flash (الأسرع والأحدث)',
+                                'gemini-2.0-flash' => 'Gemini 2.0 Flash',
+                            ])
+                            ->default('gemini-2.5-flash')
+                            ->visible(fn (Get $get): bool => $get('ai_provider') === 'gemini'),
+
+                        TextInput::make('openai_api_key')
+                            ->label('مفتاح API الخاص بـ OpenAI')
+                            ->password()
+                            ->revealable()
+                            ->helperText('إذا ترك فارغاً سيتم استخدام OPENAI_API_KEY من .env')
+                            ->visible(fn (Get $get): bool => $get('ai_provider') === 'openai')
+                            ->columnSpan(2),
+
+                        Select::make('openai_model')
+                            ->label('موديل OpenAI')
+                            ->options([
+                                'gpt-4o-mini' => 'GPT-4o Mini (سريع واقتصادي)',
+                                'gpt-4o' => 'GPT-4o',
+                            ])
+                            ->default('gpt-4o-mini')
+                            ->visible(fn (Get $get): bool => $get('ai_provider') === 'openai'),
 
                         TextInput::make('ai_temperature')
                             ->label('درجة الإبداع (Temperature: 0.0 - 1.0)')
                             ->default('0.7')
-                            ->numeric(),
+                            ->numeric()
+                            ->minValue(0)
+                            ->maxValue(1)
+                            ->step(0.1),
 
                         TextInput::make('ai_max_tokens')
                             ->label('الحد الأقصى للرموز (Max Tokens)')
                             ->default(1000)
-                            ->numeric(),
+                            ->numeric()
+                            ->integer()
+                            ->minValue(100),
                     ]),
 
                 Section::make('الشروط والأحكام وسياسة الخصوصية')

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Interfaces;
 
 use Illuminate\Support\Collection;
@@ -7,17 +9,31 @@ use Illuminate\Support\Collection;
 interface ChatRepositoryInterface
 {
     /**
-     * جلب أحدث الإعلانات النشطة لتكوين السياق النصي لنموذج الذكاء الاصطناعي
+     * Fetch latest active ads for AI prompt context.
      */
     public function getAdsContext(?int $marketplaceId, ?int $cityId, int $limit = 20): Collection;
 
     /**
-     * البحث عن الإعلانات بالكلمات المفتاحية لإرجاعها في الاستجابة (بحد أقصى 6)
+     * Search active ads by keywords with featured/latest fallback.
      */
     public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 6): Collection;
 
     /**
-     * جلب إحصائيات التاجر الشاملة للتحليل
+     * Fetch cached market statistics summary for AI & fallback analysis.
+     *
+     * @return array{
+     *     total_active_ads: int,
+     *     avg_price: float,
+     *     min_price: float,
+     *     max_price: float,
+     *     top_cities: array<int, array{name: string, ads_count: int}>,
+     *     top_categories: array<int, array{name: string, ads_count: int}>
+     * }
+     */
+    public function getMarketSummary(?int $marketplaceId, ?int $cityId): array;
+
+    /**
+     * Fetch vendor performance stats for analytics.
      */
     public function getVendorStats(int $userId): array;
 }

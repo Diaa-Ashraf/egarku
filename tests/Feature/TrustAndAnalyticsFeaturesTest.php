@@ -15,6 +15,7 @@ use App\Models\City;
 use App\Models\ContactLog;
 use App\Models\Marketplace;
 use App\Models\RoomListing;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
@@ -25,6 +26,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -454,5 +456,95 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
 
         $room = RoomListing::query()->where('ad_id', $ad->id)->firstOrFail();
         $this->assertFalse($room->is_active);
+    }
+
+    public function test_ai_chat_supports_gemini_provider_and_real_db_fallbacks_for_market_and_vendor(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة ديلوكس بالإيجار في المعادي',
+            'description' => 'شقة سوبر لوكس مكيفة وقريبة من المحطة.',
+            'price' => 14000,
+            'price_unit' => 'monthly',
+            'status' => 'active',
+            'views_count' => 80,
+            'contacts_count' => 1,
+        ]);
+
+        // 1. When external GLM returns 429, /api/chat returns real DB market analysis + active ads (never canned placeholder)
+        Setting::set('ai_enabled', true, 'ai');
+        Setting::set('ai_provider', 'glm', 'ai');
+        Setting::set('glm_api_key', 'test-glm-key', 'ai');
+
+        Http::fake([
+            'open.bigmodel.cn/*' => Http::response(['error' => ['message' => 'Insufficient balance']], 429),
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [
+                    [
+                        'content' => [
+                            'parts' => [
+                                ['text' => 'تحليل جيميني: يوجد وحدة ممتازة في المعادي بسعر 14,000 ج.م.'],
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $marketFallback = $this->postJson('/api/chat', [
+            'message' => 'عايز احلل السوق',
+        ]);
+
+        $marketFallback->assertOk()
+            ->assertJsonPath('data.fallback', true)
+            ->assertJsonPath('data.market_summary.total_active_ads', 1)
+            ->assertJsonPath('data.ads.0.title', 'شقة ديلوكس بالإيجار في المعادي');
+
+        $replyText = (string) $marketFallback->json('data.reply');
+        $this->assertStringContainsString('تحليل السوق الحالي', $replyText);
+        $this->assertStringContainsString('14,000', $replyText);
+        $this->assertStringNotContainsString('لقد راجعنا طلبك', $replyText);
+
+        // 2. Switching provider to Gemini routes requests cleanly to Google Gemini API
+        Setting::set('ai_provider', 'gemini', 'ai');
+        Setting::set('gemini_api_key', 'test-gemini-key', 'ai');
+        Setting::set('gemini_model', 'gemini-2.5-flash', 'ai');
+
+        $geminiResp = $this->postJson('/api/chat', [
+            'message' => 'رشحلي شقة في المعادي',
+        ]);
+
+        $geminiResp->assertOk()
+            ->assertJsonPath('data.fallback', false)
+            ->assertJsonPath('data.reply', 'تحليل جيميني: يوجد وحدة ممتازة في المعادي بسعر 14,000 ج.م.');
+
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent')
+            && $request->hasHeader('x-goog-api-key', 'test-gemini-key'));
+
+        // 3. Vendor analytics endpoint also provides real stats fallback when AI key is missing
+        Setting::set('ai_provider', 'openai', 'ai');
+        Setting::set('openai_api_key', '', 'ai');
+
+        Sanctum::actingAs($vendorUser);
+
+        $vendorResp = $this->postJson('/api/chat/vendor', [
+            'message' => 'حلل ليا اعلاناتي',
+        ]);
+
+        $vendorResp->assertOk()
+            ->assertJsonPath('data.fallback', true)
+            ->assertJsonPath('data.stats.total_ads', 1)
+            ->assertJsonPath('data.stats.total_views', 80);
+
+        $vendorReply = (string) $vendorResp->json('data.reply');
+        $this->assertStringContainsString('ملخص أداء إعلاناتك الفعلي', $vendorReply);
+        $this->assertStringContainsString('80 مشاهدة', $vendorReply);
     }
 }

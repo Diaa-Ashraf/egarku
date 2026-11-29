@@ -15,20 +15,19 @@ class CheckPermission
      * Handle an incoming request.
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     * @param  string  $permission
      */
     public function handle(Request $request, Closure $next, string $permission): Response
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $this->unauthorized('يجب تسجيل الدخول أولاً للوصول لهذا المورد');
         }
 
         // التحقق من الصلاحية أو الدور المرتبط
         // إذا كان الفحص لصلاحية chat.vendor نتحقق أيضاً إذا كان المستخدم يمتلك دور vendor أو ملف تاجر
         if ($permission === 'chat.vendor') {
-            if ($user->hasRole('vendor') || $user->hasPermissionTo('chat.vendor') || $user->isVendor()) {
+            if ($user->isVendor() || $user->hasRole('vendor') || $user->can('chat.vendor')) {
                 return $next($request);
             }
         } elseif ($user->hasPermissionTo($permission) || $user->hasRole('super_admin')) {
