@@ -47,36 +47,57 @@ class ChatRepository implements ChatRepositoryInterface
     /**
      * Search active ads by keywords, falling back to cached top active listings when no keyword matches.
      */
-    public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 6): Collection
+    public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 12): Collection
     {
-        $usableKeywords = array_values(array_filter(
+        $limit = max(1, min(50, $limit));
+
+        $usableKeywords = array_values(array_unique(array_filter(
             $keywords,
             static fn (mixed $word): bool => is_string($word) && mb_strlen($word) >= 2
-        ));
+        )));
 
         if (empty($usableKeywords)) {
             return $this->cachedFallbackAds($marketplaceId, $cityId, $limit);
         }
 
-        $results = $this->activeAdsCardQuery($marketplaceId, $cityId)
-            ->where(function ($q) use ($usableKeywords): void {
-                foreach ($usableKeywords as $word) {
-                    $q->orWhere('ads.title', 'LIKE', "%{$word}%")
-                        ->orWhere('ads.description', 'LIKE', "%{$word}%")
-                        ->orWhere('categories.name', 'LIKE', "%{$word}%")
-                        ->orWhere('areas.name', 'LIKE', "%{$word}%");
-                }
-            })
-            ->orderByDesc('ads.is_featured')
-            ->orderByDesc('ads.created_at')
-            ->limit($limit)
-            ->get();
+        $sortedKeywords = $usableKeywords;
+        sort($sortedKeywords);
+
+        $results = CacheVersion::remember(
+            'ads',
+            'chat_search_ads',
+            [
+                'keywords' => $sortedKeywords,
+                'city_id' => $cityId,
+                'marketplace_id' => $marketplaceId,
+                'limit' => $limit,
+            ],
+            300,
+            function () use ($sortedKeywords, $cityId, $marketplaceId, $limit): Collection {
+                $rows = $this->activeAdsCardQuery($marketplaceId, $cityId)
+                    ->where(function ($q) use ($sortedKeywords): void {
+                        foreach ($sortedKeywords as $word) {
+                            $escaped = addcslashes($word, '\\%_');
+                            $q->orWhere('ads.title', 'LIKE', "%{$escaped}%")
+                                ->orWhere('ads.description', 'LIKE', "%{$escaped}%")
+                                ->orWhere('categories.name', 'LIKE', "%{$escaped}%")
+                                ->orWhere('areas.name', 'LIKE', "%{$escaped}%");
+                        }
+                    })
+                    ->orderByDesc('ads.is_featured')
+                    ->orderByDesc('ads.created_at')
+                    ->limit($limit)
+                    ->get();
+
+                StorageUrlHelper::transformCollection($rows, 'main_image');
+
+                return $rows;
+            }
+        );
 
         if ($results->isEmpty()) {
             return $this->cachedFallbackAds($marketplaceId, $cityId, $limit);
         }
-
-        StorageUrlHelper::transformCollection($results, 'main_image');
 
         return $results;
     }

@@ -16,7 +16,7 @@ interface ChatRepositoryInterface
     /**
      * Search active ads by keywords with featured/latest fallback.
      */
-    public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 6): Collection;
+    public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 12): Collection;
 
     /**
      * Fetch cached market statistics summary for AI & fallback analysis.

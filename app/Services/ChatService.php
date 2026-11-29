@@ -35,7 +35,7 @@ class ChatService implements ChatServiceInterface
         ]);
 
         $keywords = $this->extractKeywords($message);
-        $ads = $this->chatRepository->searchAdsByKeywords($keywords, $cityId, $marketplaceId, 6);
+        $ads = $this->chatRepository->searchAdsByKeywords($keywords, $cityId, $marketplaceId, 12);
         $marketSummary = $this->chatRepository->getMarketSummary($marketplaceId, $cityId);
 
         if (! $aiEnabled) {

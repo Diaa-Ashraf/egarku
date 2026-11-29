@@ -27,6 +27,7 @@ export default function AiChatWidget() {
     const [mode, setMode] = useState('search');
     const [input, setInput] = useState('');
     const [loading, setLoading] = useState(false);
+    const [expandedAds, setExpandedAds] = useState({});
     const [messages, setMessages] = useState([
         {
             role: 'assistant',
@@ -213,26 +214,59 @@ export default function AiChatWidget() {
                                         </div>
                                     )}
 
-                                    {msg.ads?.length > 0 && (
-                                        <div className="mt-2 w-full space-y-1.5">
-                                            {msg.ads.slice(0, 4).map((ad) => (
+                                    {msg.ads?.length > 0 && (() => {
+                                        const isExpanded = Boolean(expandedAds[idx]);
+                                        const visibleAds = isExpanded ? msg.ads : msg.ads.slice(0, 6);
+                                        const hiddenCount = Math.max(0, msg.ads.length - 6);
+
+                                        return (
+                                            <div className="mt-2 w-full space-y-1.5">
+                                                {visibleAds.map((ad) => (
+                                                    <Link
+                                                        key={ad.id}
+                                                        to={`/ads/${ad.id}`}
+                                                        onClick={() => setOpen(false)}
+                                                        className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-white p-2.5 text-xs transition hover:border-[#E68A2E]"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="truncate font-bold text-[#18181B]">{ad.title}</p>
+                                                            <p className="text-[11px] font-semibold text-[#0F766E] tabular-nums">
+                                                                {Number(ad.price || 0).toLocaleString('ar-EG')} ج.م
+                                                            </p>
+                                                        </div>
+                                                        <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#E68A2E]" />
+                                                    </Link>
+                                                ))}
+
+                                                {hiddenCount > 0 && (
+                                                    <button
+                                                        type="button"
+                                                        aria-expanded={isExpanded}
+                                                        onClick={() =>
+                                                            setExpandedAds((prev) => ({
+                                                                ...prev,
+                                                                [idx]: !prev[idx],
+                                                            }))
+                                                        }
+                                                        className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-center text-xs font-bold text-[#18181B] transition hover:border-[#E68A2E] hover:text-[#B45309]"
+                                                    >
+                                                        {isExpanded
+                                                            ? 'عرض أقل'
+                                                            : `عرض باقي النتائج (+${hiddenCount})`}
+                                                    </button>
+                                                )}
+
                                                 <Link
-                                                    key={ad.id}
-                                                    to={`/ads/${ad.id}`}
+                                                    to="/search"
                                                     onClick={() => setOpen(false)}
-                                                    className="flex items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-white p-2.5 text-xs transition hover:border-[#E68A2E]"
+                                                    className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#18181B] px-3 py-1.5 text-center text-xs font-bold text-white transition hover:bg-[#27272A]"
                                                 >
-                                                    <div className="min-w-0">
-                                                        <p className="truncate font-bold text-[#18181B]">{ad.title}</p>
-                                                        <p className="text-[11px] font-semibold text-[#0F766E] tabular-nums">
-                                                            {Number(ad.price || 0).toLocaleString('ar-EG')} ج.م
-                                                        </p>
-                                                    </div>
-                                                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-[#E68A2E]" />
+                                                    <span>تصفح كل الإعلانات في البحث الشامل</span>
+                                                    <ArrowUpLeft className="h-3.5 w-3.5 text-[#E68A2E]" />
                                                 </Link>
-                                            ))}
-                                        </div>
-                                    )}
+                                            </div>
+                                        );
+                                    })()}
                                 </div>
                             ))}
 
