@@ -1,9 +1,15 @@
 import React, { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
+import { useAppConfig } from '../../contexts/AppContext';
 
 export default function GoogleLoginButton({ label = 'المتابعة باستخدام Google', onError }) {
+    const { googleOauthEnabled } = useAppConfig();
     const [loading, setLoading] = useState(false);
+
+    if (!googleOauthEnabled) {
+        return null;
+    }
 
     const handleGoogleAuth = async () => {
         setLoading(true);
@@ -36,7 +42,7 @@ export default function GoogleLoginButton({ label = 'المتابعة باستخ
             {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin text-[#19326A]" />
             ) : (
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
+                <svg aria-hidden="true" className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
                     <path
                         fill="#4285F4"
                         d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.8-2.4 3.65v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.14z"

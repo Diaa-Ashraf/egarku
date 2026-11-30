@@ -20,6 +20,7 @@ use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
 use App\Support\CacheVersion;
 use App\Traits\AppliesSmartAdFilters;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -457,6 +458,56 @@ class AdService implements AdServiceInterface
 
             return $normalized;
         });
+
+        return $result;
+    }
+
+    /**
+     * Fetch cached paginated featured ads with normalized price sorting.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function getFeaturedAds(array $filters): LengthAwarePaginator
+    {
+        $marketplaceId = ! empty($filters['marketplace_id']) ? (int) $filters['marketplace_id'] : null;
+        $cityId = ! empty($filters['city_id']) ? (int) $filters['city_id'] : null;
+        $sort = (string) ($filters['sort'] ?? 'latest');
+        $page = max(1, (int) ($filters['page'] ?? 1));
+
+        $result = CacheVersion::remember(
+            'ads',
+            'featured_ads',
+            [
+                'marketplace_id' => $marketplaceId,
+                'city_id' => $cityId,
+                'sort' => $sort,
+                'page' => $page,
+            ],
+            600,
+            function () use ($marketplaceId, $cityId, $sort, $page): LengthAwarePaginator {
+                $query = $this->baseAdCardQuery(withCategory: true, withMarketplace: true)
+                    ->addSelect('cities.id as city_id', 'ads.marketplace_id', 'ads.featured_until')
+                    ->where('ads.is_featured', true)
+                    ->where(static function ($q): void {
+                        $q->whereNull('ads.featured_until')
+                            ->orWhere('ads.featured_until', '>', now());
+                    });
+
+                if ($marketplaceId) {
+                    $query->where('ads.marketplace_id', $marketplaceId);
+                }
+
+                if ($cityId) {
+                    $query->where('cities.id', $cityId);
+                }
+
+                $this->applySmartSorting($query, $sort === 'latest' ? 'most_recent_only' : $sort);
+
+                return $query->paginate(20, ['*'], 'page', $page);
+            }
+        );
+
+        collect($result->items())->transform(fn ($item) => $this->normalizeAdCardItem($item));
 
         return $result;
     }

@@ -8,6 +8,7 @@ use App\Enums\UsageEventType;
 use App\Interfaces\ChatRepositoryInterface;
 use App\Interfaces\Services\ChatServiceInterface;
 use App\Models\Setting;
+use App\Repositories\ChatRepository;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\Log;
 class ChatService implements ChatServiceInterface
 {
     public function __construct(
-        private ChatRepositoryInterface $chatRepository
+        private ChatRepositoryInterface $chatRepository,
+        private MatchingService $matchingService,
     ) {}
 
     /**
@@ -35,21 +37,32 @@ class ChatService implements ChatServiceInterface
         ]);
 
         $keywords = $this->extractKeywords($message);
-        $ads = $this->chatRepository->searchAdsByKeywords($keywords, $cityId, $marketplaceId, 12);
+        $parsedPrompt = $this->matchingService->parseNaturalPrompt($message);
+        $constraints = $parsedPrompt['parsed_criteria'] ?? [];
+        $hasConstraints = ChatRepository::normalizeConstraints($constraints, $cityId)['has_constraints'];
+
+        $searchOutcome = $this->chatRepository->searchAdsByConstraints($keywords, $constraints, $cityId, $marketplaceId, 12);
+        $ads = $searchOutcome['ads'];
+        $exactMatch = (bool) ($searchOutcome['exact_match'] ?? true);
         $marketSummary = $this->chatRepository->getMarketSummary($marketplaceId, $cityId);
 
         if (! $aiEnabled) {
             return [
-                'reply' => $this->buildSmartSearchFallback($message, $ads, $marketSummary),
+                'reply' => $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints),
                 'ads' => $ads,
                 'market_summary' => $marketSummary,
                 'fallback' => true,
             ];
         }
 
-        $contextAds = $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20);
+        $contextAds = $exactMatch && $ads->isNotEmpty()
+            ? $ads
+            : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20);
         $adsContextText = $this->formatAdsContext($contextAds);
         $marketContextText = $this->formatMarketSummaryContext($marketSummary);
+        $matchNote = (! $exactMatch && $hasConstraints)
+            ? "\nتنبيه: لم تتطابق أي وحدة مع كل شروط البحث حرفياً، فاذكر ذلك بوضوح واعرض البدائل المتاحة فقط.\n"
+            : '';
 
         $systemPrompt = "أنت مساعد ذكي ومستشار عقاري في منصة 'إيجاركو' (منصة إيجارات متخصصة في مصر للعقارات والسيارات والفنادق والخدمات).\n"
             ."مهمتك مساعدة المستخدم في العثور على أفضل الإيجارات أو تحليل وضع السوق والأسعار بدقة.\n"
@@ -57,15 +70,16 @@ class ChatService implements ChatServiceInterface
             ."1. تحدث باللغة العربية بأسلوب عملي وواضح ومختصر.\n"
             ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق.\n"
             ."3. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح.\n"
-            ."4. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، واقترح أقرب البدائل إذا لم يوجد تطابق كامل.\n\n"
+            ."4. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
+            .$matchNote."\n"
             ."ملخص السوق الحقيقي من قاعدة البيانات:\n".$marketContextText."\n"
-            ."قائمة أحدث الإعلانات النشطة:\n".$adsContextText;
+            ."قائمة الإعلانات المتاحة حالياً في السياق:\n".$adsContextText;
 
         $reply = $this->callAiProvider($systemPrompt, $message);
         $isFallback = $reply === null;
 
         return [
-            'reply' => $reply ?? $this->buildSmartSearchFallback($message, $ads, $marketSummary),
+            'reply' => $reply ?? $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints),
             'ads' => $ads,
             'market_summary' => $marketSummary,
             'fallback' => $isFallback,
@@ -270,8 +284,13 @@ class ChatService implements ChatServiceInterface
      *
      * @param  array<string, mixed>  $marketSummary
      */
-    private function buildSmartSearchFallback(string $message, Collection $ads, array $marketSummary): string
-    {
+    private function buildSmartSearchFallback(
+        string $message,
+        Collection $ads,
+        array $marketSummary,
+        bool $exactMatch = true,
+        bool $hasConstraints = false
+    ): string {
         $totalAds = (int) ($marketSummary['total_active_ads'] ?? 0);
 
         if ($totalAds === 0 && $ads->isEmpty()) {
@@ -292,7 +311,7 @@ class ChatService implements ChatServiceInterface
             ->map(static fn (array $cat): string => "{$cat['name']} ({$cat['ads_count']})")
             ->implode('، ');
 
-        if ($this->isMarketAnalysisIntent($message)) {
+        if ($this->isMarketAnalysisIntent($message) && ! $hasConstraints) {
             $lines = [
                 "تحليل السوق الحالي على إيجاركو ({$totalAds} إعلان نشط):",
                 "- نطاق الأسعار: يبدأ من {$minPrice} ج.م ويصل إلى {$maxPrice} ج.م بمتوسط {$avgPrice} ج.م.",
@@ -315,6 +334,16 @@ class ChatService implements ChatServiceInterface
 
         $count = $ads->count();
         $firstAd = $ads->first();
+
+        if (! $exactMatch && $hasConstraints) {
+            if ($count > 0 && $firstAd) {
+                $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);
+
+                return "لم نجد وحدات مطابقة لكل شروطك بدقة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق). إليك أقرب {$count} بدائل متاحة حالياً، ومنها \"{$firstAd->title}\" بسعر {$samplePrice} ج.م في {$firstAd->city_name} - {$firstAd->area_name}.";
+            }
+
+            return "لم نجد وحدات مطابقة لكل شروطك بدقة حالياً ضمن {$totalAds} وحدة نشطة. جرّب توسيع الميزانية أو تعديل المحافظة.";
+        }
 
         if ($count > 0 && $firstAd) {
             $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);

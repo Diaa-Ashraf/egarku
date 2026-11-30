@@ -5,10 +5,16 @@ declare(strict_types=1);
 namespace App\Interfaces\Services;
 
 use App\Models\Ad;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface AdServiceInterface
 {
     public function show(int $id, ?int $userId): array;
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    public function getFeaturedAds(array $filters): LengthAwarePaginator;
 
     public function store(array $data, int $userId): array;
 

@@ -954,7 +954,14 @@ export default function VendorDashboardPage() {
                                 {interactions.map((item) => (
                                     <div key={item.id} className="rounded-xl border border-zinc-100 bg-[#F8F9FC] p-3.5 text-sm">
                                         <p className="font-bold">{item.ad_title || 'استفسار'}</p>
-                                        <p className="text-xs text-zinc-600">{item.message || item.contact_type}</p>
+                                        <p className="text-xs text-zinc-600">
+                                            {item.message ||
+                                                ({
+                                                    phone: 'كشف رقم الهاتف',
+                                                    whatsapp: 'تواصل واتساب',
+                                                    inquiry: 'رسالة استفسار',
+                                                }[item.contact_type] || item.contact_type)}
+                                        </p>
                                     </div>
                                 ))}
                             </div>

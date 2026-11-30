@@ -57,8 +57,19 @@ export default function SearchPage() {
         setPage(Number(searchParams.get('page') || 1));
     }, [searchParams]);
 
+    const hasInvalidPriceRange = Boolean(
+        priceMin !== '' && priceMax !== '' && Number(priceMin) > Number(priceMax)
+    );
+
     // Debounced API fetch to avoid flooding backend on keystrokes
     useEffect(() => {
+        if (hasInvalidPriceRange) {
+            setAds([]);
+            setMeta(null);
+            setLoading(false);
+            return undefined;
+        }
+
         let mounted = true;
         const timer = setTimeout(() => {
             setLoading(true);
@@ -222,7 +233,7 @@ export default function SearchPage() {
                             setPage(1);
                         }}
                         placeholder="السعر من"
-                        className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-2 lg:col-span-2"
+                        className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-2 lg:col-span-2"
                     />
                     <input
                         type="number"
@@ -232,7 +243,7 @@ export default function SearchPage() {
                             setPage(1);
                         }}
                         placeholder="السعر إلى"
-                        className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-1 lg:col-span-2"
+                        className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none sm:col-span-1 lg:col-span-2"
                     />
                     <button
                         type="submit"
@@ -251,13 +262,13 @@ export default function SearchPage() {
                             setBedrooms(e.target.value);
                             setPage(1);
                         }}
-                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold"
+                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold"
                     >
                         <option value="">عدد الغرف</option>
                         <option value="1">1 غرفة</option>
                         <option value="2">2 غرف</option>
                         <option value="3">3 غرف</option>
-                        <option value="4">4 غرف</option>
+                        <option value="4">+4 غرف</option>
                     </select>
                     <select
                         value={finishingType}
@@ -265,7 +276,7 @@ export default function SearchPage() {
                             setFinishingType(e.target.value);
                             setPage(1);
                         }}
-                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold"
+                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold"
                     >
                         <option value="">التشطيب</option>
                         <option value="super_lux">سوبر لوكس</option>
@@ -284,7 +295,7 @@ export default function SearchPage() {
                             setMoveInDate(e.target.value);
                             setPage(1);
                         }}
-                        className="h-10 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs"
+                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs"
                     />
                     <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-[#F8F9FC] px-3 py-2 text-xs font-bold">
                         <input
@@ -377,6 +388,12 @@ export default function SearchPage() {
                     </button>
                 </div>
             </form>
+
+            {hasInvalidPriceRange && (
+                <div role="alert" className="mt-4 rounded-2xl border border-amber-200 bg-[#FFF4E5] px-4 py-3 text-xs font-bold text-[#9A3412]">
+                    الحد الأدنى للسعر أكبر من الحد الأقصى، يرجى تعديل النطاق السعري لعرض النتائج.
+                </div>
+            )}
 
             {(detectedCity || suggestedMarketplace) && (
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#19326A]/15 bg-[#EEF2FA] px-4 py-3 text-xs">

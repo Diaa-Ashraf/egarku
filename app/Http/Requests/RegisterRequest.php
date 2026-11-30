@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Enums\AdvertiserRole;
+use App\Rules\ValidPhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -15,11 +16,19 @@ class RegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge(array_filter([
+            'phone' => $this->has('phone') ? ValidPhoneNumber::normalize($this->input('phone')) : null,
+            'whatsapp' => $this->has('whatsapp') ? ValidPhoneNumber::normalize($this->input('whatsapp')) : null,
+        ], static fn (mixed $v): bool => $v !== null));
+    }
+
     public function rules(): array
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
+            'phone' => ['required', 'string', 'max:20', new ValidPhoneNumber, 'unique:users,phone'],
             'email' => ['nullable', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'is_expat' => ['boolean'],
@@ -30,7 +39,7 @@ class RegisterRequest extends FormRequest
             'vendor_type' => ['required_if:is_vendor,true', 'nullable', Rule::in(['individual', 'company'])],
             'advertiser_role' => ['required_if:is_vendor,true', 'nullable', Rule::enum(AdvertiserRole::class)],
             'display_name' => ['required_if:is_vendor,true', 'nullable', 'string', 'max:100'],
-            'whatsapp' => ['nullable', 'string', 'max:20'],
+            'whatsapp' => ['nullable', 'string', 'max:20', new ValidPhoneNumber],
             'company_name' => ['nullable', 'string', 'max:100'],
         ];
     }
@@ -50,6 +59,8 @@ class RegisterRequest extends FormRequest
             'Illuminate\Validation\Rules\Enum' => 'صفة المعلن المختارة غير صالحة',
             'name.required' => 'الاسم مطلوب',
             'phone.required' => 'رقم الموبايل مطلوب',
+            'phone.regex' => 'يرجى إدخال رقم هاتف صحيح (مثال: 01012345678)',
+            'whatsapp.regex' => 'يرجى إدخال رقم واتساب صحيح (مثال: 01012345678)',
             'phone.unique' => 'رقم الموبايل مسجل مسبقاً',
             'email.unique' => 'الإيميل مسجل مسبقاً',
             'password.required' => 'كلمة المرور مطلوبة',

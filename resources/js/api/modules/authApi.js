@@ -9,6 +9,8 @@ export const authApi = {
         return res.data;
     },
     getGoogleAuthUrl: () => apiClient.get('/auth/google/url').then((r) => r.data),
+    forgotPassword: (email) => apiClient.post('/auth/forgot-password', { email }).then((r) => r.data),
+    resetPassword: (payload) => apiClient.post('/auth/reset-password', payload).then((r) => r.data),
     register: async (payload) => {
         const res = await apiClient.post('/auth/register', payload);
         if (res.data?.data?.token) {

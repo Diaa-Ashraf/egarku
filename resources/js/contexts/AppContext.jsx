@@ -14,6 +14,7 @@ export function AppProvider({ children }) {
     const [features, setFeatures] = useState(() => bootstrap?.features || {});
     const [cities, setCities] = useState(() => bootstrap?.cities || []);
     const [siteSettings] = useState(() => bootstrap?.site_settings || {});
+    const [googleOauthEnabled] = useState(() => Boolean(bootstrap?.google_oauth_enabled));
     const [initialHome] = useState(() => bootstrap?.home || null);
     const [ready, setReady] = useState(() => Boolean(bootstrap));
 
@@ -60,6 +61,7 @@ export function AppProvider({ children }) {
                 features,
                 cities,
                 siteSettings,
+                googleOauthEnabled,
                 initialHome,
                 ready,
                 isFeatureLive,

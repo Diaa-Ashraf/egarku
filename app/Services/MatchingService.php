@@ -29,8 +29,8 @@ class MatchingService
         $matched = [];
         $unmatched = [];
 
-        // 1. Budget (25 pts)
-        $score += $this->scoreBudget((float) $ad->price, $profile, $matched, $unmatched);
+        // 1. Budget (25 pts) - normalize ad price unit to profile's unit
+        $score += $this->scoreBudget((float) $ad->price, $ad->price_unit, $profile, $matched, $unmatched);
 
         // 2. Location (25 pts)
         $score += $this->scoreLocation($ad, $profile, $matched, $unmatched);
@@ -294,6 +294,7 @@ class MatchingService
             'preferred_area_ids' => [],
             'budget_min' => null,
             'budget_max' => null,
+            'price_unit' => 'monthly',
             'bedrooms_min' => null,
             'bedrooms_max' => null,
             'property_types' => [],
@@ -419,6 +420,14 @@ class MatchingService
             $criteria['rental_duration_months'] = (int) $m[1];
         } elseif (str_contains($normalized, 'سنه') || str_contains($normalized, 'سنوي')) {
             $criteria['rental_duration_months'] = 12;
+        }
+
+        if (str_contains($normalized, 'يومي') || str_contains($normalized, 'في اليوم') || str_contains($normalized, 'باليوم')) {
+            $criteria['price_unit'] = 'daily';
+        } elseif (str_contains($normalized, 'اسبوعي') || str_contains($normalized, 'في الاسبوع') || str_contains($normalized, 'بالاسبوع')) {
+            $criteria['price_unit'] = 'weekly';
+        } elseif (str_contains($normalized, 'سنوي') || str_contains($normalized, 'في السنه') || str_contains($normalized, 'بالسنه')) {
+            $criteria['price_unit'] = 'yearly';
         }
 
         return [
@@ -665,8 +674,13 @@ class MatchingService
      * @param  array<int, string>  $matched
      * @param  array<int, string>  $unmatched
      */
-    private function scoreBudget(float $price, TenantMatchProfile $profile, array &$matched, array &$unmatched): int
-    {
+    private function scoreBudget(
+        float $price,
+        ?string $adPriceUnit,
+        TenantMatchProfile $profile,
+        array &$matched,
+        array &$unmatched
+    ): int {
         $min = $profile->budget_min !== null ? (float) $profile->budget_min : null;
         $max = $profile->budget_max !== null ? (float) $profile->budget_max : null;
 
@@ -674,8 +688,10 @@ class MatchingService
             return 25;
         }
 
-        $aboveMin = $min === null || $price >= $min;
-        $belowMax = $max === null || $price <= $max;
+        $normalizedPrice = $this->normalizePriceToUnit($price, $adPriceUnit, $profile->price_unit ?? 'monthly');
+
+        $aboveMin = $min === null || $normalizedPrice >= $min;
+        $belowMax = $max === null || $normalizedPrice <= $max;
 
         if ($aboveMin && $belowMax) {
             $matched[] = 'مطابق للميزانية';
@@ -683,8 +699,8 @@ class MatchingService
             return 25;
         }
 
-        $bound = $price < ($min ?? 0) ? (float) $min : (float) $max;
-        $diffRatio = $bound > 0 ? abs($price - $bound) / $bound : 1.0;
+        $bound = $normalizedPrice < ($min ?? 0) ? (float) $min : (float) $max;
+        $diffRatio = $bound > 0 ? abs($normalizedPrice - $bound) / $bound : 1.0;
 
         if ($diffRatio <= 0.15) {
             $matched[] = 'قريب من ميزانيتك';
@@ -692,13 +708,37 @@ class MatchingService
             return 15;
         }
 
+        $unmatched[] = 'خارج نطاق الميزانية';
+
         if ($diffRatio <= 0.30) {
             return 6;
         }
 
-        $unmatched[] = 'خارج نطاق الميزانية';
-
         return 0;
+    }
+
+    private function normalizePriceToUnit(float $price, ?string $fromUnit, ?string $toUnit): float
+    {
+        $from = $fromUnit ?: 'monthly';
+        $to = $toUnit ?: 'monthly';
+
+        if ($from === $to) {
+            return $price;
+        }
+
+        $monthly = match ($from) {
+            'daily' => $price * 30.0,
+            'weekly' => $price * 4.0,
+            'yearly' => $price / 12.0,
+            default => $price,
+        };
+
+        return match ($to) {
+            'daily' => $monthly / 30.0,
+            'weekly' => $monthly / 4.0,
+            'yearly' => $monthly * 12.0,
+            default => $monthly,
+        };
     }
 
     /**

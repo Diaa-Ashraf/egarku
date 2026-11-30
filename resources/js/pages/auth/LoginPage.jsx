@@ -2,18 +2,26 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { Eye, EyeOff, KeyRound, Lock, LogIn, Mail } from 'lucide-react';
+import { authApi } from '../../api/modules/authApi';
+import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import GoogleLoginButton from '../../components/auth/GoogleLoginButton';
 
 export default function LoginPage() {
     const navigate = useNavigate();
     const { login } = useAuth();
+    const { googleOauthEnabled } = useAppConfig();
     const reduceMotion = useReducedMotion();
     const [loginValue, setLoginValue] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    const [forgotOpen, setForgotOpen] = useState(false);
+    const [forgotEmail, setForgotEmail] = useState('');
+    const [forgotLoading, setForgotLoading] = useState(false);
+    const [forgotFeedback, setForgotFeedback] = useState({ type: '', text: '' });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -29,6 +37,36 @@ export default function LoginPage() {
             setError(firstErr || err?.response?.data?.message || 'بيانات الدخول غير صحيحة.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleForgotPassword = async (e) => {
+        e.preventDefault();
+        setForgotFeedback({ type: '', text: '' });
+        if (!forgotEmail.trim()) {
+            setForgotFeedback({ type: 'error', text: 'يرجى إدخال البريد الإلكتروني.' });
+            return;
+        }
+        setForgotLoading(true);
+        try {
+            const res = await authApi.forgotPassword(forgotEmail.trim());
+            setForgotFeedback({
+                type: 'success',
+                text:
+                    res?.message ||
+                    'إذا كان البريد الإلكتروني مسجلاً لدينا، تم إرسال رابط استعادة كلمة المرور إليه.',
+            });
+            setForgotEmail('');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setForgotFeedback({
+                type: 'error',
+                text: firstErr || err?.response?.data?.message || 'تعذر إرسال طلب استعادة كلمة المرور.',
+            });
+        } finally {
+            setForgotLoading(false);
         }
     };
 
@@ -49,20 +87,24 @@ export default function LoginPage() {
                 </div>
 
                 {error && (
-                    <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
+                    <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
                         {error}
                     </div>
                 )}
 
                 <div className="space-y-4">
-                    <GoogleLoginButton label="تسجيل الدخول بواسطة Google" onError={setError} />
+                    {googleOauthEnabled && (
+                        <>
+                            <GoogleLoginButton label="تسجيل الدخول بواسطة Google" onError={setError} />
 
-                    <div className="relative flex items-center justify-center py-1">
-                        <div className="w-full border-t border-zinc-200" />
-                        <span className="absolute bg-white px-3 text-[11px] font-bold text-zinc-400">
-                            أو عبر البريد الإلكتروني أو الهاتف
-                        </span>
-                    </div>
+                            <div className="relative flex items-center justify-center py-1">
+                                <div className="w-full border-t border-zinc-200" />
+                                <span className="absolute bg-white px-3 text-[11px] font-bold text-zinc-400">
+                                    أو عبر البريد الإلكتروني أو الهاتف
+                                </span>
+                            </div>
+                        </>
+                    )}
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
@@ -83,7 +125,19 @@ export default function LoginPage() {
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-xs font-bold text-zinc-700">كلمة المرور</label>
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                                <label className="block text-xs font-bold text-zinc-700">كلمة المرور</label>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setForgotOpen((v) => !v);
+                                        setForgotFeedback({ type: '', text: '' });
+                                    }}
+                                    className="inline-flex min-h-[36px] items-center py-1 text-xs font-bold text-[#C9731C] hover:underline"
+                                >
+                                    نسيت كلمة المرور؟
+                                </button>
+                            </div>
                             <div className="relative">
                                 <Lock className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
                                 <input
@@ -114,6 +168,42 @@ export default function LoginPage() {
                             <span>{loading ? 'جاري الدخول...' : 'دخول'}</span>
                         </button>
                     </form>
+
+                    {forgotOpen && (
+                        <form
+                            onSubmit={handleForgotPassword}
+                            className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4"
+                        >
+                            <p className="text-xs font-extrabold text-[#18181B]">استعادة كلمة المرور</p>
+                            {forgotFeedback.text && (
+                                <div
+                                    role={forgotFeedback.type === 'error' ? 'alert' : 'status'}
+                                    className={`rounded-xl px-3 py-2 text-xs font-bold ${
+                                        forgotFeedback.type === 'error'
+                                            ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                                            : 'border border-emerald-200 bg-emerald-50 text-[#0F766E]'
+                                    }`}
+                                >
+                                    {forgotFeedback.text}
+                                </div>
+                            )}
+                            <input
+                                type="email"
+                                required
+                                value={forgotEmail}
+                                onChange={(e) => setForgotEmail(e.target.value)}
+                                placeholder="أدخل البريد الإلكتروني المسجل..."
+                                className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs outline-none focus:border-[#E68A2E]"
+                            />
+                            <button
+                                type="submit"
+                                disabled={forgotLoading}
+                                className="min-h-[40px] w-full rounded-xl bg-[#E68A2E] px-4 text-xs font-bold text-white transition hover:bg-[#C9731C] disabled:opacity-60"
+                            >
+                                {forgotLoading ? 'جاري الإرسال...' : 'إرسال رابط الاستعادة'}
+                            </button>
+                        </form>
+                    )}
                 </div>
 
                 <p className="mt-5 text-center text-xs text-zinc-500">

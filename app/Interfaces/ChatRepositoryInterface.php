@@ -19,6 +19,15 @@ interface ChatRepositoryInterface
     public function searchAdsByKeywords(array $keywords, ?int $cityId, ?int $marketplaceId, int $limit = 12): Collection;
 
     /**
+     * Search active ads applying structured parsed constraints before falling back to top listings.
+     *
+     * @param  array<int, string>  $keywords
+     * @param  array<string, mixed>  $constraints
+     * @return array{ads: Collection, exact_match: bool}
+     */
+    public function searchAdsByConstraints(array $keywords, array $constraints, ?int $cityId, ?int $marketplaceId, int $limit = 12): array;
+
+    /**
      * Fetch cached market statistics summary for AI & fallback analysis.
      *
      * @return array{

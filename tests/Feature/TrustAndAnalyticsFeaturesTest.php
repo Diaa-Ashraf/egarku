@@ -13,20 +13,25 @@ use App\Models\Area;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\ContactLog;
+use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\RoomListing;
 use App\Models\Setting;
+use App\Models\TenantMatchProfile;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
+use App\Services\MatchingService;
 use App\Services\VerificationService;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
@@ -546,5 +551,169 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $vendorReply = (string) $vendorResp->json('data.reply');
         $this->assertStringContainsString('ملخص أداء إعلاناتك الفعلي', $vendorReply);
         $this->assertStringContainsString('80 مشاهدة', $vendorReply);
+    }
+
+    public function test_qa_audit_price_normalization_bedrooms_phone_validation_ai_constraints_and_forgot_password(): void
+    {
+        [$vendorUser, $clientUser, , $city, $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $dailyChalet = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شاليه يومي بالساحل',
+            'description' => 'شاليه مميز بإطلالة بحرية وتجهيز كامل للإيجار اليومي.',
+            'price' => 3800,
+            'price_unit' => 'daily',
+            'property_type' => 'chalet',
+            'bedrooms_count' => 2,
+            'is_featured' => true,
+            'status' => 'active',
+        ]);
+
+        $monthlyApartment = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة شهرية مناسبة للميزانية',
+            'description' => 'شقة نظيفة غرفتين في موقع حيوي قريب من كل الخدمات.',
+            'price' => 7000,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'bedrooms_count' => 2,
+            'is_featured' => true,
+            'status' => 'active',
+        ]);
+
+        $fiveBedroomVilla = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'فيلا فاخرة 5 غرف',
+            'description' => 'فيلا مستقلة 5 غرف بحديقة خاصة وحمام سباحة.',
+            'price' => 85000,
+            'price_unit' => 'monthly',
+            'property_type' => 'villa',
+            'bedrooms_count' => 5,
+            'status' => 'active',
+        ]);
+
+        // 1. MatchingService normalizes daily (3800*30 = 114000) vs monthly (12000 budget)
+        $profile = TenantMatchProfile::create([
+            'user_id' => $clientUser->id,
+            'title' => 'ميزانية 12 ألف شهرياً',
+            'marketplace_id' => $marketplace->id,
+            'city_id' => $city->id,
+            'budget_max' => 12000,
+            'price_unit' => 'monthly',
+            'is_active' => true,
+        ]);
+
+        $matchingService = app(MatchingService::class);
+        $dailyEval = $matchingService->scoreAdAgainstProfile($dailyChalet, $profile);
+        $monthlyEval = $matchingService->scoreAdAgainstProfile($monthlyApartment, $profile);
+
+        $this->assertContains('خارج نطاق الميزانية', $dailyEval['unmatched_reasons']);
+        $this->assertNotContains('مطابق للميزانية', $dailyEval['matched_reasons']);
+        $this->assertContains('مطابق للميزانية', $monthlyEval['matched_reasons']);
+
+        // 2. Normalized price_asc sort puts 7000/month before 3800/day, and bedrooms=4 includes 5-bedroom villas
+        $sortedResp = $this->getJson("/api/marketplace/{$marketplace->slug}/ads?sort=price_asc");
+        $sortedResp->assertOk();
+        $sortedIds = collect($sortedResp->json('data'))->pluck('id')->all();
+        $this->assertSame($monthlyApartment->id, $sortedIds[0]);
+        $this->assertContains($dailyChalet->id, $sortedIds);
+        $this->assertTrue(array_search($monthlyApartment->id, $sortedIds, true) < array_search($dailyChalet->id, $sortedIds, true));
+
+        $featuredResp = $this->getJson('/api/featured-ads?sort=price_asc');
+        $featuredResp->assertOk();
+        $featuredIds = collect($featuredResp->json('data'))->pluck('id')->all();
+        $this->assertTrue(
+            array_search($monthlyApartment->id, $featuredIds, true) < array_search($dailyChalet->id, $featuredIds, true)
+        );
+
+        $bedroomsResp = $this->getJson('/api/search?bedrooms=4');
+        $bedroomsResp->assertOk();
+        $bedroomIds = collect($bedroomsResp->json('data.ads'))->pluck('id')->all();
+        $this->assertContains($fiveBedroomVilla->id, $bedroomIds);
+
+        // 3. Phone validation rejects fake "123" on Register, Waitlist & Vendor update, and forgot+reset password work end-to-end
+        $this->postJson('/api/auth/register', [
+            'name' => 'Test Fake Phone',
+            'phone' => '123',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'is_vendor' => false,
+        ])->assertStatus(422)->assertJsonValidationErrors(['phone']);
+
+        FeatureFlag::firstOrCreate(
+            ['key' => 'guaranteed_rent'],
+            ['phase' => 2, 'status' => 'waitlist', 'name_ar' => 'تأجير مضمون', 'description_ar' => 'وصف']
+        );
+
+        $this->postJson('/api/waitlist', [
+            'feature_key' => 'guaranteed_rent',
+            'name' => 'عميل تجربة',
+            'phone' => '123',
+            'role_type' => 'tenant',
+        ])->assertStatus(422)->assertJsonValidationErrors(['phone']);
+
+        Sanctum::actingAs($vendorUser);
+        $this->putJson('/api/vendor/profile', [
+            'display_name' => 'مكتب تجربة',
+            'whatsapp' => '123',
+            'work_phone' => '123',
+        ])->assertStatus(422)->assertJsonValidationErrors(['whatsapp', 'work_phone']);
+
+        Notification::fake();
+        $this->postJson('/api/auth/forgot-password', [
+            'email' => $clientUser->email,
+        ])->assertOk()->assertJsonPath('status', true);
+
+        $resetToken = null;
+        Notification::assertSentTo($clientUser, ResetPassword::class, function (ResetPassword $notification) use (&$resetToken) {
+            $resetToken = $notification->token;
+
+            return true;
+        });
+
+        $this->assertNotNull($resetToken);
+
+        $this->postJson('/api/auth/reset-password', [
+            'token' => $resetToken,
+            'email' => $clientUser->email,
+            'password' => 'newPassword123',
+            'password_confirmation' => 'newPassword123',
+        ])->assertOk()->assertJsonPath('status', true);
+
+        $this->assertTrue(Hash::check('newPassword123', (string) $clientUser->fresh()->password));
+
+        // 4. AI assistant constrained search respects property type, budget/city/bedrooms and discloses non-exact fallback
+        Setting::set('ai_enabled', false, 'ai');
+        $constrainedOk = $this->postJson('/api/chat', [
+            'message' => 'عايز شقة غرفتين في القاهرة بحد اقصى 15000',
+        ]);
+        $constrainedOk->assertOk()
+            ->assertJsonPath('data.ads.0.id', $monthlyApartment->id);
+
+        $unmatchedSearch = $this->postJson('/api/chat', [
+            'message' => 'عايز فيلا 4 غرف في القاهرة بحد اقصى 5000',
+        ]);
+        $unmatchedSearch->assertOk();
+        $this->assertStringContainsString('لم نجد وحدات مطابقة لكل شروطك بدقة', (string) $unmatchedSearch->json('data.reply'));
+        $this->assertGreaterThan(0, count($unmatchedSearch->json('data.ads') ?? []));
+
+        City::create(['name' => 'الإسكندرية', 'country' => 'EG']);
+        $emptyCitySearch = $this->postJson('/api/chat', [
+            'message' => 'عايز شقة في الإسكندرية',
+        ]);
+        $emptyCitySearch->assertOk()
+            ->assertJsonCount(0, 'data.ads');
     }
 }

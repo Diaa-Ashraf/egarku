@@ -29,6 +29,7 @@ class SpaBootstrapService
             'features' => $this->featureFlagService->allPublic(),
             'cities' => $this->locationRepository->getAllCities(),
             'site_settings' => $this->homeRepository->getSiteSettings(),
+            'google_oauth_enabled' => filled(config('services.google.client_id')) && filled(config('services.google.client_secret')),
             'home' => $includeHome ? $this->homeService->getHomeData(null) : null,
         ];
     }

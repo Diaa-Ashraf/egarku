@@ -16,7 +16,7 @@ export default function VendorProfilePage() {
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [logoError, setLogoError] = useState(false);
-    const [revRating, setRevRating] = useState(5);
+    const [revRating, setRevRating] = useState(0);
     const [revComment, setRevComment] = useState('');
     const [revSubmitting, setRevSubmitting] = useState(false);
     const [revMsg, setRevMsg] = useState('');
@@ -26,6 +26,12 @@ export default function VendorProfilePage() {
         e.preventDefault();
         setRevMsg('');
         setRevError('');
+
+        if (revRating < 1 || revRating > 5) {
+            setRevError('يرجى اختيار عدد النجوم للتقييم (من 1 إلى 5 نجوم).');
+            return;
+        }
+
         setRevSubmitting(true);
         try {
             const res = await publicApi.submitVendorReview(id, {
@@ -33,6 +39,7 @@ export default function VendorProfilePage() {
                 comment: revComment.trim(),
             });
             setRevMsg(res?.message || 'تم إضافة تقييمك الموثّق بنجاح.');
+            setRevRating(0);
             setRevComment('');
             const updated = await publicApi.getVendor(id, { page });
             if (updated?.data) setData(updated.data);
@@ -126,7 +133,7 @@ export default function VendorProfilePage() {
                                 <span>{(vendor.display_name || 'م')[0]}</span>
                             )}
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                                 <h1 className="text-2xl font-extrabold text-[#18181B]">
                                     {vendor.display_name || vendor.company_name || 'ملف المعلن'}

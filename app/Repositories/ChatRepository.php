@@ -4,15 +4,97 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Enums\AvailabilityStatus;
 use App\Helpers\StorageUrlHelper;
 use App\Interfaces\ChatRepositoryInterface;
 use App\Support\CacheVersion;
+use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class ChatRepository implements ChatRepositoryInterface
 {
+    /**
+     * Normalize and filter parsed constraints into active criteria and effective city ID.
+     *
+     * @param  array<string, mixed>  $constraints
+     * @return array{effective_city_id: ?int, applied: array<string, mixed>, has_constraints: bool}
+     */
+    public static function normalizeConstraints(array $constraints, ?int $cityId): array
+    {
+        $effectiveCityId = $cityId ?: (! empty($constraints['city_id']) ? (int) $constraints['city_id'] : null);
+        $applied = [];
+
+        if ($effectiveCityId !== null) {
+            $applied['city_id'] = $effectiveCityId;
+        }
+
+        if (! empty($constraints['preferred_area_ids']) && is_array($constraints['preferred_area_ids'])) {
+            $areaIds = array_values(array_unique(array_filter(array_map('intval', $constraints['preferred_area_ids']))));
+            sort($areaIds);
+            if ($areaIds !== []) {
+                $applied['preferred_area_ids'] = $areaIds;
+            }
+        }
+
+        if (isset($constraints['budget_min']) && is_numeric($constraints['budget_min'])) {
+            $applied['budget_min'] = (float) $constraints['budget_min'];
+        }
+
+        if (isset($constraints['budget_max']) && is_numeric($constraints['budget_max'])) {
+            $applied['budget_max'] = (float) $constraints['budget_max'];
+        }
+
+        if ((isset($applied['budget_min']) || isset($applied['budget_max'])) && ! empty($constraints['price_unit'])) {
+            $applied['price_unit'] = (string) $constraints['price_unit'];
+        }
+
+        if (isset($constraints['bedrooms_min']) && is_numeric($constraints['bedrooms_min'])) {
+            $applied['bedrooms_min'] = (int) $constraints['bedrooms_min'];
+        }
+
+        if (isset($constraints['bedrooms_max']) && is_numeric($constraints['bedrooms_max'])) {
+            $applied['bedrooms_max'] = (int) $constraints['bedrooms_max'];
+        }
+
+        if (array_key_exists('is_furnished', $constraints) && $constraints['is_furnished'] !== null) {
+            $applied['is_furnished'] = (bool) $constraints['is_furnished'];
+        }
+
+        if (! empty($constraints['property_types']) && is_array($constraints['property_types'])) {
+            $types = array_values(array_unique(array_map('strval', $constraints['property_types'])));
+            sort($types);
+            if ($types !== []) {
+                $applied['property_types'] = $types;
+            }
+        }
+
+        if (! empty($constraints['finishing_types']) && is_array($constraints['finishing_types'])) {
+            $finishing = array_values(array_unique(array_map('strval', $constraints['finishing_types'])));
+            sort($finishing);
+            if ($finishing !== []) {
+                $applied['finishing_types'] = $finishing;
+            }
+        }
+
+        if (isset($constraints['rental_duration_months']) && is_numeric($constraints['rental_duration_months'])) {
+            $applied['rental_duration_months'] = (int) $constraints['rental_duration_months'];
+        }
+
+        foreach (['pets_required', 'parking_required', 'is_for_students', 'is_for_expats', 'direct_owner_only'] as $flag) {
+            if (! empty($constraints[$flag])) {
+                $applied[$flag] = true;
+            }
+        }
+
+        return [
+            'effective_city_id' => $effectiveCityId,
+            'applied' => $applied,
+            'has_constraints' => $applied !== [],
+        ];
+    }
+
     /**
      * Fetch latest active ads for AI prompt context (cached per scope).
      */
@@ -100,6 +182,144 @@ class ChatRepository implements ChatRepositoryInterface
         }
 
         return $results;
+    }
+
+    /**
+     * Search active ads using normalized structured constraints with cached fallback on 0 matches.
+     *
+     * @param  array<int, string>  $keywords
+     * @param  array<string, mixed>  $constraints
+     * @return array{ads: Collection, exact_match: bool}
+     */
+    public function searchAdsByConstraints(array $keywords, array $constraints, ?int $cityId, ?int $marketplaceId, int $limit = 12): array
+    {
+        $limit = max(1, min(50, $limit));
+        $normalized = self::normalizeConstraints($constraints, $cityId);
+        $effectiveCityId = $normalized['effective_city_id'];
+        $applied = $normalized['applied'];
+        $hasConstraints = $normalized['has_constraints'];
+
+        $usableKeywords = array_values(array_unique(array_filter(
+            $keywords,
+            static fn (mixed $word): bool => is_string($word) && mb_strlen($word) >= 2
+        )));
+        sort($usableKeywords);
+
+        $results = CacheVersion::remember(
+            'ads',
+            'chat_constrained_search',
+            [
+                'keywords' => $hasConstraints ? [] : $usableKeywords,
+                'applied' => $applied,
+                'city_id' => $effectiveCityId,
+                'marketplace_id' => $marketplaceId,
+                'limit' => $limit,
+            ],
+            300,
+            function () use ($applied, $usableKeywords, $hasConstraints, $effectiveCityId, $marketplaceId, $limit): Collection {
+                $query = $this->activeAdsCardQuery($marketplaceId, $effectiveCityId);
+                $monthlyPriceSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
+                $budgetUnit = (string) ($applied['price_unit'] ?? 'monthly');
+
+                if (! empty($applied['preferred_area_ids'])) {
+                    $query->whereIn('ads.area_id', $applied['preferred_area_ids']);
+                }
+
+                if (isset($applied['budget_min'])) {
+                    $minMonthly = $this->toMonthlyAmount((float) $applied['budget_min'], $budgetUnit);
+                    $query->whereRaw("({$monthlyPriceSql}) >= (? + 0.0)", [$minMonthly]);
+                }
+
+                if (isset($applied['budget_max'])) {
+                    $maxMonthly = $this->toMonthlyAmount((float) $applied['budget_max'], $budgetUnit);
+                    $query->whereRaw("({$monthlyPriceSql}) <= (? + 0.0)", [$maxMonthly]);
+                }
+
+                if (isset($applied['bedrooms_min'])) {
+                    $query->where('ads.bedrooms_count', '>=', (int) $applied['bedrooms_min']);
+                }
+
+                if (isset($applied['bedrooms_max'])) {
+                    $query->where('ads.bedrooms_count', '<=', (int) $applied['bedrooms_max']);
+                }
+
+                if (array_key_exists('is_furnished', $applied)) {
+                    $query->where('ads.is_furnished', (bool) $applied['is_furnished']);
+                }
+
+                if (! empty($applied['property_types'])) {
+                    $query->whereIn('ads.property_type', $applied['property_types']);
+                }
+
+                if (! empty($applied['finishing_types'])) {
+                    $query->whereIn('ads.finishing_type', $applied['finishing_types']);
+                }
+
+                if (isset($applied['rental_duration_months'])) {
+                    $months = (int) $applied['rental_duration_months'];
+                    $query->where(static function (Builder $q) use ($months): void {
+                        $q->whereNull('ads.min_rental_months')
+                            ->orWhere('ads.min_rental_months', '<=', $months);
+                    });
+                }
+
+                if (! empty($applied['pets_required'])) {
+                    $query->where('ads.pets_allowed', true);
+                }
+
+                if (! empty($applied['parking_required'])) {
+                    $query->where('ads.has_parking', true);
+                }
+
+                if (! empty($applied['is_for_students'])) {
+                    $query->where('ads.is_for_students', true);
+                }
+
+                if (! empty($applied['is_for_expats'])) {
+                    $query->where('ads.is_for_expats', true);
+                }
+
+                if (! empty($applied['direct_owner_only'])) {
+                    $query->where(static function (Builder $q): void {
+                        $q->where('ads.ownership_verified', true)
+                            ->orWhere('vendor_profiles.is_direct_owner_verified', true);
+                    });
+                }
+
+                if (! $hasConstraints && ! empty($usableKeywords)) {
+                    $query->where(function ($q) use ($usableKeywords): void {
+                        foreach ($usableKeywords as $word) {
+                            $escaped = addcslashes($word, '\\%_');
+                            $q->orWhere('ads.title', 'LIKE', "%{$escaped}%")
+                                ->orWhere('ads.description', 'LIKE', "%{$escaped}%")
+                                ->orWhere('categories.name', 'LIKE', "%{$escaped}%")
+                                ->orWhere('areas.name', 'LIKE', "%{$escaped}%");
+                        }
+                    });
+                }
+
+                $rows = $query->orderByDesc('ads.is_featured')
+                    ->orderByDesc('ads.created_at')
+                    ->limit($limit)
+                    ->get();
+
+                StorageUrlHelper::transformCollection($rows, 'main_image');
+
+                return $rows;
+            }
+        );
+
+        if ($results->isEmpty()) {
+            return [
+                'ads' => $this->cachedFallbackAds($marketplaceId, $effectiveCityId, $limit),
+                'exact_match' => false,
+            ];
+        }
+
+        return [
+            'ads' => $results,
+            'exact_match' => true,
+        ];
     }
 
     /**
@@ -253,6 +473,7 @@ class ChatRepository implements ChatRepositoryInterface
     private function activeAdsCardQuery(?int $marketplaceId, ?int $cityId): Builder
     {
         return $this->baseActiveAdsQuery($marketplaceId, $cityId)
+            ->leftJoin('vendor_profiles', 'ads.vendor_profile_id', '=', 'vendor_profiles.id')
             ->leftJoin('ad_images', function ($join): void {
                 $join->on('ad_images.ad_id', '=', 'ads.id')
                     ->where('ad_images.is_main', true);
@@ -280,6 +501,10 @@ class ChatRepository implements ChatRepositoryInterface
             ->join('marketplaces', 'ads.marketplace_id', '=', 'marketplaces.id')
             ->join('categories', 'ads.category_id', '=', 'categories.id')
             ->where('ads.status', 'active')
+            ->where(static function (Builder $q): void {
+                $q->where('ads.availability_status', AvailabilityStatus::Available->value)
+                    ->orWhereNull('ads.availability_status');
+            })
             ->whereNull('ads.deleted_at');
 
         if ($marketplaceId) {
@@ -291,5 +516,15 @@ class ChatRepository implements ChatRepositoryInterface
         }
 
         return $query;
+    }
+
+    private function toMonthlyAmount(float $amount, string $unit): float
+    {
+        return match ($unit) {
+            'daily' => $amount * 30.0,
+            'weekly' => $amount * 4.0,
+            'yearly' => $amount / 12.0,
+            default => $amount,
+        };
     }
 }

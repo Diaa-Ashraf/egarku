@@ -39,6 +39,8 @@ Route::post('/waitlist', [FeatureConfigController::class, 'joinWaitlist']);
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthUserController::class, 'register']);
     Route::post('/login', [AuthUserController::class, 'login']);
+    Route::post('/forgot-password', [AuthUserController::class, 'forgotPassword'])->middleware('throttle:5,1');
+    Route::post('/reset-password', [AuthUserController::class, 'resetPassword'])->middleware('throttle:5,1');
 
     // Google OAuth
     Route::get('/google/url', [GoogleAuthController::class, 'getAuthUrl']);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BedDouble, CheckCircle2, CreditCard, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
@@ -20,13 +21,14 @@ const APP_STATUS_LABELS = {
 };
 
 export default function RoomsPage() {
-    const { user } = useAuth();
+    const { user, isVendor } = useAuth();
     const reduceMotion = useReducedMotion();
     const [view, setView] = useState('browse');
     const [rooms, setRooms] = useState([]);
     const [myApps, setMyApps] = useState([]);
     const [loading, setLoading] = useState(true);
     const [appsLoading, setAppsLoading] = useState(false);
+    const [applying, setApplying] = useState(false);
     const [selectedRoom, setSelectedRoom] = useState(null);
     const [applyForm, setApplyForm] = useState({
         move_in_date: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
@@ -37,9 +39,9 @@ export default function RoomsPage() {
         gender: 'male',
         message: '',
     });
-    const [feedback, setFeedback] = useState('');
+    const [feedback, setFeedback] = useState({ type: '', text: '' });
 
-    useEffect(() => {
+    const fetchRooms = useCallback(() => {
         setLoading(true);
         featuresApi
             .getRooms()
@@ -47,6 +49,10 @@ export default function RoomsPage() {
             .catch(() => setRooms([]))
             .finally(() => setLoading(false));
     }, []);
+
+    useEffect(() => {
+        fetchRooms();
+    }, [fetchRooms]);
 
     const loadMyApplications = useCallback(async () => {
         if (!user) return;
@@ -78,27 +84,38 @@ export default function RoomsPage() {
 
     const handleApply = async (e) => {
         e.preventDefault();
-        if (!user || !selectedRoom) return;
+        if (!user || !selectedRoom || applying) return;
+        setApplying(true);
+        setFeedback({ type: '', text: '' });
         try {
             const res = await featuresApi.applyToRoom(selectedRoom.id, applyForm);
-            setFeedback(`تم إرسال طلبك بنجاح! نسبة التوافق: ${res?.data?.compatibility_score ?? 100}%`);
+            setFeedback({
+                type: 'success',
+                text: `تم إرسال طلبك بنجاح! نسبة التوافق: ${res?.data?.compatibility_score ?? 100}%`,
+            });
             setSelectedRoom(null);
             if (view === 'my_applications') loadMyApplications();
         } catch (err) {
-            setFeedback(err?.response?.data?.message || 'تعذر إرسال الطلب.');
+            setFeedback({
+                type: 'error',
+                text: err?.response?.data?.message || 'تعذر إرسال الطلب.',
+            });
+        } finally {
+            setApplying(false);
         }
     };
 
     const handlePayRoomPayment = async (paymentId) => {
+        setFeedback({ type: '', text: '' });
         try {
             const res = await featuresApi.payRoomPayment(paymentId, 'paymob');
             const paymentUrl = res?.data?.payment_url || res?.data?.checkout_url || res?.data?.checkout?.checkout_url;
             if (paymentUrl) {
                 window.open(paymentUrl, '_blank', 'noopener');
             }
-            setFeedback(res?.message || 'تم إنشاء طلب سداد الدفعة بنجاح.');
+            setFeedback({ type: 'success', text: res?.message || 'تم إنشاء طلب سداد الدفعة بنجاح.' });
         } catch (err) {
-            setFeedback(err?.response?.data?.message || 'تعذر بدء سداد الدفعة.');
+            setFeedback({ type: 'error', text: err?.response?.data?.message || 'تعذر بدء سداد الدفعة.' });
         }
     };
 
@@ -118,7 +135,10 @@ export default function RoomsPage() {
                     <div className="mt-4 flex flex-wrap gap-2">
                         <button
                             type="button"
-                            onClick={() => setView('browse')}
+                            onClick={() => {
+                                setView('browse');
+                                fetchRooms();
+                            }}
                             className={`h-10 rounded-xl px-4 text-xs font-bold transition ${
                                 view === 'browse' ? 'bg-white text-[#19326A]' : 'bg-white/15 text-white hover:bg-white/25'
                             }`}
@@ -138,10 +158,18 @@ export default function RoomsPage() {
                 )}
             </div>
 
-            {feedback && (
-                <div role="status" aria-live="polite" className="mt-4 flex items-center gap-2 rounded-xl bg-[#EEF2FA] px-4 py-3 text-sm font-bold text-[#19326A]">
+            {feedback.text && (
+                <div
+                    role={feedback.type === 'error' ? 'alert' : 'status'}
+                    aria-live="polite"
+                    className={`mt-4 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${
+                        feedback.type === 'error'
+                            ? 'border border-rose-200 bg-rose-50 text-rose-700'
+                            : 'bg-[#EEF2FA] text-[#19326A]'
+                    }`}
+                >
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{feedback}</span>
+                    <span>{feedback.text}</span>
                 </div>
             )}
 
@@ -154,49 +182,79 @@ export default function RoomsPage() {
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 >
                     {view === 'browse' ? (
-                        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                            {loading
-                                ? Array.from({ length: 6 }).map((_, i) => <SkeletonCard key={i} />)
-                                : rooms.map((room) => (
-                                      <div key={room.id} className="flex flex-col rounded-2xl border border-[#E5E7EB] bg-white p-5">
-                                          <div className="flex items-start justify-between gap-2">
-                                              <h3 className="text-base font-extrabold text-[#18181B]">
-                                                  {room.ad?.title || 'غرفة للإيجار'}
-                                              </h3>
-                                              <span className="shrink-0 rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
-                                                  {ROOM_TYPE_LABELS[room.room_type] || room.room_type}
-                                              </span>
-                                          </div>
-                                          <p className="mt-2 text-xl font-extrabold text-[#19326A] tabular-nums">
-                                              {Number(room.monthly_rent || 0).toLocaleString('ar-EG')}{' '}
-                                              <span className="text-xs font-semibold text-zinc-500">ج.م / شهر</span>
-                                          </p>
-                                          <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-600">
-                                              <span className="inline-flex items-center gap-1">
-                                                  <BedDouble className="h-3.5 w-3.5 text-[#E68A2E]" />
-                                                  {room.bed_count} سرير
-                                              </span>
-                                              <span className="inline-flex items-center gap-1">
-                                                  <Users className="h-3.5 w-3.5 text-[#E68A2E]" />
-                                                  أقل مدة {room.min_stay_months} شهر
-                                              </span>
-                                              {room.ad?.area?.name && (
-                                                  <span className="inline-flex items-center gap-1">
-                                                      <MapPin className="h-3.5 w-3.5 text-[#E68A2E]" />
-                                                      {room.ad.area.name}
-                                                  </span>
-                                              )}
-                                          </div>
-                                          <button
-                                              type="button"
-                                              onClick={() => setSelectedRoom(room)}
-                                              className="mt-5 h-10 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550]"
-                                          >
-                                              تقديم طلب سكن
-                                          </button>
-                                      </div>
-                                  ))}
-                        </div>
+                        loading ? (
+                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                {Array.from({ length: 6 }).map((_, i) => (
+                                    <SkeletonCard key={i} />
+                                ))}
+                            </div>
+                        ) : rooms.length === 0 ? (
+                            <div className="mt-6 rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-10 text-center">
+                                <BedDouble className="mx-auto h-10 w-10 text-[#E68A2E]" />
+                                <h2 className="mt-3 text-lg font-extrabold text-[#18181B]">لا توجد غرف متاحة حالياً</h2>
+                                <p className="mt-1 text-xs text-zinc-500">
+                                    يمكنك تصفح باقي الوحدات في البحث الشامل، أو إضافة غرفة جديدة إذا كنت معلناً.
+                                </p>
+                                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                                    <Link
+                                        to="/search"
+                                        className="inline-flex min-h-[40px] items-center rounded-xl bg-[#18181B] px-5 text-xs font-bold text-white transition hover:bg-[#27272A]"
+                                    >
+                                        تصفح البحث الشامل
+                                    </Link>
+                                    {isVendor && (
+                                        <Link
+                                            to="/dashboard?tab=rooms"
+                                            className="inline-flex min-h-[40px] items-center rounded-xl bg-[#E68A2E] px-5 text-xs font-bold text-white transition hover:bg-[#C9731C]"
+                                        >
+                                            أضف غرفتك الآن
+                                        </Link>
+                                    )}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                {rooms.map((room) => (
+                                    <div key={room.id} className="flex flex-col rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <h3 className="text-base font-extrabold text-[#18181B]">
+                                                {room.ad?.title || 'غرفة للإيجار'}
+                                            </h3>
+                                            <span className="shrink-0 rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
+                                                {ROOM_TYPE_LABELS[room.room_type] || room.room_type}
+                                            </span>
+                                        </div>
+                                        <p className="mt-2 text-xl font-extrabold text-[#19326A] tabular-nums">
+                                            {Number(room.monthly_rent || 0).toLocaleString('ar-EG')}{' '}
+                                            <span className="text-xs font-semibold text-zinc-500">ج.م / شهر</span>
+                                        </p>
+                                        <div className="mt-3 flex flex-wrap gap-3 text-xs text-zinc-600">
+                                            <span className="inline-flex items-center gap-1">
+                                                <BedDouble className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                                {room.bed_count} سرير
+                                            </span>
+                                            <span className="inline-flex items-center gap-1">
+                                                <Users className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                                أقل مدة {room.min_stay_months} شهر
+                                            </span>
+                                            {room.ad?.area?.name && (
+                                                <span className="inline-flex items-center gap-1">
+                                                    <MapPin className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                                    {room.ad.area.name}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedRoom(room)}
+                                            className="mt-5 h-10 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550]"
+                                        >
+                                            تقديم طلب سكن
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )
                     ) : (
                         <div className="mt-6 space-y-3">
                             {appsLoading ? (
@@ -332,8 +390,12 @@ export default function RoomsPage() {
                                 className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
                             />
                             <div className="flex gap-2 pt-2">
-                                <button type="submit" className="h-10 flex-1 rounded-xl bg-[#19326A] text-sm font-bold text-white">
-                                    إرسال الطلب
+                                <button
+                                    type="submit"
+                                    disabled={applying}
+                                    className="h-10 flex-1 rounded-xl bg-[#19326A] text-sm font-bold text-white disabled:opacity-60"
+                                >
+                                    {applying ? 'جاري الإرسال...' : 'إرسال الطلب'}
                                 </button>
                                 <button type="button" onClick={() => setSelectedRoom(null)} className="h-10 rounded-xl border border-[#E5E7EB] px-4 text-sm font-bold">
                                     إلغاء

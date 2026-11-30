@@ -134,9 +134,21 @@ export default function MarketplacePage() {
         };
     }, [slug]);
 
+    const hasInvalidPriceRange = Boolean(
+        filters.price_min !== '' &&
+            filters.price_max !== '' &&
+            Number(filters.price_min) > Number(filters.price_max)
+    );
+
     // Fetch filtered ads with debounce to eliminate per-keystroke floods
     const fetchFilteredAds = useCallback(() => {
         if (notFound) return undefined;
+        if (hasInvalidPriceRange) {
+            setAds([]);
+            setPagination(null);
+            setLoading(false);
+            return undefined;
+        }
 
         const cleanParams = buildCleanParams();
         const isDefaultState =
@@ -171,7 +183,7 @@ export default function MarketplacePage() {
             mounted = false;
             clearTimeout(timer);
         };
-    }, [slug, notFound, buildCleanParams]);
+    }, [slug, notFound, buildCleanParams, hasInvalidPriceRange]);
 
     useEffect(() => {
         return fetchFilteredAds();
@@ -274,16 +286,21 @@ export default function MarketplacePage() {
                         placeholder="من"
                         value={filters.price_min}
                         onChange={(e) => updateFilter('price_min', e.target.value)}
-                        className="h-10 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
+                        className="h-10 w-full min-w-0 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                     />
                     <input
                         type="number"
                         placeholder="إلى"
                         value={filters.price_max}
                         onChange={(e) => updateFilter('price_max', e.target.value)}
-                        className="h-10 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
+                        className="h-10 w-full min-w-0 rounded-xl border border-zinc-200 bg-[#F8F9FC] px-3 text-xs outline-none transition focus:border-[#19326A]"
                     />
                 </div>
+                {hasInvalidPriceRange && (
+                    <p role="alert" className="mt-1.5 text-[11px] font-bold text-rose-600">
+                        الحد الأدنى للسعر أكبر من الحد الأقصى.
+                    </p>
+                )}
             </div>
 
             {/* Location */}

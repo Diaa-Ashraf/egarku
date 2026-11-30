@@ -13,6 +13,7 @@ const PublicUnitSharePage = lazy(() => import('./pages/front/PublicUnitSharePage
 const VendorProfilePage = lazy(() => import('./pages/front/VendorProfilePage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 const GoogleCallbackPage = lazy(() => import('./pages/auth/GoogleCallbackPage'));
 const RoomsPage = lazy(() => import('./pages/features/RoomsPage'));
 const SmartMatchingPage = lazy(() => import('./pages/features/SmartMatchingPage'));
@@ -96,6 +97,7 @@ function App() {
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />
                                 <Route path="/login" element={<LoginPage />} />
                                 <Route path="/register" element={<RegisterPage />} />
+                                <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
                                 <Route path="/auth/callback" element={<GoogleCallbackPage />} />
                                 <Route path="*" element={<NotFoundFallback />} />
                             </Route>

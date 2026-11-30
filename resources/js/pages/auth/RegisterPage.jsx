@@ -25,10 +25,11 @@ import GoogleLoginButton from '../../components/auth/GoogleLoginButton';
 export default function RegisterPage() {
     const navigate = useNavigate();
     const { register } = useAuth();
-    const { marketplaces, cities } = useAppConfig();
+    const { marketplaces, cities, googleOauthEnabled } = useAppConfig();
     const reduceMotion = useReducedMotion();
 
     const [step, setStep] = useState(1);
+    const [accountTypeSelected, setAccountTypeSelected] = useState(null);
     const [form, setForm] = useState({
         is_vendor: false,
         city_id: '',
@@ -61,6 +62,10 @@ export default function RegisterPage() {
 
     const handleNextStep = () => {
         setError('');
+        if (!accountTypeSelected) {
+            setError('يرجى اختيار نوع الحساب أولاً (باحث عن سكن أو معلن).');
+            return;
+        }
         if (form.is_vendor) {
             if (!form.marketplace_id) {
                 setError('يرجى اختيار السوق الذي تنتمي إليه.');
@@ -160,7 +165,7 @@ export default function RegisterPage() {
                 </div>
 
                 {error && (
-                    <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
+                    <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-700">
                         {error}
                     </div>
                 )}
@@ -170,9 +175,12 @@ export default function RegisterPage() {
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <button
                                 type="button"
-                                onClick={() => setForm((prev) => ({ ...prev, is_vendor: false }))}
+                                onClick={() => {
+                                    setAccountTypeSelected('seeker');
+                                    setForm((prev) => ({ ...prev, is_vendor: false }));
+                                }}
                                 className={`flex flex-col items-start rounded-2xl border p-4 text-start transition ${
-                                    !form.is_vendor
+                                    accountTypeSelected === 'seeker'
                                         ? 'border-[#19326A] bg-[#EEF2FA]/60 ring-2 ring-[#19326A]/20'
                                         : 'border-[#E5E7EB] bg-white hover:border-zinc-300'
                                 }`}
@@ -181,7 +189,7 @@ export default function RegisterPage() {
                                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#19326A] shadow-xs">
                                         <Search className="h-5 w-5" />
                                     </span>
-                                    {!form.is_vendor && <CheckCircle2 className="h-5 w-5 text-[#19326A]" />}
+                                    {accountTypeSelected === 'seeker' && <CheckCircle2 className="h-5 w-5 text-[#19326A]" />}
                                 </div>
                                 <span className="mt-3 text-sm font-extrabold text-[#18181B]">فرد / باحث عن سكن</span>
                                 <span className="mt-1 text-xs leading-relaxed text-zinc-500">
@@ -191,9 +199,12 @@ export default function RegisterPage() {
 
                             <button
                                 type="button"
-                                onClick={() => setForm((prev) => ({ ...prev, is_vendor: true }))}
+                                onClick={() => {
+                                    setAccountTypeSelected('vendor');
+                                    setForm((prev) => ({ ...prev, is_vendor: true }));
+                                }}
                                 className={`flex flex-col items-start rounded-2xl border p-4 text-start transition ${
-                                    form.is_vendor
+                                    accountTypeSelected === 'vendor'
                                         ? 'border-[#19326A] bg-[#EEF2FA]/60 ring-2 ring-[#19326A]/20'
                                         : 'border-[#E5E7EB] bg-white hover:border-zinc-300'
                                 }`}
@@ -202,7 +213,7 @@ export default function RegisterPage() {
                                     <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#E68A2E] shadow-xs">
                                         <Store className="h-5 w-5" />
                                     </span>
-                                    {form.is_vendor && <CheckCircle2 className="h-5 w-5 text-[#19326A]" />}
+                                    {accountTypeSelected === 'vendor' && <CheckCircle2 className="h-5 w-5 text-[#19326A]" />}
                                 </div>
                                 <span className="mt-3 text-sm font-extrabold text-[#18181B]">معلن / مالك / شركة</span>
                                 <span className="mt-1 text-xs leading-relaxed text-zinc-500">
@@ -211,7 +222,7 @@ export default function RegisterPage() {
                             </button>
                         </div>
 
-                        {!form.is_vendor ? (
+                        {accountTypeSelected && (!form.is_vendor ? (
                             <div className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
                                 <div>
                                     <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-zinc-700">
@@ -340,7 +351,7 @@ export default function RegisterPage() {
                                     />
                                 </div>
                             </div>
-                        )}
+                        ))}
 
                         <button
                             type="button"
@@ -369,14 +380,18 @@ export default function RegisterPage() {
                             </button>
                         </div>
 
-                        <GoogleLoginButton label="إنشاء حساب بواسطة Google" onError={setError} />
+                        {googleOauthEnabled && (
+                            <>
+                                <GoogleLoginButton label="إنشاء حساب بواسطة Google" onError={setError} />
 
-                        <div className="relative flex items-center justify-center py-1">
-                            <div className="w-full border-t border-zinc-200" />
-                            <span className="absolute bg-white px-3 text-[11px] font-bold text-zinc-400">
-                                أو عبر البيانات الشخصية
-                            </span>
-                        </div>
+                                <div className="relative flex items-center justify-center py-1">
+                                    <div className="w-full border-t border-zinc-200" />
+                                    <span className="absolute bg-white px-3 text-[11px] font-bold text-zinc-400">
+                                        أو عبر البيانات الشخصية
+                                    </span>
+                                </div>
+                            </>
+                        )}
 
                         <form onSubmit={handleSubmit} className="space-y-3.5">
                             <div className="relative">

@@ -104,8 +104,41 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
     ];
     const allQualityPassed = qualityChecks.every((item) => item.passed);
 
+    const validateStep = (currentStep) => {
+        if (currentStep === 1) {
+            if (!form.marketplace_id) return 'يرجى اختيار السوق أولاً.';
+            if (categories.length > 0 && !form.category_id) return 'يرجى اختيار الفئة الفرعية.';
+            if (String(form.title || '').trim().length < 5) return 'يرجى كتابة عنوان واضح للإعلان (5 أحرف على الأقل).';
+            if (!(Number(form.price) > 0)) return 'يرجى إدخال سعر صحيح أكبر من صفر.';
+        }
+        if (currentStep === 2) {
+            if (!form.city_id) return 'يرجى اختيار المحافظة / المدينة.';
+            if (!form.area_id) return 'يرجى اختيار المنطقة.';
+        }
+        if (currentStep === 3) {
+            if (String(form.description || '').trim().length < 30) {
+                return 'يرجى كتابة وصف تفصيلي للإعلان (30 حرفاً على الأقل).';
+            }
+        }
+        return '';
+    };
+
+    const handleNextStep = () => {
+        const validationError = validateStep(step);
+        if (validationError) {
+            setError(validationError);
+            return;
+        }
+        setError('');
+        setStep((s) => s + 1);
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (step < 4) {
+            handleNextStep();
+            return;
+        }
         if (!allQualityPassed) {
             setError('يرجى استكمال قائمة فحص جودة الإعلان (السعر، المنطقة، الوصف 30 حرفاً، 3 صور، ورقم التواصل) قبل النشر.');
             return;
@@ -128,7 +161,10 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             const res = await adsApi.store(fd);
             if (onCreated) onCreated(res?.data);
         } catch (err) {
-            setError(err?.response?.data?.message || 'تأكد من استكمال كافة البيانات المطلوبة.');
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setError(firstErr || err?.response?.data?.message || 'تأكد من استكمال كافة البيانات المطلوبة.');
         } finally {
             setSubmitting(false);
         }
@@ -148,7 +184,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                 </div>
             </div>
 
-            {error && <div className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">{error}</div>}
+            {error && <div role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">{error}</div>}
 
             <form onSubmit={handleSubmit} className="space-y-4">
                 {step === 1 && (
@@ -205,19 +241,19 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 placeholder="السعر الأساسي (ج.م)"
                                 value={form.price}
                                 onChange={(e) => setForm({ ...form, price: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                             />
                             <input
                                 type="number"
                                 placeholder="سعر أسبوعي B2B (اختياري)"
                                 value={form.weekly_price}
                                 onChange={(e) => setForm({ ...form, weekly_price: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
                             />
                             <select
                                 value={form.price_unit}
                                 onChange={(e) => setForm({ ...form, price_unit: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                             >
                                 <option value="daily">يومي</option>
                                 <option value="weekly">أسبوعي</option>
@@ -271,28 +307,28 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 placeholder="عدد الغرف"
                                 value={form.bedrooms_count}
                                 onChange={(e) => setForm({ ...form, bedrooms_count: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
                             <input
                                 type="number"
                                 placeholder="عدد الحمامات"
                                 value={form.bathrooms_count}
                                 onChange={(e) => setForm({ ...form, bathrooms_count: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
                             <input
                                 type="number"
                                 placeholder="المساحة م²"
                                 value={form.area_sqm}
                                 onChange={(e) => setForm({ ...form, area_sqm: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
                         </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <select
                                 value={form.finishing_type}
                                 onChange={(e) => setForm({ ...form, finishing_type: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             >
                                 <option value="">التشطيب (اختياري)</option>
                                 <option value="super_lux">سوبر لوكس</option>
@@ -304,7 +340,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 type="date"
                                 value={form.available_from}
                                 onChange={(e) => setForm({ ...form, available_from: e.target.value })}
-                                className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
                         </div>
 
@@ -375,7 +411,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                         aria-label="نوع الغرفة"
                                         value={form.room_type}
                                         onChange={(e) => setForm({ ...form, room_type: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
+                                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
                                     >
                                         <option value="private_room">غرفة خاصة</option>
                                         <option value="shared_room">غرفة مشتركة</option>
@@ -390,13 +426,13 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                         placeholder="عدد الأسرة"
                                         value={form.bed_count}
                                         onChange={(e) => setForm({ ...form, bed_count: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
+                                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
                                     />
                                     <select
                                         aria-label="تفضيل الساكن"
                                         value={form.gender_preference}
                                         onChange={(e) => setForm({ ...form, gender_preference: e.target.value })}
-                                        className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
+                                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
                                     >
                                         <option value="any">مفتوح للجميع</option>
                                         <option value="male_only">شباب فقط</option>
@@ -456,7 +492,10 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                     {step > 1 ? (
                         <button
                             type="button"
-                            onClick={() => setStep((s) => s - 1)}
+                            onClick={() => {
+                                setError('');
+                                setStep((s) => s - 1);
+                            }}
                             className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-bold"
                         >
                             <ChevronRight className="h-4 w-4" />
@@ -467,7 +506,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                     {step < 4 ? (
                         <button
                             type="button"
-                            onClick={() => setStep((s) => s + 1)}
+                            onClick={handleNextStep}
                             className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#19326A] px-5 py-2 text-sm font-bold text-white"
                         >
                             التالي
@@ -476,7 +515,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                     ) : (
                         <button
                             type="submit"
-                            disabled={submitting || !allQualityPassed}
+                            disabled={submitting}
                             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#E68A2E] px-6 py-2.5 text-sm font-bold text-white transition hover:bg-[#C9731C] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             <CheckCircle2 className="h-4 w-4" />

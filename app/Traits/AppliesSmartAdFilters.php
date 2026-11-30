@@ -110,20 +110,36 @@ trait AppliesSmartAdFilters
             $query->where('ads.category_id', (int) $filters['category_id']);
         }
 
+        $priceUnitSet = ! empty($filters['price_unit']);
+        $normalizedPriceSql = self::monthlyNormalizedPriceSql();
+
         if (isset($filters['price_min']) && $filters['price_min'] !== '' && $filters['price_min'] !== null) {
-            $query->where('ads.price', '>=', (float) $filters['price_min']);
+            if ($priceUnitSet) {
+                $query->where('ads.price', '>=', (float) $filters['price_min']);
+            } else {
+                $query->whereRaw("({$normalizedPriceSql}) >= (? + 0.0)", [(float) $filters['price_min']]);
+            }
         }
 
         if (isset($filters['price_max']) && $filters['price_max'] !== '' && $filters['price_max'] !== null) {
-            $query->where('ads.price', '<=', (float) $filters['price_max']);
+            if ($priceUnitSet) {
+                $query->where('ads.price', '<=', (float) $filters['price_max']);
+            } else {
+                $query->whereRaw("({$normalizedPriceSql}) <= (? + 0.0)", [(float) $filters['price_max']]);
+            }
         }
 
-        if (! empty($filters['price_unit'])) {
+        if ($priceUnitSet) {
             $query->where('ads.price_unit', $filters['price_unit']);
         }
 
         if (isset($filters['bedrooms']) && $filters['bedrooms'] !== '' && $filters['bedrooms'] !== null) {
-            $query->where('ads.bedrooms_count', (int) $filters['bedrooms']);
+            $bedrooms = (int) $filters['bedrooms'];
+            if ($bedrooms >= 4) {
+                $query->where('ads.bedrooms_count', '>=', $bedrooms);
+            } else {
+                $query->where('ads.bedrooms_count', $bedrooms);
+            }
         }
 
         if (isset($filters['bedrooms_min']) && $filters['bedrooms_min'] !== '' && $filters['bedrooms_min'] !== null) {
@@ -205,11 +221,19 @@ trait AppliesSmartAdFilters
         }
     }
 
+    public static function monthlyNormalizedPriceSql(): string
+    {
+        return "CASE ads.price_unit WHEN 'daily' THEN ads.price * 30 WHEN 'weekly' THEN ads.price * 4 WHEN 'yearly' THEN ads.price / 12.0 ELSE ads.price END";
+    }
+
     protected function applySmartSorting(Builder $query, ?string $sort): void
     {
+        $monthlyNormalizedPriceSql = self::monthlyNormalizedPriceSql();
+
         match ($sort) {
-            'price_asc' => $query->orderBy('ads.price'),
-            'price_desc' => $query->orderByDesc('ads.price'),
+            'price_asc' => $query->orderByRaw("{$monthlyNormalizedPriceSql} ASC"),
+            'price_desc' => $query->orderByRaw("{$monthlyNormalizedPriceSql} DESC"),
+            'most_viewed' => $query->orderByDesc('ads.views_count'),
             default => $query->orderByDesc('ads.is_featured')->orderByDesc('ads.created_at'),
         };
     }

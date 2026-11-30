@@ -4,7 +4,7 @@ import { BarChart3, Eye, MessageCircle, MessageSquare, Phone, TrendingUp } from 
 import { dashboardApi } from '../../api/modules/dashboardApi';
 
 const CONTACT_TYPE_LABELS = {
-    phone: 'مكالمات هاتفية',
+    phone: 'كشف رقم الهاتف',
     whatsapp: 'تواصل واتساب',
     inquiry: 'استفسارات ورسائل',
 };
