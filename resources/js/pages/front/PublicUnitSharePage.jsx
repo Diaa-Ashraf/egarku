@@ -45,7 +45,7 @@ export default function PublicUnitSharePage() {
     const [activeImgIndex, setActiveImgIndex] = useState(0);
     const [copiedLink, setCopiedLink] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
-    const [reportReason, setReportReason] = useState('fake_listing');
+    const [reportReason, setReportReason] = useState('');
     const [reportDetails, setReportDetails] = useState('');
     const [reportStatus, setReportStatus] = useState('');
     const [reportModalError, setReportModalError] = useState('');
@@ -169,9 +169,14 @@ export default function PublicUnitSharePage() {
             setReportModalError('يرجى تسجيل الدخول أولاً لإرسال بلاغ.');
             return;
         }
+        if (!reportReason) {
+            setReportModalError('يرجى اختيار سبب البلاغ.');
+            return;
+        }
         try {
             await adsApi.report(unit.id, { reason: reportReason, details: reportDetails });
             setReportStatus('تم إرسال البلاغ بنجاح وسيتم مراجعته من الإدارة.');
+            setReportReason('');
             setReportDetails('');
             setReportOpen(false);
         } catch (err) {
@@ -430,11 +435,13 @@ export default function PublicUnitSharePage() {
                                 </div>
                             )}
                             <select
+                                required
                                 aria-label="سبب البلاغ"
                                 value={reportReason}
                                 onChange={(e) => setReportReason(e.target.value)}
                                 className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             >
+                                <option value="">اختر سبب البلاغ</option>
                                 <option value="fake_listing">إعلان وهمي أو غير موجود</option>
                                 <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك مباشر</option>
                                 <option value="wrong_price">سعر مضلل</option>

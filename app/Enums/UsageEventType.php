@@ -19,7 +19,7 @@ enum UsageEventType: string
     {
         return match ($this) {
             self::AdView => 'مشاهدة إعلان',
-            self::PhoneClick => 'ضغطة اتصال هاتفي',
+            self::PhoneClick => 'كشف رقم الهاتف',
             self::WhatsappClick => 'ضغطة واتساب',
             self::InquirySent => 'إرسال استفسار',
             self::SearchPerformed => 'عملية بحث',

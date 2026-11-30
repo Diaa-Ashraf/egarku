@@ -47,9 +47,9 @@ class SiteSettings extends Page
             'site_description' => Setting::get('site_description', 'المنصة الرائدة لتأجير وإيجار العقارات والخدمات في مصر'),
 
             // 2. التواصل والدعم
-            'contact_email' => Setting::get('contact_email', 'contact@ejarku.com'),
-            'contact_phone' => Setting::get('contact_phone', '01000000000'),
-            'whatsapp_number' => Setting::get('whatsapp_number', '01000000000'),
+            'contact_email' => Setting::get('contact_email', ''),
+            'contact_phone' => Setting::get('contact_phone', ''),
+            'whatsapp_number' => Setting::get('whatsapp_number', ''),
             'address' => Setting::get('address', 'القاهرة، جمهورية مصر العربية'),
 
             // 3. السوشيال ميديا وتطبيقات الجوال
@@ -67,8 +67,8 @@ class SiteSettings extends Page
             'tax_percentage' => Setting::get('tax_percentage', 0),
 
             // 5. وسائل الدفع اليدوي
-            'vodafone_number' => Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: '01000000000'),
-            'instapay_number' => Setting::get('instapay_number', config('services.payment.instapay_number') ?: 'username@instapay'),
+            'vodafone_number' => Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
+            'instapay_number' => Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
             'manual_payment_note' => Setting::get('manual_payment_note', 'يرجى إرفاق صورة إشعار التحويل لتأكيد الطلب وتفعيله فوراً'),
 
             // 6. سياسات النشر والإعلانات

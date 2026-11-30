@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
@@ -458,15 +458,50 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                         <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#19326A]/40 bg-[#EEF2FA]/40 p-8 text-center focus-within:ring-2 focus-within:ring-[#19326A]">
                             <Upload className="h-8 w-8 text-[#19326A]" />
                             <span className="mt-2 text-sm font-bold text-[#19326A]">اختر صور الإعلان (3 صور على الأقل)</span>
-                            <span className="mt-1 text-xs text-zinc-500">تم اختيار {images.length} صورة</span>
+                            <span className="mt-1 text-xs text-zinc-500">تم اختيار {images.length} صورة (يمكنك إضافة الصور دفعة واحدة أو واحدة تلو الأخرى)</span>
                             <input
                                 type="file"
                                 multiple
                                 accept="image/*"
                                 className="sr-only"
-                                onChange={(e) => setImages(e.target.files)}
+                                onChange={(e) => {
+                                    const picked = Array.from(e.target.files || []);
+                                    if (picked.length > 0) {
+                                        setImages((prev) => {
+                                            const map = new Map(
+                                                Array.from(prev || []).map((f) => [`${f.name}-${f.size}-${f.lastModified}`, f])
+                                            );
+                                            picked.forEach((f) => {
+                                                map.set(`${f.name}-${f.size}-${f.lastModified}`, f);
+                                            });
+                                            return Array.from(map.values()).slice(0, 10);
+                                        });
+                                    }
+                                    e.target.value = '';
+                                }}
                             />
                         </label>
+
+                        {images.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                {Array.from(images).map((file, idx) => (
+                                    <span
+                                        key={`${file.name}-${file.size}-${file.lastModified}-${idx}`}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#18181B]"
+                                    >
+                                        <span className="max-w-[160px] truncate">{file.name}</span>
+                                        <button
+                                            type="button"
+                                            aria-label="إزالة الصورة"
+                                            onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                                            className="rounded-full p-0.5 text-zinc-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                        >
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    </span>
+                                ))}
+                            </div>
+                        )}
 
                         <div className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
                             <p className="text-xs font-extrabold text-[#19326A]">قائمة فحص جودة الإعلان قبل النشر</p>

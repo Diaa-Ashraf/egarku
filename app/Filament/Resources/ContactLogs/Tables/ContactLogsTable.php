@@ -38,17 +38,17 @@ class ContactLogsTable
                     ->badge()
                     ->color(fn ($state) => match ($state) {
                         'whatsapp' => 'success',
-                        'phone'    => 'info',
-                        'email'    => 'warning',
-                        'inquiry'  => 'primary',
-                        default    => 'gray',
+                        'phone' => 'info',
+                        'email' => 'warning',
+                        'inquiry' => 'primary',
+                        default => 'gray',
                     })
                     ->formatStateUsing(fn ($state) => match ($state) {
                         'whatsapp' => 'واتساب',
-                        'phone'    => 'اتصال هاتفي',
-                        'email'    => 'بريد إلكتروني',
-                        'inquiry'  => 'استفسار داخلي',
-                        default    => $state,
+                        'phone' => 'كشف رقم الهاتف',
+                        'email' => 'بريد إلكتروني',
+                        'inquiry' => 'استفسار داخلي',
+                        default => $state,
                     }),
 
                 TextColumn::make('message')
@@ -76,9 +76,9 @@ class ContactLogsTable
                     ->label('نوع التواصل')
                     ->options([
                         'whatsapp' => 'واتساب',
-                        'phone'    => 'اتصال هاتفي',
-                        'email'    => 'بريد إلكتروني',
-                        'inquiry'  => 'استفسار داخلي',
+                        'phone' => 'كشف رقم الهاتف',
+                        'email' => 'بريد إلكتروني',
+                        'inquiry' => 'استفسار داخلي',
                     ]),
             ])
             ->toolbarActions([
