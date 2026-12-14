@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests\Ad;
 
 use App\Enums\FinishingType;
@@ -40,6 +42,7 @@ class UpdateAdRequest extends FormRequest
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
             'address' => 'nullable|string|max:255',
+            'virtual_tour_url' => 'nullable|url:https|max:500',
             'fields' => 'nullable|array',
             'amenities' => 'nullable|array',
         ];
@@ -57,6 +60,28 @@ class UpdateAdRequest extends FormRequest
             'bathrooms_count.integer' => 'عدد الحمامات يجب أن يكون رقماً صحيحاً',
             'area_sqm.integer' => 'المساحة يجب أن تكون رقماً صحيحاً',
             'min_rental_months.integer' => 'الحد الأدنى لمدة الإيجار يجب أن يكون رقماً صحيحاً',
+            'virtual_tour_url.url' => 'رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً',
+            'virtual_tour_url.max' => 'رابط الجولة الافتراضية يجب ألا يتجاوز 500 حرف',
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'title' => 'عنوان الإعلان',
+            'description' => 'وصف الإعلان',
+            'price' => 'السعر',
+            'weekly_price' => 'السعر الأسبوعي',
+            'price_unit' => 'وحدة السعر',
+            'area_id' => 'المنطقة',
+            'bedrooms_count' => 'عدد الغرف',
+            'bathrooms_count' => 'عدد الحمامات',
+            'area_sqm' => 'المساحة',
+            'min_rental_months' => 'الحد الأدنى لمدة الإيجار',
+            'virtual_tour_url' => 'رابط الجولة الافتراضية',
         ];
     }
 }

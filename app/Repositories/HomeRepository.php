@@ -129,7 +129,7 @@ class HomeRepository implements HomeRepositoryInterface
                     'is_featured', 'bedrooms_count', 'bathrooms_count', 'area_sqm', 'property_type',
                     'finishing_type', 'is_furnished', 'is_for_expats', 'is_for_students',
                     'available_from', 'min_rental_months', 'pets_allowed', 'has_parking',
-                    'ownership_verified', 'availability_status', 'is_b2b_ready', 'created_at',
+                    'ownership_verified', 'availability_status', 'is_b2b_ready', 'virtual_tour_url', 'created_at',
                     'area_id', 'area_name', 'city_id', 'city_name', 'vendor_name',
                     'vendor_is_verified', 'is_direct_owner_verified', 'user_name', 'user_avatar',
                     'main_image', 'category_name', 'category_slug', 'marketplace_name', 'marketplace_slug',

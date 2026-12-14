@@ -7,9 +7,12 @@ import {
     Bath,
     BedDouble,
     Check,
+    Compass,
     Copy,
+    ExternalLink,
     Eye,
     Flag,
+    Images,
     MapPin,
     Maximize2,
     MessageCircle,
@@ -43,6 +46,7 @@ export default function PublicUnitSharePage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [activeImgIndex, setActiveImgIndex] = useState(0);
+    const [mediaTab, setMediaTab] = useState('photos');
     const [copiedLink, setCopiedLink] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
     const [reportReason, setReportReason] = useState('');
@@ -184,6 +188,11 @@ export default function PublicUnitSharePage() {
         }
     };
 
+    const safeVirtualTourUrl =
+        typeof unit?.virtual_tour_url === 'string' && unit.virtual_tour_url.trim().startsWith('https://')
+            ? unit.virtual_tour_url.trim()
+            : '';
+
     return (
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
             <motion.div
@@ -192,54 +201,111 @@ export default function PublicUnitSharePage() {
                 transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
                 className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm"
             >
-                <div className="relative aspect-[16/9] w-full bg-zinc-100">
-                    <img
-                        src={imageSrc}
-                        alt={unit.title}
-                        decoding="async"
-                        fetchPriority="high"
-                        onError={(e) => {
-                            e.currentTarget.onerror = null;
-                            e.currentTarget.src = '/images/placeholder-unit.jpg';
-                        }}
-                        className="h-full w-full object-cover"
-                    />
-                    <span className={`absolute start-4 top-4 rounded-full px-3 py-1 text-xs font-extrabold ${availability.cls}`}>
-                        {availability.label}
-                    </span>
-                </div>
-
-                {images.length > 1 && (
-                    <div className="grid grid-cols-4 gap-2 border-b border-zinc-100 bg-[#F8F9FC] p-3 sm:grid-cols-6">
-                        {images.slice(0, 6).map((img, idx) => {
-                            const thumbUrl = img.url || img.path;
-                            const isActive = idx === resolvedIdx;
-                            return (
-                                <button
-                                    key={img.id || idx}
-                                    type="button"
-                                    aria-label={`عرض صورة ${idx + 1}`}
-                                    aria-pressed={isActive}
-                                    onClick={() => setActiveImgIndex(idx)}
-                                    className={`aspect-square overflow-hidden rounded-lg border-2 transition ${
-                                        isActive ? 'border-[#19326A]' : 'border-transparent opacity-80 hover:opacity-100'
-                                    }`}
-                                >
-                                    <img
-                                        src={thumbUrl}
-                                        alt={unit.title}
-                                        loading="lazy"
-                                        decoding="async"
-                                        onError={(e) => {
-                                            e.currentTarget.onerror = null;
-                                            e.currentTarget.src = '/images/placeholder-unit.jpg';
-                                        }}
-                                        className="h-full w-full object-cover"
-                                    />
-                                </button>
-                            );
-                        })}
+                {safeVirtualTourUrl && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-[#F8F9FC] px-4 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => setMediaTab('photos')}
+                                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
+                                    mediaTab === 'photos'
+                                        ? 'bg-[#19326A] text-white shadow-xs'
+                                        : 'text-zinc-700 hover:bg-white'
+                                }`}
+                            >
+                                <Images className="h-3.5 w-3.5" />
+                                <span>معرض الصور</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setMediaTab('tour')}
+                                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
+                                    mediaTab === 'tour'
+                                        ? 'bg-[#E68A2E] text-white shadow-xs'
+                                        : 'text-[#19326A] hover:bg-white'
+                                }`}
+                            >
+                                <Compass className="h-3.5 w-3.5" />
+                                <span>جولة افتراضية 360°</span>
+                            </button>
+                        </div>
+                        {mediaTab === 'tour' && (
+                            <a
+                                href={safeVirtualTourUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-[#19326A] hover:text-[#E68A2E]"
+                            >
+                                <ExternalLink className="h-3.5 w-3.5" />
+                                <span>فتح في نافذة جديدة</span>
+                            </a>
+                        )}
                     </div>
+                )}
+
+                {mediaTab === 'tour' && safeVirtualTourUrl ? (
+                    <div className="relative aspect-[16/9] w-full bg-[#122550]">
+                        <iframe
+                            src={safeVirtualTourUrl}
+                            title={`جولة 360° — ${unit.title}`}
+                            sandbox="allow-scripts allow-same-origin allow-popups"
+                            allow="fullscreen; xr-spatial-tracking"
+                            loading="lazy"
+                            className="h-full w-full border-0"
+                        />
+                    </div>
+                ) : (
+                    <>
+                        <div className="relative aspect-[16/9] w-full bg-zinc-100">
+                            <img
+                                src={imageSrc}
+                                alt={unit.title}
+                                decoding="async"
+                                fetchPriority="high"
+                                onError={(e) => {
+                                    e.currentTarget.onerror = null;
+                                    e.currentTarget.src = '/images/placeholder-unit.jpg';
+                                }}
+                                className="h-full w-full object-cover"
+                            />
+                            <span className={`absolute start-4 top-4 rounded-full px-3 py-1 text-xs font-extrabold ${availability.cls}`}>
+                                {availability.label}
+                            </span>
+                        </div>
+
+                        {images.length > 1 && (
+                            <div className="grid grid-cols-4 gap-2 border-b border-zinc-100 bg-[#F8F9FC] p-3 sm:grid-cols-6">
+                                {images.slice(0, 6).map((img, idx) => {
+                                    const thumbUrl = img.url || img.path;
+                                    const isActive = idx === resolvedIdx;
+                                    return (
+                                        <button
+                                            key={img.id || idx}
+                                            type="button"
+                                            aria-label={`عرض صورة ${idx + 1}`}
+                                            aria-pressed={isActive}
+                                            onClick={() => setActiveImgIndex(idx)}
+                                            className={`aspect-square overflow-hidden rounded-lg border-2 transition ${
+                                                isActive ? 'border-[#19326A]' : 'border-transparent opacity-80 hover:opacity-100'
+                                            }`}
+                                        >
+                                            <img
+                                                src={thumbUrl}
+                                                alt={unit.title}
+                                                loading="lazy"
+                                                decoding="async"
+                                                onError={(e) => {
+                                                    e.currentTarget.onerror = null;
+                                                    e.currentTarget.src = '/images/placeholder-unit.jpg';
+                                                }}
+                                                className="h-full w-full object-cover"
+                                            />
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </>
                 )}
 
                 <div className="p-5 sm:p-8">

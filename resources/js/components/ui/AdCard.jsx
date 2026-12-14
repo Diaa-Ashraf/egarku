@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
 import {
     Armchair,
     ArrowUpLeft,
@@ -9,6 +9,7 @@ import {
     BedDouble,
     Building2,
     Car,
+    Compass,
     Flag,
     Heart,
     MapPin,
@@ -119,9 +120,29 @@ function buildSpecs(ad) {
 export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave }) {
     const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
+    const cardRef = useRef(null);
     const { user, isAdSaved, setAdSavedState } = useAuth();
     const [saving, setSaving] = useState(false);
     const [avatarError, setAvatarError] = useState(false);
+
+    const tiltX = useMotionValue(0);
+    const tiltY = useMotionValue(0);
+    const springX = useSpring(tiltX, { stiffness: 220, damping: 24, mass: 0.5 });
+    const springY = useSpring(tiltY, { stiffness: 220, damping: 24, mass: 0.5 });
+
+    const handleCardPointerMove = (e) => {
+        if (reduceMotion || e.pointerType !== 'mouse' || !cardRef.current) return;
+        const rect = cardRef.current.getBoundingClientRect();
+        const px = (e.clientX - rect.left) / rect.width - 0.5;
+        const py = (e.clientY - rect.top) / rect.height - 0.5;
+        tiltY.set(px * 6);
+        tiltX.set(-py * 5);
+    };
+
+    const handleCardPointerLeave = () => {
+        tiltX.set(0);
+        tiltY.set(0);
+    };
 
     const saved = Boolean(user ? isAdSaved(ad?.id) : ad?.is_saved);
 
@@ -175,7 +196,16 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
         initial: reduceMotion ? false : { opacity: 0, y: 12 },
         animate: { opacity: 1, y: 0 },
         transition: { duration: 0.24, delay: Math.min(index * 0.035, 0.25), ease: [0.22, 1, 0.36, 1] },
+        style: reduceMotion
+            ? undefined
+            : {
+                  transformPerspective: 1000,
+                  rotateX: springX,
+                  rotateY: springY,
+              },
     };
+
+    const hasVirtualTour = Boolean(ad?.virtual_tour_url);
 
     const renderMediaBadges = (bottomClass) => (
         <>
@@ -183,6 +213,15 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                 <span className="absolute start-0 top-0 inline-flex items-center gap-1 rounded-ee-2xl bg-gradient-to-l from-[#E68A2E] to-[#C9731C] px-3.5 py-1 text-[11px] font-extrabold text-white shadow">
                     <Sparkles className="h-3 w-3" />
                     مميز
+                </span>
+            )}
+
+            {hasVirtualTour && (
+                <span
+                    className={`absolute start-3 ${Boolean(ad.is_featured) ? 'top-9' : 'top-3'} inline-flex items-center gap-1 rounded-full bg-[#122550]/90 px-2.5 py-1 text-[10px] font-extrabold text-white shadow`}
+                >
+                    <Compass className="h-3 w-3 text-[#E68A2E]" />
+                    جولة 360°
                 </span>
             )}
 
@@ -225,8 +264,11 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     if (viewMode === 'list') {
         return (
             <motion.article
+                ref={cardRef}
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
                 {...motionProps}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/25 hover:shadow-md sm:flex-row"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_8px_24px_-14px_rgba(25,50,106,0.16)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/35 hover:shadow-[0_18px_36px_-14px_rgba(25,50,106,0.22)] sm:flex-row"
             >
                 <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-100 sm:h-52 sm:w-72 sm:min-w-[280px]">
                     <Link to={`/ads/${ad.id}`} className="relative block h-full w-full">
@@ -242,7 +284,7 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                     {renderMediaBadges('bottom-3')}
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between p-4 sm:p-5">
+                <div className="flex min-w-0 flex-1 flex-col justify-between p-4 sm:p-5">
                     <div>
                         <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0 flex-1">
@@ -338,8 +380,11 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
 
     return (
         <motion.article
+            ref={cardRef}
+            onPointerMove={handleCardPointerMove}
+            onPointerLeave={handleCardPointerLeave}
             {...motionProps}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/25 hover:shadow-lg"
+            className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_10px_28px_-14px_rgba(25,50,106,0.16)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-[#19326A]/35 hover:shadow-[0_20px_40px_-14px_rgba(25,50,106,0.25)]"
         >
             <div className="relative w-full">
                 <Link to={`/ads/${ad.id}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-zinc-100">
@@ -350,6 +395,10 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                         decoding="async"
                         onError={handleImgError}
                         className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                    />
+                    <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#122550]/35 via-transparent to-transparent"
                     />
                 </Link>
 
@@ -375,16 +424,10 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                 </div>
             </div>
 
-            <div className="flex flex-1 flex-col px-4 pb-3 pt-6">
-                <div className="flex items-end justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                            <Link
-                                to={`/ads/${ad.id}`}
-                                className="truncate text-base font-extrabold text-[#18181B] transition hover:text-[#19326A]"
-                            >
-                                {ad.title}
-                            </Link>
+            <div className="flex min-w-0 flex-1 flex-col px-4 pb-3 pt-6">
+                <div className="min-w-0">
+                    {(isDirectOwner || isVerifiedListing) && (
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                             {isDirectOwner && (
                                 <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#E8F5EE] px-2 py-0.5 text-[10px] font-bold text-[#0F5132]">
                                     <ShieldCheck className="h-2.5 w-2.5" />
@@ -398,21 +441,32 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
                                 </span>
                             )}
                         </div>
+                    )}
 
-                        <div className="mt-1 flex items-baseline gap-1 text-[#19326A]">
-                            <span className="text-base font-extrabold tabular-nums">{priceLabel} ج.م</span>
-                            <span className="text-xs font-semibold text-zinc-500">/ {unitLabel}</span>
-                        </div>
+                    <Link
+                        to={`/ads/${ad.id}`}
+                        className="block truncate text-base font-extrabold text-[#18181B] transition hover:text-[#19326A]"
+                    >
+                        {ad.title}
+                    </Link>
 
-                        <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
-                            <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
-                            <span className="truncate">{locationText}</span>
-                        </div>
-
-                        <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">آخر تحديث: {dateText}</p>
+                    <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
+                        <span className="truncate">{locationText}</span>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5 pb-0.5">
+                    <p className="mt-1 text-[11px] text-zinc-400 tabular-nums">آخر تحديث: {dateText}</p>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                        <div className="flex items-baseline gap-1 text-[#19326A]">
+                            <span className="whitespace-nowrap text-base font-black tabular-nums">{priceLabel} ج.م</span>
+                            <span className="shrink-0 text-xs font-semibold text-zinc-500">/ {unitLabel}</span>
+                        </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
                         <Link
                             to={`/ads/${ad.id}#contact`}
                             aria-label="اتصال"

@@ -122,6 +122,7 @@ class AdService implements AdServiceInterface
                 'latitude' => $data['latitude'] ?? null,
                 'longitude' => $data['longitude'] ?? null,
                 'address' => $data['address'] ?? null,
+                'virtual_tour_url' => $data['virtual_tour_url'] ?? null,
                 'status' => 'pending',
                 'last_availability_confirmed_at' => now(),
                 'expires_at' => now()->addDays(90),
@@ -238,6 +239,7 @@ class AdService implements AdServiceInterface
                     'latitude',
                     'longitude',
                     'address',
+                    'virtual_tour_url',
                 ])->toArray(),
                 'status' => 'pending', // يرجع للمراجعة بعد التعديل
             ]);

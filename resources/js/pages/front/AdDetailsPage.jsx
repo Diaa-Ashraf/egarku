@@ -9,6 +9,9 @@ import {
     Building2,
     CheckCircle2,
     ChevronLeft,
+    ChevronRight,
+    Compass,
+    ExternalLink,
     Flag,
     Heart,
     Images,
@@ -53,6 +56,7 @@ export default function AdDetailsPage() {
     const [isSaved, setIsSaved] = useState(false);
     const [loading, setLoading] = useState(true);
     const [activeImg, setActiveImg] = useState(0);
+    const [mediaTab, setMediaTab] = useState('photos');
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [phoneShown, setPhoneShown] = useState(false);
     const [contactData, setContactData] = useState({ phone: '', whatsapp: '' });
@@ -74,20 +78,22 @@ export default function AdDetailsPage() {
     }, [hash]);
 
     useEffect(() => {
-        if (!reportOpen) return undefined;
+        if (!reportOpen && !lightboxOpen) return undefined;
         const onKeyDown = (event) => {
             if (event.key === 'Escape') {
                 setReportOpen(false);
+                setLightboxOpen(false);
             }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [reportOpen]);
+    }, [reportOpen, lightboxOpen]);
 
     useEffect(() => {
         let mounted = true;
         setLoading(true);
         setActiveImg(0);
+        setMediaTab('photos');
         setPhoneShown(false);
         setFeedback('');
         setAvatarError(false);
@@ -242,6 +248,11 @@ export default function AdDetailsPage() {
         e.currentTarget.src = '/images/placeholder-unit.jpg';
     };
 
+    const safeVirtualTourUrl =
+        typeof ad.virtual_tour_url === 'string' && ad.virtual_tour_url.trim().startsWith('https://')
+            ? ad.virtual_tour_url.trim()
+            : '';
+
     const shareUrl = ad?.share_slug ? `${window.location.origin}/u/${ad.share_slug}` : window.location.href;
     const waText = `مرحباً، أستفسر عن إعلان "${ad.title}" عبر منصة إيجاركو:\n${shareUrl}`;
     const whatsappHref = contactData.whatsapp
@@ -307,40 +318,97 @@ export default function AdDetailsPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-                <div className="space-y-6 lg:col-span-8">
-                    <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-xs">
-                        <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-zinc-100">
-                            <img
-                                src={images[activeImg]}
-                                alt={ad.title}
-                                onError={handleImgError}
-                                className="h-full w-full object-cover"
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setLightboxOpen(true)}
-                                className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-md transition hover:bg-white"
-                            >
-                                <Images className="h-4 w-4 text-[#19326A]" />
-                                شاهد جميع الصور ({images.length})
-                            </button>
-                        </div>
-
-                        {images.length > 1 && (
-                            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                                {images.map((img, idx) => (
+                <div className="min-w-0 space-y-6 lg:col-span-8">
+                    <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-[0_12px_32px_-16px_rgba(25,50,106,0.16)]">
+                        {safeVirtualTourUrl && (
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
                                     <button
-                                        key={idx}
                                         type="button"
-                                        onClick={() => setActiveImg(idx)}
-                                        className={`h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition ${
-                                            idx === activeImg ? 'border-[#19326A]' : 'border-transparent opacity-70 hover:opacity-100'
+                                        onClick={() => setMediaTab('photos')}
+                                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
+                                            mediaTab === 'photos'
+                                                ? 'bg-[#19326A] text-white shadow-xs'
+                                                : 'text-zinc-700 hover:bg-white'
                                         }`}
                                     >
-                                        <img src={img} alt="" onError={handleImgError} className="h-full w-full object-cover" />
+                                        <Images className="h-3.5 w-3.5" />
+                                        <span>معرض الصور ({images.length})</span>
                                     </button>
-                                ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => setMediaTab('tour')}
+                                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-extrabold transition ${
+                                            mediaTab === 'tour'
+                                                ? 'bg-[#E68A2E] text-white shadow-xs'
+                                                : 'text-[#19326A] hover:bg-white'
+                                        }`}
+                                    >
+                                        <Compass className="h-3.5 w-3.5" />
+                                        <span>جولة افتراضية 360°</span>
+                                    </button>
+                                </div>
+                                {mediaTab === 'tour' && (
+                                    <a
+                                        href={safeVirtualTourUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 text-xs font-bold text-[#19326A] hover:text-[#E68A2E]"
+                                    >
+                                        <ExternalLink className="h-3.5 w-3.5" />
+                                        <span>فتح في نافذة جديدة</span>
+                                    </a>
+                                )}
                             </div>
+                        )}
+
+                        {mediaTab === 'tour' && safeVirtualTourUrl ? (
+                            <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-[#122550]">
+                                <iframe
+                                    src={safeVirtualTourUrl}
+                                    title={`جولة 360° — ${ad.title}`}
+                                    sandbox="allow-scripts allow-same-origin allow-popups"
+                                    allow="fullscreen; xr-spatial-tracking"
+                                    loading="lazy"
+                                    className="h-full w-full border-0"
+                                />
+                            </div>
+                        ) : (
+                            <>
+                                <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-zinc-100">
+                                    <img
+                                        src={images[activeImg]}
+                                        alt={ad.title}
+                                        onError={handleImgError}
+                                        className="h-full w-full object-cover"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setLightboxOpen(true)}
+                                        className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-xl bg-white/95 px-3.5 py-2 text-xs font-bold text-[#18181B] shadow-md transition hover:bg-white"
+                                    >
+                                        <Images className="h-4 w-4 text-[#19326A]" />
+                                        شاهد جميع الصور ({images.length})
+                                    </button>
+                                </div>
+
+                                {images.length > 1 && (
+                                    <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+                                        {images.map((img, idx) => (
+                                            <button
+                                                key={idx}
+                                                type="button"
+                                                onClick={() => setActiveImg(idx)}
+                                                className={`h-16 w-24 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                                                    idx === activeImg ? 'border-[#19326A]' : 'border-transparent opacity-70 hover:opacity-100'
+                                                }`}
+                                            >
+                                                <img src={img} alt="" onError={handleImgError} className="h-full w-full object-cover" />
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
 
@@ -489,7 +557,7 @@ export default function AdDetailsPage() {
                     )}
                 </div>
 
-                <aside id="contact" className="space-y-4 lg:col-span-4">
+                <aside id="contact" className="min-w-0 space-y-4 lg:col-span-4">
                     <div className="sticky top-20 space-y-4">
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
                             <div className="flex items-center gap-3">
@@ -623,24 +691,51 @@ export default function AdDetailsPage() {
             )}
 
             {lightboxOpen && (
-                <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4">
-                    <button
-                        type="button"
-                        onClick={() => setLightboxOpen(false)}
-                        aria-label="إغلاق"
-                        className="mb-4 self-end rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
-                    >
-                        <X className="h-6 w-6" />
-                    </button>
-                    <img src={images[activeImg]} alt={ad.title} onError={handleImgError} className="max-h-[75vh] max-w-full rounded-2xl object-contain" />
-                    <div className="mt-4 flex gap-2 overflow-x-auto">
+                <div role="dialog" aria-modal="true" aria-label="معرض صور الإعلان" className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90 p-4">
+                    <div className="mb-4 flex w-full max-w-4xl items-center justify-between text-white">
+                        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold tabular-nums">
+                            {activeImg + 1} / {images.length}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => setLightboxOpen(false)}
+                            aria-label="إغلاق"
+                            className="rounded-full bg-white/10 p-2 text-white hover:bg-white/20"
+                        >
+                            <X className="h-6 w-6" />
+                        </button>
+                    </div>
+                    <div className="relative flex w-full max-w-4xl items-center justify-center">
+                        {images.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="الصورة السابقة"
+                                onClick={() => setActiveImg((prev) => (prev - 1 + images.length) % images.length)}
+                                className="absolute start-2 rounded-full bg-white/15 p-2.5 text-white backdrop-blur-xs transition hover:bg-white/25"
+                            >
+                                <ChevronRight className="h-5 w-5" />
+                            </button>
+                        )}
+                        <img src={images[activeImg]} alt={ad.title} onError={handleImgError} className="max-h-[72vh] max-w-full rounded-2xl object-contain" />
+                        {images.length > 1 && (
+                            <button
+                                type="button"
+                                aria-label="الصورة التالية"
+                                onClick={() => setActiveImg((prev) => (prev + 1) % images.length)}
+                                className="absolute end-2 rounded-full bg-white/15 p-2.5 text-white backdrop-blur-xs transition hover:bg-white/25"
+                            >
+                                <ChevronLeft className="h-5 w-5" />
+                            </button>
+                        )}
+                    </div>
+                    <div className="mt-4 flex w-full max-w-4xl gap-2 overflow-x-auto pb-1 sm:justify-center">
                         {images.map((img, idx) => (
                             <button
                                 key={idx}
                                 type="button"
                                 onClick={() => setActiveImg(idx)}
-                                className={`h-14 w-20 overflow-hidden rounded-xl border-2 ${
-                                    idx === activeImg ? 'border-[#E68A2E]' : 'border-transparent opacity-60'
+                                className={`h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                                    idx === activeImg ? 'border-[#E68A2E]' : 'border-transparent opacity-60 hover:opacity-100'
                                 }`}
                             >
                                 <img src={img} alt="" onError={handleImgError} className="h-full w-full object-cover" />

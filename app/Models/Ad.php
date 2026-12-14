@@ -59,6 +59,7 @@ class Ad extends Model
         'latitude',
         'longitude',
         'address',
+        'virtual_tour_url',
         'expires_at',
         'available_from',
         'available_to',

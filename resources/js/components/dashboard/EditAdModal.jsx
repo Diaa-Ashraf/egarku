@@ -17,6 +17,7 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
         is_for_students: Boolean(ad?.is_for_students),
         is_for_expats: Boolean(ad?.is_for_expats),
         is_b2b_ready: Boolean(ad?.is_b2b_ready),
+        virtual_tour_url: ad?.virtual_tour_url || '',
     });
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
@@ -31,6 +32,11 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        const trimmedTour = form.virtual_tour_url.trim();
+        if (trimmedTour && !trimmedTour.startsWith('https://')) {
+            setError('رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً.');
+            return;
+        }
         setSaving(true);
         setError('');
         try {
@@ -47,6 +53,7 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
             if (form.bedrooms_count !== '') payload.bedrooms_count = Number(form.bedrooms_count);
             if (form.bathrooms_count !== '') payload.bathrooms_count = Number(form.bathrooms_count);
             if (form.area_sqm !== '') payload.area_sqm = Number(form.area_sqm);
+            payload.virtual_tour_url = form.virtual_tour_url.trim() || null;
 
             const res = await adsApi.update(ad.id, payload);
             onSaved(res?.data || { ...ad, ...payload }, res?.message);
@@ -201,6 +208,21 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                             onChange={(e) => setForm({ ...form, description: e.target.value })}
                             placeholder="أضف أو حدّث وصف الوحدة..."
                             className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm outline-none focus:border-[#19326A]"
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="edit-ad-virtual-tour" className="mb-1 block text-xs font-bold text-zinc-700">
+                            رابط الجولة الافتراضية 360° (اختياري)
+                        </label>
+                        <input
+                            id="edit-ad-virtual-tour"
+                            type="url"
+                            dir="ltr"
+                            value={form.virtual_tour_url}
+                            onChange={(e) => setForm({ ...form, virtual_tour_url: e.target.value })}
+                            placeholder="https://my.matterport.com/show/..."
+                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
                         />
                     </div>
 

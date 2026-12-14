@@ -119,6 +119,20 @@ class AdForm
                             ->label('الوصف')
                             ->required()
                             ->columnSpanFull(),
+
+                        TextInput::make('virtual_tour_url')
+                            ->label('رابط الجولة الافتراضية 360° (اختياري)')
+                            ->type('url')
+                            ->rules(['url:https'])
+                            ->maxLength(500)
+                            ->validationMessages([
+                                'url' => 'رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً',
+                                'max' => 'رابط الجولة الافتراضية يجب ألا يتجاوز 500 حرف',
+                            ])
+                            ->placeholder('https://my.matterport.com/show/...')
+                            ->helperText('يدعم روابط HTTPS من Matterport أو Kuula أو أي جولة افتراضية آمنة')
+                            ->nullable()
+                            ->columnSpanFull(),
                     ]),
 
                 // ── الصور ─────────────────────────────────────

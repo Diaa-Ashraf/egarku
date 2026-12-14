@@ -48,6 +48,28 @@
     .tabular-nums {
         font-variant-numeric: tabular-nums;
     }
+
+    .perspective-stage {
+        perspective: 1200px;
+    }
+
+    .preserve-3d {
+        transform-style: preserve-3d;
+    }
+
+    .bg-architectural-grid {
+        background-image:
+            linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+        background-size: 36px 36px;
+    }
+
+    .bg-architectural-grid-dark {
+        background-image:
+            linear-gradient(to right, rgba(25, 50, 106, 0.045) 1px, transparent 1px),
+            linear-gradient(to bottom, rgba(25, 50, 106, 0.045) 1px, transparent 1px);
+        background-size: 28px 28px;
+    }
 }
 
 /* Continuous Seamless Infinite Marquee Ticker */
@@ -79,5 +101,9 @@
 
     .animate-marquee-loop {
         animation: none !important;
+    }
+
+    .preserve-3d {
+        transform: none !important;
     }
 }

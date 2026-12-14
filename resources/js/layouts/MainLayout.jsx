@@ -60,7 +60,7 @@ export default function MainLayout() {
 
     return (
         <div className="flex min-h-screen flex-col bg-[#F8F9FC] text-[#18181B]">
-            <header className="sticky top-0 z-40 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-md">
+            <header className="sticky top-0 z-40 border-b border-[#E5E7EB]/90 bg-white/95 shadow-[0_6px_24px_-16px_rgba(25,50,106,0.16)] backdrop-blur-md">
                 <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
                     <div className="flex min-w-0 items-center gap-4">
                         <Link to="/" className="flex shrink-0 items-center">
@@ -326,7 +326,7 @@ export default function MainLayout() {
                 <Outlet />
             </main>
 
-            <footer className="mt-16 bg-[#122550] text-slate-300">
+            <footer className="bg-architectural-grid mt-16 border-t-2 border-[#E68A2E]/60 bg-[#122550] text-slate-300">
                 <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8">
                     <div>
                         <Link to="/" className="inline-flex items-center rounded-xl bg-white px-3 py-1.5 shadow-xs">

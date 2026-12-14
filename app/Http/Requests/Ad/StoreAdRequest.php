@@ -52,6 +52,7 @@ class StoreAdRequest extends FormRequest
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
             'address' => 'nullable|string|max:255',
+            'virtual_tour_url' => 'nullable|url:https|max:500',
             'fields' => 'nullable|array',
             'fields.*' => 'string|max:500',
             'amenities' => 'nullable|array',
@@ -115,6 +116,8 @@ class StoreAdRequest extends FormRequest
             'bed_count.max' => 'عدد الأسرة لا يتجاوز 10 أسرة',
             'gender_preference.enum' => 'تفضيل الساكن غير صالح',
             'utilities_included.boolean' => 'قيمة شمول المرافق غير صالحة',
+            'virtual_tour_url.url' => 'رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً',
+            'virtual_tour_url.max' => 'رابط الجولة الافتراضية يجب ألا يتجاوز 500 حرف',
         ];
     }
 
@@ -136,6 +139,7 @@ class StoreAdRequest extends FormRequest
             'bed_count' => 'عدد الأسرة',
             'gender_preference' => 'تفضيل الساكن',
             'utilities_included' => 'شمول المرافق والإنترنت',
+            'virtual_tour_url' => 'رابط الجولة الافتراضية',
         ];
     }
 }

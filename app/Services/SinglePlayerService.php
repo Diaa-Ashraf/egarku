@@ -102,6 +102,7 @@ class SinglePlayerService
                         'last_availability_confirmed_at',
                         'ownership_verified',
                         'is_verified_listing',
+                        'virtual_tour_url',
                         'views_count',
                         'status',
                         'updated_at',

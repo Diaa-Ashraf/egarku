@@ -98,6 +98,7 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'ads.is_for_expats',
                 'ads.is_b2b_ready',
                 'ads.is_verified_listing',
+                'ads.virtual_tour_url',
                 'ads.availability_status',
                 'ads.availability_updated_at',
                 'ads.last_availability_confirmed_at',

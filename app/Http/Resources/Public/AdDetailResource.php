@@ -63,6 +63,7 @@ class AdDetailResource extends JsonResource
             'min_rental_months' => $ad->min_rental_months,
             'pets_allowed' => (bool) $ad->pets_allowed,
             'has_parking' => (bool) $ad->has_parking,
+            'virtual_tour_url' => $ad->virtual_tour_url,
             'views_count' => $ad->views_count,
             'created_at' => $ad->created_at?->toISOString(),
             'updated_at' => $ad->updated_at?->toISOString(),

@@ -268,6 +268,7 @@ class CoreSpineSchemaTest extends TestCase
             'pets_allowed' => false,
             'has_parking' => true,
             'is_b2b_ready' => true,
+            'virtual_tour_url' => 'https://my.matterport.com/show/?m=test360',
             'images' => [
                 UploadedFile::fake()->image('smart-1.jpg', 800, 600),
                 UploadedFile::fake()->image('smart-2.jpg', 800, 600),
@@ -279,6 +280,46 @@ class CoreSpineSchemaTest extends TestCase
             ->assertJsonPath('data.ad.property_type', PropertyType::Apartment->value)
             ->assertJsonPath('data.ad.bedrooms_count', 3)
             ->assertJsonPath('data.ad.has_parking', true)
-            ->assertJsonPath('data.ad.is_b2b_ready', true);
+            ->assertJsonPath('data.ad.is_b2b_ready', true)
+            ->assertJsonPath('data.ad.virtual_tour_url', 'https://my.matterport.com/show/?m=test360');
+
+        $smartAdId = (int) $smartResponse->json('data.ad.id');
+        $smartShareSlug = (string) $smartResponse->json('data.ad.share_slug');
+
+        // Reject unsafe or non-HTTPS virtual tour URLs on store & update
+        $this->post('/api/ads', [
+            'marketplace_id' => $base['marketplace']->id,
+            'category_id' => $base['category']->id,
+            'area_id' => $base['area']->id,
+            'title' => 'شقة برابط جولة غير آمن',
+            'description' => 'شقة تجربة للتحقق من رفض الروابط غير المشفرة في الجولة الافتراضية.',
+            'price' => 15000,
+            'virtual_tour_url' => 'http://insecure.example.com/tour',
+            'images' => [
+                UploadedFile::fake()->image('unsafe-1.jpg', 800, 600),
+                UploadedFile::fake()->image('unsafe-2.jpg', 800, 600),
+                UploadedFile::fake()->image('unsafe-3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['virtual_tour_url']);
+
+        $this->putJson("/api/ads/{$smartAdId}", [
+            'virtual_tour_url' => 'http://bad-update.example.com/tour',
+        ])->assertStatus(422)->assertJsonValidationErrors(['virtual_tour_url']);
+
+        $this->putJson("/api/ads/{$smartAdId}", [
+            'virtual_tour_url' => 'https://kuula.co/share/collection/updated360',
+        ])->assertOk()->assertJsonPath('data.virtual_tour_url', 'https://kuula.co/share/collection/updated360');
+
+        Ad::query()->whereKey($smartAdId)->update(['status' => 'active']);
+
+        $this->getJson("/api/ads/{$smartAdId}")
+            ->assertOk()
+            ->assertJsonPath('data.ad.virtual_tour_url', 'https://kuula.co/share/collection/updated360');
+
+        $this->getJson("/api/u/{$smartShareSlug}")
+            ->assertOk()
+            ->assertJsonPath('data.ad.virtual_tour_url', 'https://kuula.co/share/collection/updated360');
     }
 }

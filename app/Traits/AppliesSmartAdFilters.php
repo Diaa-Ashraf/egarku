@@ -44,6 +44,7 @@ trait AppliesSmartAdFilters
             'ads.availability_updated_at',
             'ads.last_availability_confirmed_at',
             'ads.is_b2b_ready',
+            'ads.virtual_tour_url',
             'ads.created_at',
             'ads.updated_at',
             'areas.id as area_id',

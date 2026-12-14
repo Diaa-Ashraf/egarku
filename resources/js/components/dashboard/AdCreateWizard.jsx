@@ -42,6 +42,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         is_b2b_ready: false,
         pets_allowed: false,
         has_parking: false,
+        virtual_tour_url: '',
         is_room_rental: Boolean(initialRoomMode),
         room_type: 'private_room',
         bed_count: 1,
@@ -118,6 +119,10 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         if (currentStep === 3) {
             if (String(form.description || '').trim().length < 30) {
                 return 'يرجى كتابة وصف تفصيلي للإعلان (30 حرفاً على الأقل).';
+            }
+            const tourUrl = String(form.virtual_tour_url || '').trim();
+            if (tourUrl && !tourUrl.startsWith('https://')) {
+                return 'رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً.';
             }
         }
         return '';
@@ -342,6 +347,24 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 onChange={(e) => setForm({ ...form, available_from: e.target.value })}
                                 className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             />
+                        </div>
+
+                        <div>
+                            <label htmlFor="wizard-virtual-tour" className="mb-1 block text-xs font-bold text-zinc-700">
+                                رابط الجولة الافتراضية 360° (اختياري)
+                            </label>
+                            <input
+                                id="wizard-virtual-tour"
+                                type="url"
+                                dir="ltr"
+                                placeholder="https://my.matterport.com/show/..."
+                                value={form.virtual_tour_url}
+                                onChange={(e) => setForm({ ...form, virtual_tour_url: e.target.value })}
+                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                            />
+                            <p className="mt-1 text-[11px] text-zinc-500">
+                                يدعم روابط HTTPS التفاعلية من Matterport أو Kuula لعرض جولة 3D داخل الإعلان.
+                            </p>
                         </div>
 
                         {dynamicFields.map((field) => (
