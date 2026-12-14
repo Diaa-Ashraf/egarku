@@ -5,6 +5,11 @@ import { Bell, CheckCheck, Trash2 } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
 
 function resolveNotificationRoute(item) {
+    const targetUrl = item?.data?.target_url;
+    if (typeof targetUrl === 'string' && targetUrl.startsWith('/') && !targetUrl.startsWith('//')) {
+        return targetUrl;
+    }
+
     const adId = item?.data?.ad_id || item?.related_id;
 
     switch (item?.type) {
@@ -78,13 +83,21 @@ export default function NotificationsBell() {
 
     useEffect(() => {
         fetchUnread();
+        const intervalId = window.setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                fetchUnread();
+            }
+        }, 45000);
         const onVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
                 fetchUnread();
             }
         };
         document.addEventListener('visibilitychange', onVisibilityChange);
-        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+        return () => {
+            window.clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
     }, [fetchUnread]);
 
     useEffect(() => {
