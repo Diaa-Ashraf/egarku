@@ -398,6 +398,8 @@ class ChatRepository implements ChatRepositoryInterface
             ['user_id' => $userId],
             120,
             static function () use ($userId): array {
+                $staleThreshold = now()->subDays(7)->toDateTimeString();
+
                 $adStats = DB::table('ads')
                     ->where('user_id', $userId)
                     ->whereNull('deleted_at')
@@ -406,10 +408,26 @@ class ChatRepository implements ChatRepositoryInterface
                         SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active_ads,
                         SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_ads,
                         SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) as expired_ads,
+                        SUM(CASE WHEN status = 'active' AND is_featured = 0 THEN 1 ELSE 0 END) as unfeatured_active_count,
+                        SUM(CASE WHEN status = 'active' AND (last_availability_confirmed_at IS NULL OR last_availability_confirmed_at < ?) THEN 1 ELSE 0 END) as stale_availability_count,
                         COALESCE(SUM(views_count), 0) as total_views,
                         COALESCE(SUM(contacts_count), 0) as total_contacts
-                    ")
+                    ", [$staleThreshold])
                     ->first();
+
+                $lowImageAdsCount = DB::query()
+                    ->fromSub(
+                        DB::table('ads')
+                            ->leftJoin('ad_images', 'ad_images.ad_id', '=', 'ads.id')
+                            ->where('ads.user_id', $userId)
+                            ->where('ads.status', 'active')
+                            ->whereNull('ads.deleted_at')
+                            ->groupBy('ads.id')
+                            ->havingRaw('COUNT(ad_images.id) < 5')
+                            ->select('ads.id'),
+                        'low_img_ads'
+                    )
+                    ->count();
 
                 $topAds = DB::table('ads')
                     ->where('user_id', $userId)
@@ -420,8 +438,26 @@ class ChatRepository implements ChatRepositoryInterface
                         'views_count',
                         'contacts_count',
                         'status',
+                        'is_featured',
                     ])
                     ->orderByDesc('views_count')
+                    ->limit(3)
+                    ->get();
+
+                $lowestAds = DB::table('ads')
+                    ->where('user_id', $userId)
+                    ->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->select([
+                        'id',
+                        'title',
+                        'views_count',
+                        'contacts_count',
+                        'is_featured',
+                    ])
+                    ->selectRaw('(SELECT COUNT(*) FROM ad_images WHERE ad_images.ad_id = ads.id) as images_count')
+                    ->orderBy('views_count')
+                    ->orderBy('contacts_count')
                     ->limit(3)
                     ->get();
 
@@ -440,9 +476,13 @@ class ChatRepository implements ChatRepositoryInterface
                     'active_ads' => (int) ($adStats?->active_ads ?? 0),
                     'pending_ads' => (int) ($adStats?->pending_ads ?? 0),
                     'expired_ads' => (int) ($adStats?->expired_ads ?? 0),
+                    'unfeatured_active_count' => (int) ($adStats?->unfeatured_active_count ?? 0),
+                    'stale_availability_count' => (int) ($adStats?->stale_availability_count ?? 0),
+                    'low_image_ads_count' => (int) $lowImageAdsCount,
                     'total_views' => (int) ($adStats?->total_views ?? 0),
                     'total_contacts' => (int) ($adStats?->total_contacts ?? 0),
                     'top_performing_ads' => $topAds->toArray(),
+                    'lowest_performing_ads' => $lowestAds->toArray(),
                     'contacts_breakdown' => $contactsBreakdown,
                 ];
             }

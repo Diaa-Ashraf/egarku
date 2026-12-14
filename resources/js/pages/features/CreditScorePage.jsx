@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award, CheckCircle2, ShieldCheck, TrendingUp } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';

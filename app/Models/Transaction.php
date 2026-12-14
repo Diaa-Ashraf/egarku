@@ -13,7 +13,7 @@ class Transaction extends Model
         'vendor_profile_id', 'plan_id', 'ad_id', 'banner_id',
         'featured_partner_id', // ✅ جديد
         'payable_type', 'payable_id',
-        'amount', 'type', 'method', 'status', 'reference', 'notes',
+        'amount', 'type', 'method', 'status', 'reference', 'proof_image', 'notes',
     ];
 
     public function user(): BelongsTo

@@ -98,7 +98,7 @@ class ChatService implements ChatServiceInterface
 
         if (! $aiEnabled) {
             return [
-                'reply' => $this->buildVendorAnalyticsFallback($stats),
+                'reply' => $this->buildVendorAnalyticsFallback($stats, $message),
                 'stats' => $stats,
                 'fallback' => true,
             ];
@@ -107,10 +107,10 @@ class ChatService implements ChatServiceInterface
         $statsContext = $this->formatVendorStatsContext($stats);
 
         $systemPrompt = "أنت مستشار تطوير أعمال وتسويق عقاري في منصة 'إيجاركو'.\n"
-            ."مهمتك تحليل أداء إعلانات المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية لزيادة المشاهدات والتواصل.\n"
+            ."مهمتك الإجابة المباشرة على سؤال المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية.\n"
             ."قواعد التحليل الإلزامية:\n"
-            ."1. تحدث باللغة العربية بأسلوب عملي ومشجع.\n"
-            ."2. حلل الأرقام بدقة (نسبة التواصل للمشاهدات، الإعلانات النشطة والمعلقة والمنتهية، قنوات التواصل).\n"
+            ."1. أجب عن سؤال المعلن المحدد مباشرة بالعربية ولا تكرر ملخصاً عاماً إذا سأل عن نقطة معينة.\n"
+            ."2. اذكر أسماء إعلاناته وأرقامه الحقيقية بدقة.\n"
             ."3. قدم 3 خطوات عملية قابلة للتنفيذ فوراً.\n\n"
             ."بيانات أداء المعلن الحالية:\n".$statsContext;
 
@@ -118,7 +118,7 @@ class ChatService implements ChatServiceInterface
         $isFallback = $reply === null;
 
         return [
-            'reply' => $reply ?? $this->buildVendorAnalyticsFallback($stats),
+            'reply' => $reply ?? $this->buildVendorAnalyticsFallback($stats, $message),
             'stats' => $stats,
             'fallback' => $isFallback,
         ];
@@ -355,41 +355,163 @@ class ChatService implements ChatServiceInterface
     }
 
     /**
-     * Build a real data-backed Arabic performance report for vendors when AI is unavailable.
+     * Build a real data-backed Arabic performance answer tailored to the vendor's question.
      *
      * @param  array<string, mixed>  $stats
      */
-    private function buildVendorAnalyticsFallback(array $stats): string
+    private function buildVendorAnalyticsFallback(array $stats, string $message = ''): string
     {
         $totalAds = (int) ($stats['total_ads'] ?? 0);
         $activeAds = (int) ($stats['active_ads'] ?? 0);
         $pendingAds = (int) ($stats['pending_ads'] ?? 0);
         $expiredAds = (int) ($stats['expired_ads'] ?? 0);
+        $unfeaturedCount = (int) ($stats['unfeatured_active_count'] ?? 0);
+        $staleAvailCount = (int) ($stats['stale_availability_count'] ?? 0);
+        $lowImageCount = (int) ($stats['low_image_ads_count'] ?? 0);
         $totalViews = (int) ($stats['total_views'] ?? 0);
         $totalContacts = (int) ($stats['total_contacts'] ?? 0);
 
         if ($totalAds === 0) {
-            return "لا توجد إعلانات مسجلة في حسابك حتى الآن.\nابدأ بنشر أول إعلان مع 3 صور واضحة وسعر تنافسي ليظهر في نتائج البحث فوراً.";
+            return "لا توجد إعلانات مسجلة في حسابك حتى الآن.\nابدأ بنشر أول إعلان مع 5 صور واضحة وسعر تنافسي ليظهر في نتائج البحث فوراً.";
         }
 
         $conversionRate = $totalViews > 0 ? round(($totalContacts / $totalViews) * 100, 1) : 0.0;
+        $normalized = $this->normalizeArabicText($message);
+        $topAd = $stats['top_performing_ads'][0] ?? null;
+        $lowestAd = $stats['lowest_performing_ads'][0] ?? null;
+
+        $wantsViews = str_contains($normalized, 'مشاهد') || str_contains($normalized, 'ظهور')
+            || str_contains($normalized, 'زيار') || str_contains($normalized, 'انتشار')
+            || str_contains($normalized, 'زود') || str_contains($normalized, 'زياد')
+            || str_contains($normalized, 'تحسين');
+
+        $wantsConversion = str_contains($normalized, 'تواصل') || str_contains($normalized, 'تحويل')
+            || str_contains($normalized, 'عملاء') || str_contains($normalized, 'مكالم')
+            || str_contains($normalized, 'واتساب') || str_contains($normalized, 'استفسار')
+            || str_contains($normalized, 'رسايل') || str_contains($normalized, 'رسائل');
+
+        $wantsWeakest = str_contains($normalized, 'اضعف') || str_contains($normalized, 'اقل')
+            || str_contains($normalized, 'اسوا') || str_contains($normalized, 'ضعيف');
+
+        $wantsTop = str_contains($normalized, 'افضل') || str_contains($normalized, 'اعلي')
+            || str_contains($normalized, 'احسن') || str_contains($normalized, 'انجح');
+
+        $wantsStatus = str_contains($normalized, 'معلق') || str_contains($normalized, 'مراجع')
+            || str_contains($normalized, 'منتهي') || str_contains($normalized, 'حاله');
+
+        if ($wantsWeakest && ! empty($stats['lowest_performing_ads'])) {
+            $lines = ["أقل إعلاناتك النشطة من حيث المشاهدات حالياً ({$activeAds} إعلان نشط):"];
+            foreach ($stats['lowest_performing_ads'] as $idx => $ad) {
+                $num = $idx + 1;
+                $lines[] = "{$num}. \"{$ad->title}\" — {$ad->views_count} مشاهدة، {$ad->contacts_count} تواصل.";
+            }
+            $lines[] = '';
+            $lines[] = 'كيف ترفعها فوراً:';
+            $lines[] = '- أضف صوراً أكثر وضوحاً (5 صور على الأقل) واكتب تفاصيل المزايا والسعر بوضوح في أول سطر من العنوان.';
+            if ($unfeaturedCount > 0) {
+                $lines[] = "- لديك {$unfeaturedCount} إعلان نشط غير مميز؛ تمييز أهم إعلان يرفعه لأول نتائج السوق والرئيسية.";
+            }
+
+            return implode("\n", $lines);
+        }
+
+        if ($wantsTop && ! empty($stats['top_performing_ads'])) {
+            $lines = ['أفضل إعلاناتك أداءً حتى الآن:'];
+            foreach ($stats['top_performing_ads'] as $idx => $ad) {
+                $num = $idx + 1;
+                $adConv = $ad->views_count > 0 ? round(($ad->contacts_count / $ad->views_count) * 100, 1) : 0.0;
+                $lines[] = "{$num}. \"{$ad->title}\" — {$ad->views_count} مشاهدة، {$ad->contacts_count} تواصل (تحويل {$adConv}%).";
+            }
+            $lines[] = '- النصيحة: استخدم نفس صياغة العنوان وجودة الصور في باقي إعلاناتك وأكّد التوفر أسبوعياً للحفاظ على الصدارة.';
+
+            return implode("\n", $lines);
+        }
+
+        if ($wantsStatus) {
+            return implode("\n", [
+                'حالة إعلاناتك الحالية:',
+                "- نشط: {$activeAds} إعلان.",
+                "- قيد المراجعة: {$pendingAds} إعلان.",
+                "- منتهي الصلاحية: {$expiredAds} إعلان.",
+                $expiredAds > 0
+                    ? '- الخطوة التالية: جدّد الإعلانات المنتهية من تبويب "إعلاناتي" لاسترجاع ظهورها.'
+                    : '- كل إعلاناتك في حالة جيدة؛ داوم على زر "تأكيد التوفر" أسبوعياً.',
+            ]);
+        }
+
+        if ($wantsConversion) {
+            $breakdown = $stats['contacts_breakdown'] ?? [];
+            $wa = (int) ($breakdown['whatsapp'] ?? 0);
+            $phone = (int) ($breakdown['phone'] ?? 0);
+            $inquiry = (int) ($breakdown['inquiry'] ?? 0);
+
+            $lines = [
+                "تحليل تحويل المشاهدات إلى تواصل (الحالي: {$totalContacts} تواصل من {$totalViews} مشاهدة = {$conversionRate}%):",
+                "- توزيع التواصل: واتساب ({$wa}) | كشف رقم الهاتف ({$phone}) | استفسار داخلي ({$inquiry}).",
+                '- خطوات رفع التواصل:',
+                '1. أضف صورة رئيسية حقيقية ومشرقة للوحدة ووضح السعر وموعد التوفر والتشطيب بدقة.',
+                '2. فعّل الرد السريع على الواتساب وأضف رابط جولة افتراضية 360° إن توفر لزيادة ثقة المستأجر الجاد.',
+                '3. راجع طلبات "المستأجرون المطابقون" وأرسل دعوات معاينة مباشرة بدلاً من انتظار التواصل فقط.',
+            ];
+
+            return implode("\n", $lines);
+        }
+
+        if ($wantsViews) {
+            $avgViews = $activeAds > 0 ? round($totalViews / $activeAds) : 0;
+            $lines = [
+                "خطة تحسين وزيادة مشاهدات إعلاناتك (الإجمالي الحالي: {$totalViews} مشاهدة بمتوسط {$avgViews} مشاهدة للإعلان):",
+            ];
+            if ($lowestAd) {
+                $lines[] = "- إعلان يحتاج دفعة فورية: \"{$lowestAd->title}\" ({$lowestAd->views_count} مشاهدة فقط).";
+            }
+            if ($topAd) {
+                $lines[] = "- إعلانك الأقوى للمقارنة: \"{$topAd->title}\" ({$topAd->views_count} مشاهدة).";
+            }
+            $lines[] = 'خطوات التنفيذ الموصى بها حسب حسابك:';
+            if ($lowImageCount > 0) {
+                $lines[] = "1. لديك {$lowImageCount} إعلان نشط بأقل من 5 صور: أكمل ألبوم الصور واجعل الصورة الأولى للغرفة الرئيسية بإضاءة نهارية واضحة.";
+            } else {
+                $lines[] = '1. حدّث عناوين الإعلانات الأقل مشاهدة لتشمل اسم المنطقة وعدد الغرف والسعر أو أبرز ميزة.';
+            }
+            if ($staleAvailCount > 0) {
+                $lines[] = "2. لديك {$staleAvailCount} إعلان لم يُؤكد توفره مؤخراً: اضغط \"تأكيد التوفر\" في تبويب \"إعلاناتي\" لرفعه كإعلان محدّث في البحث.";
+            } else {
+                $lines[] = '2. استمر في تأكيد التوفر أسبوعياً وأضف جولة 360° لرفع ظهور إعلاناتك في الفلاتر الذكية.';
+            }
+            if ($unfeaturedCount > 0) {
+                $lines[] = "3. لديك {$unfeaturedCount} إعلان غير مميز: تمييز أقوى إعلان من تبويب \"خدمات التميز\" يضعه في الصفحة الرئيسية وأعلى نتائج السوق.";
+            } elseif ($expiredAds > 0) {
+                $lines[] = "3. لديك {$expiredAds} إعلان منتهي: جدّده فوراً لاسترجاع زياراته.";
+            } else {
+                $lines[] = '3. شارك رابط الوحدة الاحترافي من "أدوات المشاركة" في جروبات العقارات المستهدفة لقياس وجلب مشاهدات مباشرة.';
+            }
+
+            return implode("\n", $lines);
+        }
+
         $lines = [
             'ملخص أداء إعلاناتك الفعلي:',
             "- الإعلانات: {$totalAds} إجمالي ({$activeAds} نشط، {$pendingAds} قيد المراجعة، {$expiredAds} منتهي).",
             "- التفاعل: {$totalViews} مشاهدة و{$totalContacts} طلب تواصل (نسبة التحويل {$conversionRate}%).",
         ];
 
-        $topAd = $stats['top_performing_ads'][0] ?? null;
         if ($topAd) {
             $lines[] = "- أعلى إعلان أداءً: \"{$topAd->title}\" ({$topAd->views_count} مشاهدة، {$topAd->contacts_count} تواصل).";
+        }
+        if ($lowestAd && $lowestAd->id !== ($topAd->id ?? null)) {
+            $lines[] = "- أقل إعلان مشاهدة: \"{$lowestAd->title}\" ({$lowestAd->views_count} مشاهدة).";
         }
 
         $recommendations = [];
         if ($expiredAds > 0) {
             $recommendations[] = "جدد {$expiredAds} إعلان منتهي من لوحة المعلن لاستعادة الظهور.";
         }
+        if ($staleAvailCount > 0) {
+            $recommendations[] = "أكّد توفر {$staleAvailCount} إعلان ليبقى في صدارة نتائج البحث.";
+        }
         if ($totalViews > 20 && $conversionRate < 3.0) {
-            $recommendations[] = 'نسبة التواصل أقل من 3%؛ حسّن العنوان والسعر وأضف تفاصيل المزايا والصور لتشجيع المستأجرين على الاتصال.';
+            $recommendations[] = 'نسبة التواصل أقل من 3%؛ حسّن العنوان والسعر وأضف تفاصيل المزايا لتشجيع المستأجرين على الاتصال.';
         }
         if ($pendingAds > 0) {
             $recommendations[] = "لديك {$pendingAds} إعلان بانتظار المراجعة وتفعيل الظهور.";
@@ -479,14 +601,33 @@ class ChatService implements ChatServiceInterface
             $topAdsText = "لا توجد إعلانات منشورة بعد.\n";
         }
 
+        $lowestAdsText = '';
+        if (! empty($stats['lowest_performing_ads'])) {
+            foreach ($stats['lowest_performing_ads'] as $ad) {
+                $imagesCount = (int) ($ad->images_count ?? 0);
+                $lowestAdsText .= "- إعلان (#{$ad->id}) '{$ad->title}': {$ad->views_count} مشاهدة، {$ad->contacts_count} تواصل، {$imagesCount} صور (مميز: "
+                    .($ad->is_featured ? 'نعم' : 'لا').")\n";
+            }
+        } else {
+            $lowestAdsText = "لا توجد بيانات إضافية.\n";
+        }
+
+        $unfeaturedCount = (int) ($stats['unfeatured_active_count'] ?? 0);
+        $staleAvailabilityCount = (int) ($stats['stale_availability_count'] ?? 0);
+        $lowImageAdsCount = (int) ($stats['low_image_ads_count'] ?? 0);
+
         return "إجمالي الإعلانات: {$stats['total_ads']}\n"
             ."الإعلانات النشطة: {$stats['active_ads']}\n"
             ."الإعلانات المعلقة للمراجعة: {$stats['pending_ads']}\n"
             ."الإعلانات المنتهية: {$stats['expired_ads']}\n"
+            ."الإعلانات النشطة غير المميزة: {$unfeaturedCount}\n"
+            ."إعلانات تحتاج تأكيد التوافر: {$staleAvailabilityCount}\n"
+            ."إعلانات أقل من 5 صور: {$lowImageAdsCount}\n"
             ."إجمالي المشاهدات: {$stats['total_views']}\n"
             ."إجمالي طلبات التواصل: {$stats['total_contacts']}\n\n"
             ."قنوات التواصل الأكثر استخداماً:\n".$breakdownText."\n"
-            ."أفضل الإعلانات أداءً:\n".$topAdsText;
+            ."أفضل الإعلانات أداءً:\n".$topAdsText."\n"
+            ."أضعف الإعلانات أداءً:\n".$lowestAdsText;
     }
 
     private function extractKeywords(string $message): array

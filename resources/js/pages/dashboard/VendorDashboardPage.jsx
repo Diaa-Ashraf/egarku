@@ -137,7 +137,8 @@ export default function VendorDashboardPage() {
     const [editingAd, setEditingAd] = useState(null);
     const [roomTrustTarget, setRoomTrustTarget] = useState(null);
     const [aiPrompt, setAiPrompt] = useState('');
-    const [aiReply, setAiReply] = useState('');
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiHistory, setAiHistory] = useState([]);
     const [msg, setMsg] = useState('');
     const [weeklyDigest, setWeeklyDigest] = useState(null);
     const [confirmingAdId, setConfirmingAdId] = useState(null);
@@ -389,15 +390,27 @@ export default function VendorDashboardPage() {
         }
     };
 
-    const askVendorAi = async (e) => {
-        e.preventDefault();
-        if (!aiPrompt.trim()) return;
+    const runVendorAiQuery = async (promptText) => {
+        const clean = String(promptText || '').trim();
+        if (!clean || aiLoading) return;
+        setAiLoading(true);
+        setAiHistory((prev) => [...prev, { role: 'user', text: clean }]);
+        setAiPrompt('');
         try {
-            const res = await dashboardApi.chatVendor(aiPrompt.trim());
-            setAiReply(res?.data?.reply || res?.data?.answer || 'تم التحليل.');
+            const res = await dashboardApi.chatVendor(clean);
+            const answer = res?.data?.reply || res?.data?.answer || 'تم التحليل.';
+            setAiHistory((prev) => [...prev, { role: 'assistant', text: answer }]);
         } catch (err) {
-            setAiReply(err?.response?.data?.message || 'خدمة مساعد المعلن غير متاحة لصلاحياتك الحالية.');
+            const errText = err?.response?.data?.message || 'خدمة مساعد المعلن غير متاحة لصلاحياتك الحالية.';
+            setAiHistory((prev) => [...prev, { role: 'assistant', text: errText }]);
+        } finally {
+            setAiLoading(false);
         }
+    };
+
+    const askVendorAi = (e) => {
+        e.preventDefault();
+        runVendorAiQuery(aiPrompt);
     };
 
     const closeShareKit = () => {
@@ -1262,24 +1275,71 @@ export default function VendorDashboardPage() {
 
                     {tab === 'ai' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
-                            <h2 className="flex items-center gap-2 text-lg font-extrabold">
-                                <Bot className="h-5 w-5 text-[#19326A]" />
-                                مساعد المعلن الذكي
-                            </h2>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#19326A]">
+                                        <Bot className="h-5 w-5 text-[#E68A2E]" />
+                                        مساعد المعلن الذكي
+                                    </h2>
+                                    <p className="mt-0.5 text-xs text-zinc-500">
+                                        اسأل عن أي نقطة في أداء إعلاناتك (المشاهدات، التواصل، أضعف الإعلانات، أو الحالة) وسيرد عليك بأرقام حسابك الحقيقية.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="mt-4 flex flex-wrap gap-2">
+                                {[
+                                    'كيف أزود المشاهدات؟',
+                                    'كيف أرفع نسبة التواصل؟',
+                                    'ما هي أضعف إعلاناتي؟',
+                                    'ملخص أدائي بالكامل',
+                                ].map((quickQ) => (
+                                    <button
+                                        key={quickQ}
+                                        type="button"
+                                        disabled={aiLoading}
+                                        onClick={() => runVendorAiQuery(quickQ)}
+                                        className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]/40 hover:bg-[#EEF2FA] disabled:opacity-50"
+                                    >
+                                        {quickQ}
+                                    </button>
+                                ))}
+                            </div>
+
                             <form onSubmit={askVendorAi} className="mt-4 flex flex-col gap-2 sm:flex-row">
                                 <input
                                     type="text"
                                     aria-label="سؤال مساعد المعلن الذكي"
                                     value={aiPrompt}
                                     onChange={(e) => setAiPrompt(e.target.value)}
-                                    placeholder="اسأل عن أداء إعلاناتك أو كيفية تحسين المشاهدات..."
-                                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                                    placeholder="اسأل عن تحسين المشاهدات، زيادة التواصل، أو أضعف إعلاناتك..."
+                                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                                 />
-                                <button type="submit" className="h-11 rounded-xl bg-[#19326A] px-5 text-sm font-bold text-white">
-                                    تحليل
+                                <button
+                                    type="submit"
+                                    disabled={aiLoading}
+                                    className="h-11 rounded-xl bg-[#19326A] px-6 text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                >
+                                    {aiLoading ? 'جاري التحليل...' : 'تحليل'}
                                 </button>
                             </form>
-                            {aiReply && <div className="mt-4 rounded-xl bg-[#F8F9FC] p-4 text-sm leading-relaxed">{aiReply}</div>}
+
+                            {aiHistory.length > 0 && (
+                                <div className="mt-5 space-y-3">
+                                    {aiHistory.map((item, idx) => (
+                                        <div
+                                            key={idx}
+                                            className={`rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-line ${
+                                                item.role === 'user'
+                                                    ? 'bg-[#EEF2FA] font-bold text-[#19326A]'
+                                                    : 'border border-[#E5E7EB] bg-[#F8F9FC] text-[#18181B]'
+                                            }`}
+                                        >
+                                            {item.text}
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     )}
                         </motion.div>

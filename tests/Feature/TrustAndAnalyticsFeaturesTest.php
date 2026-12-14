@@ -15,9 +15,11 @@ use App\Models\City;
 use App\Models\ContactLog;
 use App\Models\FeatureFlag;
 use App\Models\Marketplace;
+use App\Models\Plan;
 use App\Models\RoomListing;
 use App\Models\Setting;
 use App\Models\TenantMatchProfile;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
@@ -715,5 +717,121 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         ]);
         $emptyCitySearch->assertOk()
             ->assertJsonCount(0, 'data.ads');
+    }
+
+    public function test_vendor_ai_chat_returns_question_specific_fallback_for_views_and_conversion(): void
+    {
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'فيلا توين هاوس بمسبح خاص',
+            'description' => 'وصف العقار تفصيلي للفيلا بمسبح خاص وتجهيز كامل.',
+            'price' => 25000,
+            'price_unit' => 'monthly',
+            'property_type' => 'villa',
+            'status' => 'active',
+            'views_count' => 267,
+            'contacts_count' => 8,
+            'is_featured' => false,
+        ]);
+
+        Setting::set('ai_provider', 'openai', 'ai');
+        Setting::set('openai_api_key', '', 'ai');
+
+        Sanctum::actingAs($vendorUser);
+
+        $viewsResp = $this->postJson('/api/chat/vendor', [
+            'message' => 'تحسين المشاهدات',
+        ]);
+
+        $viewsResp->assertOk()
+            ->assertJsonPath('data.fallback', true);
+        $viewsReply = (string) $viewsResp->json('data.reply');
+        $this->assertStringContainsString('خطة تحسين وزيادة مشاهدات إعلاناتك', $viewsReply);
+        $this->assertStringNotContainsString('ملخص أداء إعلاناتك الفعلي', $viewsReply);
+
+        $convResp = $this->postJson('/api/chat/vendor', [
+            'message' => 'كيف أرفع نسبة التواصل؟',
+        ]);
+
+        $convResp->assertOk()
+            ->assertJsonPath('data.fallback', true);
+        $convReply = (string) $convResp->json('data.reply');
+        $this->assertStringContainsString('تحليل تحويل المشاهدات إلى تواصل', $convReply);
+    }
+
+    public function test_subscription_checkout_requires_manual_transfer_proof_prevents_duplicates_and_exposes_pending_status(): void
+    {
+        [$vendorUser, , , , , , , $vendor] = $this->seedVendorAndMarket();
+
+        $plan = Plan::create([
+            'name' => 'باقة المالك المباشر',
+            'slug' => 'owner-direct-plan',
+            'target_audience' => 'owner',
+            'ad_limit' => 5,
+            'featured_limit' => 1,
+            'price' => 299,
+            'duration_days' => 30,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        Setting::set('vodafone_number', '01099887766', 'payment');
+        Setting::set('instapay_number', 'ejarku@instapay', 'payment');
+        Storage::fake('public');
+
+        Sanctum::actingAs($vendorUser);
+
+        // Missing reference & proof_image must fail validation with 422
+        $invalidResp = $this->postJson('/api/subscribe', [
+            'plan_id' => $plan->id,
+            'method' => 'instapay',
+        ]);
+
+        $invalidResp->assertStatus(422)
+            ->assertJsonValidationErrors(['reference', 'proof_image']);
+
+        // Submitting valid transfer reference and receipt image succeeds
+        $validResp = $this->post('/api/subscribe', [
+            'plan_id' => $plan->id,
+            'method' => 'instapay',
+            'reference' => 'IPN-99221144',
+            'proof_image' => UploadedFile::fake()->image('receipt.jpg'),
+            'notes' => 'تم التحويل من تطبيق البنك',
+        ], ['Accept' => 'application/json']);
+
+        $validResp->assertOk()
+            ->assertJsonPath('data.method', 'instapay')
+            ->assertJsonPath('data.reference', 'IPN-99221144');
+
+        $tx = Transaction::where('vendor_profile_id', $vendor->id)->latest('id')->first();
+        $this->assertNotNull($tx);
+        $this->assertSame('pending', $tx->status);
+        $this->assertSame('IPN-99221144', $tx->reference);
+        $this->assertNotEmpty($tx->proof_image);
+        Storage::disk('public')->assertExists($tx->proof_image);
+
+        // Duplicate pending subscription for same plan is blocked with 422
+        $duplicateResp = $this->post('/api/subscribe', [
+            'plan_id' => $plan->id,
+            'method' => 'instapay',
+            'reference' => 'IPN-99221199',
+            'proof_image' => UploadedFile::fake()->image('receipt2.jpg'),
+        ], ['Accept' => 'application/json']);
+
+        $duplicateResp->assertStatus(422);
+
+        // Subscription dashboard endpoint returns pending_subscription & live payment channels
+        $subResp = $this->getJson('/api/dashboard/subscription');
+        $subResp->assertOk()
+            ->assertJsonPath('data.pending_subscription.plan_id', $plan->id)
+            ->assertJsonPath('data.pending_subscription.reference', 'IPN-99221144')
+            ->assertJsonPath('data.payment_channels.vodafone_cash', '01099887766')
+            ->assertJsonPath('data.payment_channels.instapay', 'ejarku@instapay');
     }
 }

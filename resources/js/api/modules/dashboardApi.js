@@ -30,7 +30,14 @@ export const dashboardApi = {
                 headers: { 'Content-Type': 'multipart/form-data' },
             })
             .then((r) => r.data),
-    subscribe: (payload) => apiClient.post('/subscribe', payload).then((r) => r.data),
+    subscribe: (payload) =>
+        apiClient
+            .post(
+                '/subscribe',
+                payload,
+                payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+            )
+            .then((r) => r.data),
     purchaseService: (payload) => apiClient.post('/services/purchase', payload).then((r) => r.data),
     getMatchingTenants: (adId) => apiClient.get(`/dashboard/ads/${adId}/matching-tenants`).then((r) => r.data),
     inviteTenant: (adId, payload) => apiClient.post(`/dashboard/ads/${adId}/invite-tenant`, payload).then((r) => r.data),

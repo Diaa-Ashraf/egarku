@@ -13,8 +13,12 @@ use App\Models\FeaturedPartner;
 use App\Models\FeaturedPurchase;
 use App\Models\MarketingPackageOrder;
 use App\Models\ServicePrice;
+use App\Models\Setting;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\CacheVersion;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -57,7 +61,21 @@ class PaymentService implements PaymentServiceInterface
             throw new \Exception('الباقة غير موجودة', 404);
         }
 
+        $hasPending = Transaction::query()
+            ->where('vendor_profile_id', $vendor->id)
+            ->where('plan_id', $plan->id)
+            ->where('type', 'subscription')
+            ->where('status', 'pending')
+            ->exists();
+
+        if ($hasPending) {
+            throw new \Exception('لديك طلب اشتراك قيد المراجعة بالفعل لهذه الباقة، يرجى انتظار تأكيد الإدارة.', 422);
+        }
+
         $method = $data['method'];
+        $proofPath = isset($data['proof_image']) && $data['proof_image'] instanceof UploadedFile
+            ? $data['proof_image']->store('payment_proofs', 'public')
+            : null;
 
         // إنشاء transaction بـ pending
         $transaction = $this->paymentRepository->createTransaction([
@@ -67,7 +85,12 @@ class PaymentService implements PaymentServiceInterface
             'type' => 'subscription',
             'method' => $method,
             'status' => 'pending',
+            'reference' => isset($data['reference']) ? trim((string) $data['reference']) : null,
+            'proof_image' => $proofPath,
+            'notes' => isset($data['notes']) ? trim((string) $data['notes']) : null,
         ]);
+
+        CacheVersion::bump('dashboard');
 
         return match ($method) {
             'paymob' => $this->handlePaymob($transaction, $plan, $user),
@@ -344,11 +367,12 @@ class PaymentService implements PaymentServiceInterface
         return [
             'method' => $transaction->method,
             'transaction_id' => $transaction->id,
+            'reference' => $transaction->reference,
             'amount' => $plan->price,
-            'message' => 'سيتم تفعيل باقتك بعد تأكيد الدفع من الأدمن',
+            'message' => 'تم استلام طلب الاشتراك وإيصال التحويل بنجاح، وسيتم تفعيل باقتك فور مراجعة الإدارة.',
             'payment_details' => [
-                'vodafone_cash' => config('services.payment.vodafone_number'),
-                'instapay' => config('services.payment.instapay_number'),
+                'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
+                'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
             ],
         ];
     }
