@@ -7,8 +7,9 @@ import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
-    const { marketplaces, cities } = useAppConfig();
+    const { marketplaces, cities, isFeatureLive } = useAppConfig();
     const { user } = useAuth();
+    const b2bLive = isFeatureLive('b2b_housing');
     const reduceMotion = useReducedMotion();
     const [step, setStep] = useState(1);
     const [areas, setAreas] = useState([]);
@@ -230,41 +231,67 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                             </select>
                         )}
 
-                        <input
-                            type="text"
-                            required
-                            placeholder="عنوان الإعلان"
-                            value={form.title}
-                            onChange={(e) => setForm({ ...form, title: e.target.value })}
-                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
-                        />
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div>
+                            <label htmlFor="wizard-title" className="mb-1 block text-xs font-bold text-zinc-700">
+                                عنوان الإعلان <span className="text-rose-600">*</span>
+                            </label>
                             <input
-                                type="number"
+                                id="wizard-title"
+                                type="text"
                                 required
-                                placeholder="السعر الأساسي (ج.م)"
-                                value={form.price}
-                                onChange={(e) => setForm({ ...form, price: e.target.value })}
-                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
+                                placeholder="مثال: شقة 3 غرف مفروشة قريبة من الخدمات"
+                                value={form.title}
+                                onChange={(e) => setForm({ ...form, title: e.target.value })}
+                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
                             />
-                            <input
-                                type="number"
-                                placeholder="سعر أسبوعي B2B (اختياري)"
-                                value={form.weekly_price}
-                                onChange={(e) => setForm({ ...form, weekly_price: e.target.value })}
-                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm"
-                            />
-                            <select
-                                value={form.price_unit}
-                                onChange={(e) => setForm({ ...form, price_unit: e.target.value })}
-                                className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
-                            >
-                                <option value="daily">يومي</option>
-                                <option value="weekly">أسبوعي</option>
-                                <option value="monthly">شهري</option>
-                                <option value="yearly">سنوي</option>
-                            </select>
+                        </div>
+
+                        <div className={`grid grid-cols-1 gap-3 ${b2bLive ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                            <div>
+                                <label htmlFor="wizard-price" className="mb-1 block text-xs font-bold text-zinc-700">
+                                    السعر الأساسي (ج.م) <span className="text-rose-600">*</span>
+                                </label>
+                                <input
+                                    id="wizard-price"
+                                    type="number"
+                                    required
+                                    placeholder="مثال: 15000"
+                                    value={form.price}
+                                    onChange={(e) => setForm({ ...form, price: e.target.value })}
+                                    className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+                            {b2bLive && (
+                                <div>
+                                    <label htmlFor="wizard-weekly-price" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        سعر أسبوعي B2B (اختياري)
+                                    </label>
+                                    <input
+                                        id="wizard-weekly-price"
+                                        type="number"
+                                        placeholder="سعر أسبوعي للشركات"
+                                        value={form.weekly_price}
+                                        onChange={(e) => setForm({ ...form, weekly_price: e.target.value })}
+                                        className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
+                                    />
+                                </div>
+                            )}
+                            <div>
+                                <label htmlFor="wizard-price-unit" className="mb-1 block text-xs font-bold text-zinc-700">
+                                    وحدة السعر
+                                </label>
+                                <select
+                                    id="wizard-price-unit"
+                                    value={form.price_unit}
+                                    onChange={(e) => setForm({ ...form, price_unit: e.target.value })}
+                                    className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold outline-none focus:border-[#19326A]"
+                                >
+                                    <option value="daily">يومي</option>
+                                    <option value="weekly">أسبوعي</option>
+                                    <option value="monthly">شهري</option>
+                                    <option value="yearly">سنوي</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                 )}
@@ -392,10 +419,12 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 <input type="checkbox" checked={form.is_furnished} onChange={(e) => setForm({ ...form, is_furnished: e.target.checked })} />
                                 مفروش
                             </label>
-                            <label className="flex items-center gap-1.5">
-                                <input type="checkbox" checked={form.is_b2b_ready} onChange={(e) => setForm({ ...form, is_b2b_ready: e.target.checked })} />
-                                جاهز للشركات B2B
-                            </label>
+                            {b2bLive && (
+                                <label className="flex items-center gap-1.5">
+                                    <input type="checkbox" checked={form.is_b2b_ready} onChange={(e) => setForm({ ...form, is_b2b_ready: e.target.checked })} />
+                                    جاهز للشركات B2B
+                                </label>
+                            )}
                             <label className="flex items-center gap-1.5">
                                 <input type="checkbox" checked={form.pets_allowed} onChange={(e) => setForm({ ...form, pets_allowed: e.target.checked })} />
                                 الحيوانات مسموحة

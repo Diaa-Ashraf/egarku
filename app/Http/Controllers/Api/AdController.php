@@ -78,17 +78,21 @@ class AdController extends Controller
     // POST /api/ads/{id}/contact
     public function contact(ContactAdRequest $request, int $id): JsonResponse
     {
-        $data = $this->adService->contact(
-            $id,
-            $request->type,
-            auth()->id(),
-            (string) $request->ip(),
-            $request->message,
-            $request->boolean('wants_whatsapp_reply'),
-            $request->input('source', $request->query('src'))
-        );
+        try {
+            $data = $this->adService->contact(
+                $id,
+                $request->type,
+                auth('sanctum')->id(),
+                (string) $request->ip(),
+                $request->message,
+                $request->boolean('wants_whatsapp_reply'),
+                $request->input('source', $request->query('src'))
+            );
 
-        return $this->success($data);
+            return $this->success($data);
+        } catch (ModelNotFoundException) {
+            return $this->notFound('الإعلان غير موجود');
+        }
     }
 
     // POST /api/ads/{id}/save

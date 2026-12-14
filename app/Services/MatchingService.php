@@ -492,10 +492,11 @@ class MatchingService
 
         $profiles = $profilesQuery->limit(250)->get();
 
-        $invitedProfileIds = AdMatchInvitation::query()
+        $invitationsByProfile = AdMatchInvitation::query()
             ->where('ad_id', $adId)
-            ->pluck('match_profile_id')
-            ->all();
+            ->select(['match_profile_id', 'status', 'message'])
+            ->get()
+            ->keyBy('match_profile_id');
 
         $isDirectOwner = (bool) ($ad->ownership_verified || $ad->vendorProfile?->is_direct_owner_verified);
 
@@ -512,10 +513,11 @@ class MatchingService
 
             return true;
         })
-            ->map(function (TenantMatchProfile $profile) use ($ad, $invitedProfileIds): array {
+            ->map(function (TenantMatchProfile $profile) use ($ad, $invitationsByProfile): array {
                 $eval = $this->scoreAdAgainstProfile($ad, $profile);
                 $fullName = trim((string) ($profile->user?->name ?? 'مستأجر'));
                 $firstName = explode(' ', $fullName)[0] ?: 'مستأجر';
+                $existingInvitation = $invitationsByProfile->get($profile->id);
 
                 return [
                     'match_profile_id' => $profile->id,
@@ -527,7 +529,9 @@ class MatchingService
                     'budget_max' => $profile->budget_max !== null ? (float) $profile->budget_max : null,
                     'move_in_date' => $profile->move_in_date?->format('Y-m-d'),
                     'rental_duration_months' => $profile->rental_duration_months,
-                    'already_invited' => in_array($profile->id, $invitedProfileIds, true),
+                    'already_invited' => $existingInvitation !== null,
+                    'invitation_status' => $existingInvitation?->status?->value,
+                    'invitation_message' => $existingInvitation?->message,
                 ];
             })
             ->filter(static fn (array $item): bool => $item['match_score'] >= $minScore)

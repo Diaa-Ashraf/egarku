@@ -2,10 +2,12 @@ import React, { Component, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+    AlertTriangle,
     Award,
     BarChart3,
     BedDouble,
     Bot,
+    Calendar,
     CheckCircle2,
     Copy,
     ExternalLink,
@@ -153,6 +155,12 @@ export default function VendorDashboardPage() {
     const [inviteNotes, setInviteNotes] = useState({});
     const [invitingProfileId, setInvitingProfileId] = useState(null);
     const [matchingLoading, setMatchingLoading] = useState(false);
+    const [pendingDeleteAd, setPendingDeleteAd] = useState(null);
+    const [deletingAdId, setDeletingAdId] = useState(null);
+    const [inviteModalTarget, setInviteModalTarget] = useState(null);
+    const [invitePreferredAt, setInvitePreferredAt] = useState('');
+    const [inviteCustomMessage, setInviteCustomMessage] = useState('');
+    const [inviteModalError, setInviteModalError] = useState('');
 
     const defaultVerifyType = isCompanyOrDev
         ? 'commercial_register'
@@ -295,14 +303,19 @@ export default function VendorDashboardPage() {
         setShareKitFeedback('المتصفح لا يدعم النسخ التلقائي.');
     };
 
-    const handleDeleteAd = async (adId) => {
-        if (!window.confirm('هل أنت متأكد من حذف هذا الإعلان؟')) return;
+    const confirmDeleteAd = async () => {
+        if (!pendingDeleteAd) return;
+        const targetId = pendingDeleteAd.id;
+        setDeletingAdId(targetId);
         try {
-            await adsApi.destroy(adId);
-            setMyAds((prev) => prev.filter((item) => Number(item.id) !== Number(adId)));
+            await adsApi.destroy(targetId);
+            setMyAds((prev) => prev.filter((item) => Number(item.id) !== Number(targetId)));
+            setPendingDeleteAd(null);
             setMsg('تم حذف الإعلان بنجاح.');
         } catch (err) {
             setMsg(err?.response?.data?.message || 'تعذر حذف الإعلان.');
+        } finally {
+            setDeletingAdId(null);
         }
     };
 
@@ -412,26 +425,55 @@ export default function VendorDashboardPage() {
         }
     };
 
-    const handleInviteTenant = async (matchProfileId) => {
-        if (!selectedAdId || !matchProfileId) return;
-        const noteText = (inviteNotes[matchProfileId] || '').trim();
-        setInvitingProfileId(matchProfileId);
+    const openInviteModal = (tenant) => {
+        const profileId = tenant.match_profile_id ?? tenant.id;
+        setInviteModalTarget({
+            profileId,
+            tenantName: tenant.tenant_first_name || tenant.user?.name || 'مستأجر جاد',
+            requestTitle: tenant.request_title || '',
+        });
+        setInvitePreferredAt('');
+        setInviteCustomMessage(inviteNotes[profileId] || '');
+        setInviteModalError('');
+    };
+
+    const handleInviteTenant = async (e) => {
+        e.preventDefault();
+        if (!selectedAdId || !inviteModalTarget?.profileId) return;
+        const { profileId } = inviteModalTarget;
+        const parts = [];
+        if (invitePreferredAt) {
+            parts.push(`الموعد المقترح للمعاينة: ${invitePreferredAt.replace('T', ' ')}`);
+        }
+        if (inviteCustomMessage.trim()) {
+            parts.push(inviteCustomMessage.trim());
+        }
+        const combinedMessage = parts.join('\n').trim();
+
+        setInvitingProfileId(profileId);
+        setInviteModalError('');
         try {
             await dashboardApi.inviteTenant(selectedAdId, {
-                match_profile_id: matchProfileId,
-                ...(noteText ? { message: noteText } : {}),
+                match_profile_id: profileId,
+                ...(combinedMessage ? { message: combinedMessage } : {}),
             });
             setMatchingTenants((prev) =>
                 prev.map((item) =>
-                    Number(item.match_profile_id ?? item.id) === Number(matchProfileId)
-                        ? { ...item, already_invited: true }
+                    Number(item.match_profile_id ?? item.id) === Number(profileId)
+                        ? {
+                              ...item,
+                              already_invited: true,
+                              invitation_status: 'sent',
+                              invitation_message: combinedMessage || null,
+                          }
                         : item
                 )
             );
-            setInviteNotes((prev) => ({ ...prev, [matchProfileId]: '' }));
+            setInviteNotes((prev) => ({ ...prev, [profileId]: '' }));
+            setInviteModalTarget(null);
             setMsg('تم إرسال الدعوة للمستأجر المطابق بنجاح.');
         } catch (err) {
-            setMsg(err?.response?.data?.message || 'تعذر إرسال الدعوة.');
+            setInviteModalError(err?.response?.data?.message || 'تعذر إرسال الدعوة.');
         } finally {
             setInvitingProfileId(null);
         }
@@ -904,10 +946,20 @@ export default function VendorDashboardPage() {
                         <AdCreateWizard
                             key={createInRoomMode ? 'wizard-room' : 'wizard-standard'}
                             initialRoomMode={createInRoomMode}
-                            onCreated={() => {
+                            onCreated={(createdAd) => {
                                 setCreateInRoomMode(false);
+                                dashboardApi
+                                    .getMyAds()
+                                    .then((r) => {
+                                        const list = Array.isArray(r?.data) ? r.data : [];
+                                        setMyAds(list);
+                                        if (createdAd?.id) {
+                                            setSelectedAdId(String(createdAd.id));
+                                        }
+                                    })
+                                    .catch(() => {});
                                 selectTab('ads', false);
-                                setMsg('تم نشر الإعلان بنجاح وهو قيد المراجعة.');
+                                setMsg('تم نشر الإعلان بنجاح وهو قيد المراجعة من الإدارة.');
                             }}
                         />
                     )}
@@ -916,11 +968,23 @@ export default function VendorDashboardPage() {
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
                             <h2 className="text-lg font-extrabold">إعلاناتي وأدوات المشاركة</h2>
                             <div className="mt-4 space-y-3">
-                                {myAds.map((ad) => (
+                                {myAds.map((ad) => {
+                                    const statusBadge = {
+                                        active: { label: 'نشط', cls: 'bg-[#ECFDF5] text-[#0F766E]' },
+                                        pending: { label: 'قيد المراجعة', cls: 'bg-[#FFF4E5] text-[#92400E]' },
+                                        rejected: { label: 'مرفوض', cls: 'bg-rose-50 text-rose-700' },
+                                        expired: { label: 'منتهي', cls: 'bg-zinc-200 text-zinc-700' },
+                                    }[ad.status] || { label: ad.status || 'قيد المراجعة', cls: 'bg-zinc-100 text-zinc-700' };
+                                    const isAdActive = ad.status === 'active';
+
+                                    return (
                                     <div key={ad.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-[#F8F9FC] p-4">
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2">
                                                 <p className="font-bold text-[#18181B]">{ad.title}</p>
+                                                <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${statusBadge.cls}`}>
+                                                    {statusBadge.label}
+                                                </span>
                                                 {Boolean(ad.is_verified_listing) && (
                                                     <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
                                                         إعلان موثّق
@@ -942,13 +1006,13 @@ export default function VendorDashboardPage() {
                                                 {ad.last_availability_confirmed_at && (
                                                     <span>
                                                         {' '}| آخر تأكيد:{' '}
-                                                        {new Date(ad.last_availability_confirmed_at).toLocaleDateString('ar-EG')}
+                                                        {new Date(ad.last_availability_confirmed_at).toLocaleDateString('en-CA').replace(/-/g, '/')}
                                                     </span>
                                                 )}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {(ad.status === 'active' || ad.availability_prompted_at || ad.auto_hidden_at) && (
+                                            {(isAdActive || ad.availability_prompted_at || ad.auto_hidden_at) && (
                                                 <button
                                                     type="button"
                                                     disabled={confirmingAdId === ad.id}
@@ -968,9 +1032,11 @@ export default function VendorDashboardPage() {
                                             )}
                                             <select
                                                 aria-label="حالة توفر الإعلان"
+                                                title={!isAdActive ? 'يتاح تغيير الإتاحة بعد موافقة الإدارة' : 'حالة توفر الإعلان'}
+                                                disabled={!isAdActive}
                                                 value={ad.availability_status || 'available'}
                                                 onChange={(e) => handleAvailability(ad.id, e.target.value)}
-                                                className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                                className="h-10 rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
                                             >
                                                 <option value="available">متاحة</option>
                                                 <option value="reserved">محجوزة</option>
@@ -996,7 +1062,7 @@ export default function VendorDashboardPage() {
                                             <button
                                                 type="button"
                                                 aria-label="حذف الإعلان"
-                                                onClick={() => handleDeleteAd(ad.id)}
+                                                onClick={() => setPendingDeleteAd(ad)}
                                                 className="inline-flex h-10 items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1004,7 +1070,8 @@ export default function VendorDashboardPage() {
                                             </button>
                                         </div>
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
                     )}
@@ -1048,8 +1115,14 @@ export default function VendorDashboardPage() {
                                         const score = Math.round(Number(t.match_score ?? 75));
                                         const isInvited = Boolean(t.already_invited);
                                         const reasons = Array.isArray(t.matched_reasons) ? t.matched_reasons : [];
-                                        const budgetMin = t.budget_min ? Number(t.budget_min).toLocaleString('ar-EG') : null;
-                                        const budgetMax = t.budget_max ? Number(t.budget_max).toLocaleString('ar-EG') : null;
+                                        const budgetMin = t.budget_min ? Number(t.budget_min).toLocaleString('en-US') : null;
+                                        const budgetMax = t.budget_max ? Number(t.budget_max).toLocaleString('en-US') : null;
+                                        const inviteStatusMeta = {
+                                            sent: { label: 'بانتظار رد المستأجر', cls: 'bg-[#FFF4E5] text-[#92400E]' },
+                                            viewed: { label: 'تمت المشاهدة', cls: 'bg-[#EEF2FA] text-[#19326A]' },
+                                            accepted: { label: 'وافق على المعاينة', cls: 'bg-[#ECFDF5] text-[#0F766E]' },
+                                            declined: { label: 'اعتذر عن المعاينة', cls: 'bg-zinc-200 text-zinc-700' },
+                                        }[t.invitation_status] || { label: 'تم إرسال الدعوة', cls: 'bg-[#ECFDF5] text-[#0F766E]' };
 
                                         return (
                                             <div key={profileId} className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4 text-sm">
@@ -1102,37 +1175,29 @@ export default function VendorDashboardPage() {
                                                         )}
                                                     </div>
 
-                                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[210px]">
-                                                        {!isInvited && (
-                                                            <input
-                                                                type="text"
-                                                                placeholder="ملاحظة قصيرة للدعوة (اختياري)"
-                                                                value={inviteNotes[profileId] || ''}
-                                                                onChange={(e) =>
-                                                                    setInviteNotes((prev) => ({
-                                                                        ...prev,
-                                                                        [profileId]: e.target.value,
-                                                                    }))
-                                                                }
-                                                                className="h-9 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs focus:border-[#19326A] focus:outline-none"
-                                                            />
+                                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[220px]">
+                                                        {isInvited ? (
+                                                            <div className="space-y-1.5 rounded-xl border border-[#E5E7EB] bg-white p-2.5 text-xs">
+                                                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${inviteStatusMeta.cls}`}>
+                                                                    {inviteStatusMeta.label}
+                                                                </span>
+                                                                {t.invitation_message && (
+                                                                    <p className="line-clamp-2 whitespace-pre-line text-[11px] text-zinc-600">
+                                                                        {t.invitation_message}
+                                                                    </p>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                disabled={invitingProfileId === profileId}
+                                                                onClick={() => openInviteModal(t)}
+                                                                className="inline-flex min-h-[40px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                                            >
+                                                                <Calendar className="h-3.5 w-3.5" />
+                                                                <span>دعوة للمعاينة</span>
+                                                            </button>
                                                         )}
-                                                        <button
-                                                            type="button"
-                                                            disabled={isInvited || invitingProfileId === profileId}
-                                                            onClick={() => handleInviteTenant(profileId)}
-                                                            className={`min-h-[40px] shrink-0 rounded-xl px-4 text-xs font-bold transition ${
-                                                                isInvited
-                                                                    ? 'border border-emerald-200 bg-emerald-50 text-[#0F766E]'
-                                                                    : 'bg-[#19326A] text-white hover:bg-[#122550] disabled:opacity-60'
-                                                            }`}
-                                                        >
-                                                            {isInvited
-                                                                ? 'تمت الدعوة'
-                                                                : invitingProfileId === profileId
-                                                                  ? 'جاري الإرسال...'
-                                                                  : 'دعوة للمعاينة'}
-                                                        </button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1292,7 +1357,7 @@ export default function VendorDashboardPage() {
                                                         <p className="mt-3 text-base font-extrabold text-[#19326A] tabular-nums">
                                                             {isSuccessFee
                                                                 ? `0 ج.م مقدم — رسوم نجاح ${pkg.success_fee_pct ?? 50}% عند التعاقد`
-                                                                : `${Number(pkg.upfront_amount ?? pkg.price ?? 0).toLocaleString('ar-EG')} ج.م`}
+                                                                : `${Number(pkg.upfront_amount ?? pkg.price ?? 0).toLocaleString('en-US')} ج.م`}
                                                         </p>
                                                     </div>
                                                     <button
@@ -1584,6 +1649,9 @@ export default function VendorDashboardPage() {
                                 const whatsappCopy = shareKit.copy?.whatsapp_copy || '';
                                 const facebookCopy = shareKit.copy?.facebook_copy || '';
                                 const totals = shareKit.analytics?.totals || {};
+                                const linkedAd = myAds.find((item) => Number(item.id) === Number(shareKit.ad?.id));
+                                const adStatus = shareKit.ad?.status || linkedAd?.status || 'active';
+                                const isShareAdActive = adStatus === 'active';
 
                                 return (
                                     <>
@@ -1594,7 +1662,7 @@ export default function VendorDashboardPage() {
                                                     <p className="mt-0.5 break-words text-xs font-bold text-zinc-500">{shareKit.ad.title}</p>
                                                 )}
                                             </div>
-                                            {directUrl && (
+                                            {directUrl && isShareAdActive && (
                                                 <a
                                                     href={directUrl}
                                                     target="_blank"
@@ -1606,6 +1674,15 @@ export default function VendorDashboardPage() {
                                                 </a>
                                             )}
                                         </div>
+
+                                        {!isShareAdActive && (
+                                            <div role="alert" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
+                                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#E68A2E]" />
+                                                <span>
+                                                    هذا الإعلان قيد المراجعة حالياً (أو غير نشط) — سيعمل رابط المشاركة تلقائياً فور موافقة الإدارة عليه، وتم تعطيل النسخ مؤقتاً حتى التفعيل.
+                                                </span>
+                                            </div>
+                                        )}
 
                                         {shareKitFeedback && (
                                             <div
@@ -1628,9 +1705,9 @@ export default function VendorDashboardPage() {
                                                     <button
                                                         type="button"
                                                         aria-label="نسخ الرابط المباشر"
-                                                        disabled={!directUrl}
+                                                        disabled={!directUrl || !isShareAdActive}
                                                         onClick={() => copyText(directUrl, 'تم نسخ الرابط المباشر للوحدة.')}
-                                                        className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-[#19326A] text-white transition hover:bg-[#122550] disabled:opacity-50"
+                                                        className="inline-flex h-10 min-w-[40px] shrink-0 items-center justify-center rounded-lg bg-[#19326A] text-white transition hover:bg-[#122550] disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         <Copy className="h-4 w-4" />
                                                     </button>
@@ -1640,18 +1717,18 @@ export default function VendorDashboardPage() {
                                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                                 <button
                                                     type="button"
-                                                    disabled={!whatsappUrl}
+                                                    disabled={!whatsappUrl || !isShareAdActive}
                                                     onClick={() => copyText(whatsappUrl, 'تم نسخ رابط تتبع واتساب.')}
-                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:opacity-50"
+                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     <Copy className="h-3.5 w-3.5 text-emerald-700" />
                                                     <span>نسخ رابط واتساب</span>
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    disabled={!facebookUrl}
+                                                    disabled={!facebookUrl || !isShareAdActive}
                                                     onClick={() => copyText(facebookUrl, 'تم نسخ رابط تتبع فيسبوك.')}
-                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:opacity-50"
+                                                    className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] transition hover:border-[#19326A] disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     <Copy className="h-3.5 w-3.5 text-[#19326A]" />
                                                     <span>نسخ رابط فيسبوك</span>
@@ -1665,8 +1742,9 @@ export default function VendorDashboardPage() {
                                                     <p className="text-xs font-bold text-zinc-600">نص جاهز للنشر على واتساب</p>
                                                     <button
                                                         type="button"
+                                                        disabled={!isShareAdActive}
                                                         onClick={() => copyText(whatsappCopy, 'تم نسخ نص مشاركة واتساب.')}
-                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline"
+                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         نسخ النص
                                                     </button>
@@ -1683,8 +1761,9 @@ export default function VendorDashboardPage() {
                                                     <p className="text-xs font-bold text-zinc-600">نص جاهز لمنشورات فيسبوك</p>
                                                     <button
                                                         type="button"
+                                                        disabled={!isShareAdActive}
                                                         onClick={() => copyText(facebookCopy, 'تم نسخ نص منشور فيسبوك.')}
-                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline"
+                                                        className="inline-flex min-h-[40px] items-center rounded-lg px-2.5 text-xs font-bold text-[#19326A] hover:underline disabled:cursor-not-allowed disabled:opacity-50"
                                                     >
                                                         نسخ النص
                                                     </button>
@@ -1856,7 +1935,7 @@ export default function VendorDashboardPage() {
                                                                     <span>{addon.label}</span>
                                                                 </span>
                                                                 <span className="shrink-0 tabular-nums">
-                                                                    +{Number(addon.price || 0).toLocaleString('ar-EG')} ج.م
+                                                                    +{Number(addon.price || 0).toLocaleString('en-US')} ج.م
                                                                 </span>
                                                             </label>
                                                         );
@@ -1892,7 +1971,7 @@ export default function VendorDashboardPage() {
 
                                         <div className="mt-4 flex items-center justify-between rounded-2xl bg-[#EEF2FA] px-4 py-3 text-sm font-extrabold text-[#19326A]">
                                             <span>الإجمالي المستحق مقدماً</span>
-                                            <span className="tabular-nums">{grandTotal.toLocaleString('ar-EG')} ج.م</span>
+                                            <span className="tabular-nums">{grandTotal.toLocaleString('en-US')} ج.م</span>
                                         </div>
 
                                         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -1915,6 +1994,173 @@ export default function VendorDashboardPage() {
                                     </>
                                 );
                             })()}
+                        </motion.form>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {pendingDeleteAd && (
+                    <motion.div
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0 }}
+                        onClick={() => !deletingAdId && setPendingDeleteAd(null)}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+                    >
+                        <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="delete-ad-modal-title"
+                            onClick={(e) => e.stopPropagation()}
+                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl"
+                        >
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="flex items-center gap-2.5">
+                                    <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                        <Trash2 className="h-5 w-5" />
+                                    </div>
+                                    <div>
+                                        <h3 id="delete-ad-modal-title" className="text-base font-extrabold text-[#18181B]">
+                                            تأكيد حذف الإعلان
+                                        </h3>
+                                        <p className="text-xs text-zinc-500">لا يمكن التراجع عن هذا الإجراء بعد التنفيذ.</p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    disabled={Boolean(deletingAdId)}
+                                    aria-label="إغلاق"
+                                    onClick={() => setPendingDeleteAd(null)}
+                                    className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+                            <p className="mt-4 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs font-bold text-[#19326A]">
+                                {pendingDeleteAd.title}
+                            </p>
+                            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    disabled={Boolean(deletingAdId)}
+                                    onClick={() => setPendingDeleteAd(null)}
+                                    className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                >
+                                    إلغاء
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={Boolean(deletingAdId)}
+                                    onClick={confirmDeleteAd}
+                                    className="min-h-[42px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                                >
+                                    {deletingAdId ? 'جاري الحذف...' : 'تأكيد الحذف'}
+                                </button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {inviteModalTarget && (
+                    <motion.div
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0 }}
+                        onClick={() => !invitingProfileId && setInviteModalTarget(null)}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+                    >
+                        <motion.form
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="invite-tenant-modal-title"
+                            onSubmit={handleInviteTenant}
+                            onClick={(e) => e.stopPropagation()}
+                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl"
+                        >
+                            <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3.5">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-bold text-[#E68A2E]">دعوة معاينة مباشرة</p>
+                                    <h3 id="invite-tenant-modal-title" className="mt-0.5 text-base font-extrabold text-[#19326A]">
+                                        دعوة {inviteModalTarget.tenantName}
+                                    </h3>
+                                    {inviteModalTarget.requestTitle && (
+                                        <p className="mt-0.5 truncate text-xs text-zinc-500">
+                                            الطلب: {inviteModalTarget.requestTitle}
+                                        </p>
+                                    )}
+                                </div>
+                                <button
+                                    type="button"
+                                    disabled={Boolean(invitingProfileId)}
+                                    aria-label="إغلاق"
+                                    onClick={() => setInviteModalTarget(null)}
+                                    className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            </div>
+
+                            {inviteModalError && (
+                                <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                                    {inviteModalError}
+                                </div>
+                            )}
+
+                            <div className="mt-4">
+                                <label htmlFor="invite-preferred-at" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
+                                    موعد مقترح للمعاينة (اختياري)
+                                </label>
+                                <input
+                                    id="invite-preferred-at"
+                                    type="datetime-local"
+                                    value={invitePreferredAt}
+                                    onChange={(e) => setInvitePreferredAt(e.target.value)}
+                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+
+                            <div className="mt-3">
+                                <label htmlFor="invite-message" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
+                                    رسالة للمستأجر (اختياري)
+                                </label>
+                                <textarea
+                                    id="invite-message"
+                                    rows={3}
+                                    value={inviteCustomMessage}
+                                    onChange={(e) => setInviteCustomMessage(e.target.value)}
+                                    placeholder="اكتب تفاصيل العنوان أو الموعد المتاح للمعاينة..."
+                                    className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+
+                            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                <button
+                                    type="button"
+                                    disabled={Boolean(invitingProfileId)}
+                                    onClick={() => setInviteModalTarget(null)}
+                                    className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                >
+                                    إلغاء
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={Boolean(invitingProfileId)}
+                                    className="min-h-[42px] rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                >
+                                    {invitingProfileId ? 'جاري إرسال الدعوة...' : 'إرسال دعوة المعاينة'}
+                                </button>
+                            </div>
                         </motion.form>
                     </motion.div>
                 )}

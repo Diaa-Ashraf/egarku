@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Interfaces;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -10,6 +12,8 @@ interface SearchRepositoryInterface
     public function getActiveMarketplaces(): Collection;
 
     public function getActiveCities(): Collection;
+
+    public function getActiveAreas(): Collection;
 
     public function getActiveCategories(): Collection;
 

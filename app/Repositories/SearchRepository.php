@@ -29,6 +29,11 @@ class SearchRepository implements SearchRepositoryInterface
         return $this->getDictionaries()['cities'];
     }
 
+    public function getActiveAreas(): Collection
+    {
+        return $this->getDictionaries()['areas'];
+    }
+
     public function getActiveCategories(): Collection
     {
         return $this->getDictionaries()['categories'];
@@ -59,6 +64,11 @@ class SearchRepository implements SearchRepositoryInterface
                 ->limit(200)
                 ->get();
 
+            $areas = DB::table('areas')
+                ->select(['id', 'name', 'city_id'])
+                ->limit(500)
+                ->get();
+
             $categories = DB::table('categories')
                 ->select(['id', 'name', 'slug', 'marketplace_id'])
                 ->limit(200)
@@ -67,6 +77,7 @@ class SearchRepository implements SearchRepositoryInterface
             return [
                 'marketplaces' => $marketplaces,
                 'cities' => $cities,
+                'areas' => $areas,
                 'categories' => $categories,
             ];
         });
@@ -85,24 +96,26 @@ class SearchRepository implements SearchRepositoryInterface
         }
 
         if ($keyword !== '') {
-            $words = array_filter(explode(' ', $keyword));
-            $query->where(static function ($q) use ($keyword, $words): void {
-                $q->where('ads.title', 'LIKE', "%{$keyword}%")
-                    ->orWhere('ads.description', 'LIKE', "%{$keyword}%")
-                    ->orWhere('categories.name', 'LIKE', "%{$keyword}%")
-                    ->orWhere('marketplaces.name', 'LIKE', "%{$keyword}%")
-                    ->orWhere('marketplaces.slug', 'LIKE', "%{$keyword}%")
-                    ->orWhere('areas.name', 'LIKE', "%{$keyword}%");
+            $words = array_values(array_filter(
+                preg_split('/\s+/u', trim($keyword)) ?: [],
+                static fn (string $word): bool => mb_strlen($word) >= 2
+            ));
 
-                foreach ($words as $word) {
-                    if (mb_strlen($word) >= 2) {
-                        $q->orWhere('ads.title', 'LIKE', "%{$word}%")
-                            ->orWhere('ads.description', 'LIKE', "%{$word}%")
-                            ->orWhere('categories.name', 'LIKE', "%{$word}%")
-                            ->orWhere('marketplaces.name', 'LIKE', "%{$word}%");
+            foreach ($words as $word) {
+                $variants = $this->expandArabicWordVariants($word);
+                $query->where(static function ($wordQuery) use ($variants): void {
+                    foreach ($variants as $idx => $variant) {
+                        $escaped = addcslashes($variant, '\\%_');
+                        $method = $idx === 0 ? 'where' : 'orWhere';
+                        $wordQuery->{$method}('ads.title', 'LIKE', "%{$escaped}%")
+                            ->orWhere('ads.description', 'LIKE', "%{$escaped}%")
+                            ->orWhere('categories.name', 'LIKE', "%{$escaped}%")
+                            ->orWhere('marketplaces.name', 'LIKE', "%{$escaped}%")
+                            ->orWhere('marketplaces.slug', 'LIKE', "%{$escaped}%")
+                            ->orWhere('areas.name', 'LIKE', "%{$escaped}%");
                     }
-                }
-            });
+                });
+            }
         }
 
         $this->applySmartFilters($query, $filters);
@@ -113,5 +126,39 @@ class SearchRepository implements SearchRepositoryInterface
         collect($paginator->items())->transform(fn (object $item): object => $this->normalizeAdCardItem($item));
 
         return $paginator;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function expandArabicWordVariants(string $word): array
+    {
+        $normalized = preg_replace(['/[إأآ]/u', '/ى/u'], ['ا', 'ي'], $word) ?? $word;
+        $bases = array_values(array_unique([$word, $normalized]));
+        $variants = $bases;
+
+        foreach ($bases as $base) {
+            if (str_ends_with($base, 'ة')) {
+                $variants[] = mb_substr($base, 0, -1).'ه';
+            } elseif (str_ends_with($base, 'ه')) {
+                $variants[] = mb_substr($base, 0, -1).'ة';
+            }
+
+            if (str_ends_with($base, 'ي')) {
+                $variants[] = mb_substr($base, 0, -1).'ى';
+            } elseif (str_ends_with($base, 'ى')) {
+                $variants[] = mb_substr($base, 0, -1).'ي';
+            }
+
+            if (str_starts_with($base, 'ا')) {
+                $tail = mb_substr($base, 1);
+                $variants[] = 'أ'.$tail;
+                $variants[] = 'إ'.$tail;
+            } elseif (str_starts_with($base, 'أ') || str_starts_with($base, 'إ')) {
+                $variants[] = 'ا'.mb_substr($base, 1);
+            }
+        }
+
+        return array_values(array_unique($variants));
     }
 }

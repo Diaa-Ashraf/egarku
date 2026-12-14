@@ -127,7 +127,7 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     const saved = Boolean(user ? isAdSaved(ad?.id) : ad?.is_saved);
 
     const imageSrc = ad?.main_image || ad?.image || '/images/placeholder-unit.jpg';
-    const priceLabel = Number(ad?.price || 0).toLocaleString('ar-EG');
+    const priceLabel = Number(ad?.price || 0).toLocaleString('en-US');
     const unitLabel = PRICE_UNIT_LABELS[ad?.price_unit] || ad?.price_unit || 'شهر';
     const isDirectOwner = Boolean(
         ad?.ownership_verified || ad?.is_direct_owner_verified || ad?.vendor?.is_direct_owner_verified
@@ -141,7 +141,7 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     const categoryBadgeColor = BADGE_PALETTE[ad?.marketplace_slug] || 'bg-[#19326A]';
     const locationText = [ad?.area_name, ad?.city_name].filter(Boolean).join('، ') || 'القاهرة';
     const rawUpdated = ad?.availability_updated_at || ad?.last_availability_confirmed_at || ad?.updated_at || ad?.created_at;
-    const dateText = rawUpdated ? String(rawUpdated).slice(0, 10) : 'حديثاً';
+    const dateText = rawUpdated ? String(rawUpdated).slice(0, 10).replace(/-/g, '/') : 'حديثاً';
     const specs = buildSpecs(ad);
 
     const handleImgError = (e) => {

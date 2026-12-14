@@ -141,14 +141,18 @@ export default function AdDetailsPage() {
     };
 
     const handleContact = async (type) => {
-        if (!user) {
-            setFeedback('يرجى تسجيل الدخول أولاً لعرض بيانات التواصل أو إرسال استفسار.');
+        if (type === 'message' && !user) {
+            setFeedback('يرجى تسجيل الدخول أولاً لإرسال استفسار خاص للمعلن.');
+            return;
+        }
+        if (type === 'message' && !contactMsg.trim()) {
+            setFeedback('يرجى كتابة نص الاستفسار أولاً.');
             return;
         }
         try {
             const res = await adsApi.contact(id, {
                 type: type === 'call' ? 'phone' : 'inquiry',
-                message: type === 'message' ? contactMsg : undefined,
+                message: type === 'message' ? contactMsg.trim() : undefined,
                 wants_whatsapp_reply: wantWhatsapp,
             });
             const info = res?.data || {};
@@ -188,8 +192,12 @@ export default function AdDetailsPage() {
             setReportError('يرجى اختيار سبب البلاغ.');
             return;
         }
+        if (!reportDetails.trim()) {
+            setReportError('يرجى كتابة تفاصيل البلاغ قبل الإرسال.');
+            return;
+        }
         try {
-            await adsApi.report(id, { reason: reportReason, details: reportDetails });
+            await adsApi.report(id, { reason: reportReason, details: reportDetails.trim() });
             setReportOpen(false);
             setReportReason('');
             setReportDetails('');
@@ -240,7 +248,7 @@ export default function AdDetailsPage() {
     const ownerAvatar = vendor?.logo_url || ad.user?.avatar_url;
     const reviews = ad.reviews || [];
     const amenities = ad.amenities || [];
-    const priceFormatted = Number(ad.price || 0).toLocaleString('ar-EG');
+    const priceFormatted = Number(ad.price || 0).toLocaleString('en-US');
     const unitLabel = UNIT_LABELS[ad.price_unit] || 'شهر';
 
     const handleImgError = (e) => {
@@ -586,7 +594,7 @@ export default function AdDetailsPage() {
                             {feedback && (
                                 <div className="mt-4 rounded-xl bg-[#EEF2FA] px-3 py-2 text-xs font-bold text-[#19326A]">
                                     <span>{feedback} </span>
-                                    {!user && (
+                                    {!user && feedback.includes('تسجيل الدخول') && (
                                         <Link to="/login" className="underline text-[#E68A2E]">
                                             تسجيل الدخول الآن
                                         </Link>
@@ -658,7 +666,10 @@ export default function AdDetailsPage() {
                             <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs">
                                 <button
                                     type="button"
-                                    onClick={() => setReportOpen(true)}
+                                    onClick={() => {
+                                        setReportError('');
+                                        setReportOpen(true);
+                                    }}
                                     className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 font-bold text-rose-600 hover:underline"
                                 >
                                     <Flag className="h-3.5 w-3.5" />
@@ -759,6 +770,7 @@ export default function AdDetailsPage() {
                         onClick={() => setReportOpen(false)}
                     >
                         <motion.form
+                            noValidate
                             initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
                             animate={{ opacity: 1, scale: 1, y: 0 }}
                             exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
@@ -768,22 +780,28 @@ export default function AdDetailsPage() {
                             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
                         >
                             <h3 id="ad-report-title" className="text-lg font-extrabold text-[#18181B]">إبلاغ عن مخالفة</h3>
-                            {reportError && (
+                            {!user && (
+                                <div role="alert" className="mt-3 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 py-2.5 text-xs font-bold text-[#9A3412]">
+                                    <span>يرجى تسجيل الدخول أولاً لتتمكن من إرسال بلاغ عن هذا الإعلان. </span>
+                                    <Link to="/login" className="underline text-[#19326A]">
+                                        تسجيل الدخول الآن
+                                    </Link>
+                                </div>
+                            )}
+                            {user && reportError && (
                                 <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                                    <span>{reportError} </span>
-                                    {!user && (
-                                        <Link to="/login" className="underline text-[#19326A]">
-                                            تسجيل الدخول الآن
-                                        </Link>
-                                    )}
+                                    <span>{reportError}</span>
                                 </div>
                             )}
                             <select
-                                required
+                                disabled={!user}
                                 aria-label="سبب البلاغ"
                                 value={reportReason}
-                                onChange={(e) => setReportReason(e.target.value)}
-                                className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                onChange={(e) => {
+                                    setReportReason(e.target.value);
+                                    if (reportError) setReportError('');
+                                }}
+                                className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <option value="">اختر سبب البلاغ</option>
                                 <option value="fake_listing">إعلان وهمي أو غير موجود</option>
@@ -793,14 +811,21 @@ export default function AdDetailsPage() {
                             </select>
                             <textarea
                                 rows={3}
-                                required
+                                disabled={!user}
                                 value={reportDetails}
-                                onChange={(e) => setReportDetails(e.target.value)}
+                                onChange={(e) => {
+                                    setReportDetails(e.target.value);
+                                    if (reportError) setReportError('');
+                                }}
                                 placeholder="اشرح تفاصيل البلاغ..."
-                                className="mt-3 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
+                                className="mt-3 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                             />
                             <div className="mt-4 flex gap-2">
-                                <button type="submit" className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white">
+                                <button
+                                    type="submit"
+                                    disabled={!user}
+                                    className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
                                     إرسال البلاغ
                                 </button>
                                 <button type="button" onClick={() => setReportOpen(false)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-bold">

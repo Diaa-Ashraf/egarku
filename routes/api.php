@@ -69,7 +69,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/ads', [AdController::class, 'store']);
     Route::get('/ads/saved-ids', [AdController::class, 'savedIds']);
     Route::get('/ads/saved-ads', [AdController::class, 'savedAds']);
-    Route::post('/ads/{id}/contact', [AdController::class, 'contact'])->whereNumber('id');
     Route::post('/ads/{id}/save', [AdController::class, 'save'])->whereNumber('id');
     Route::post('/ads/{id}/report', [AdReportController::class, 'store'])->whereNumber('id');
     Route::put('/ads/{id}', [AdController::class, 'update'])->whereNumber('id');
@@ -218,6 +217,7 @@ Route::middleware('public.cache:60,300')->group(function () {
     Route::get('/featured-ads', [FeaturedAdsController::class, 'index']);
 });
 Route::get('/ads/{id}', [AdController::class, 'show'])->whereNumber('id');
+Route::post('/ads/{id}/contact', [AdController::class, 'contact'])->whereNumber('id')->middleware('throttle:20,1');
 Route::get('/vendors/{id}', [VendorController::class, 'show'])->whereNumber('id');
 Route::post('/payment/paymob/callback', [PaymentController::class, 'paymobCallback']);
 Route::post('/payment/fawry/callback', [PaymentController::class, 'fawryCallback']);

@@ -17,6 +17,7 @@ import {
     XCircle,
 } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
+import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import AdCard from '../../components/ui/AdCard';
@@ -63,7 +64,7 @@ function extractInvitations(res) {
 function formatPrice(value) {
     const num = Number(value);
     if (!Number.isFinite(num) || num <= 0) return null;
-    return `${num.toLocaleString('ar-EG')} ج.م`;
+    return `${num.toLocaleString('en-US')} ج.م`;
 }
 
 function buildFallbackTitle(filters, cities) {
@@ -71,7 +72,7 @@ function buildFallbackTitle(filters, cities) {
     const cityName = cities.find((c) => String(c.id) === String(filters.city_id))?.name;
     if (cityName) parts.push(`وحدة في ${cityName}`);
     if (filters.bedrooms_min) parts.push(`${filters.bedrooms_min}+ غرف`);
-    if (filters.budget_max) parts.push(`حتى ${Number(filters.budget_max).toLocaleString('ar-EG')} ج.م`);
+    if (filters.budget_max) parts.push(`حتى ${Number(filters.budget_max).toLocaleString('en-US')} ج.م`);
     if (filters.is_furnished) parts.push('مفروشة');
     if (filters.is_for_students) parts.push('سكن طلاب');
     if (filters.is_for_expats) parts.push('مغتربين');
@@ -83,7 +84,7 @@ function formatCriteriaChips(profile) {
     const chips = [];
     if (profile.city?.name) chips.push(profile.city.name);
     if (profile.budget_max) {
-        chips.push(`حتى ${Number(profile.budget_max).toLocaleString('ar-EG')} ج.م`);
+        chips.push(`حتى ${Number(profile.budget_max).toLocaleString('en-US')} ج.م`);
     }
     if (profile.bedrooms_min) chips.push(`${profile.bedrooms_min}+ غرف`);
     if (profile.is_furnished === true) chips.push('مفروشة');
@@ -223,7 +224,6 @@ export default function SmartMatchingPage() {
 
     const handleCreateProfile = async (e) => {
         e.preventDefault();
-        if (!user) return;
 
         const trimmedPrompt = prompt.trim();
         const hasManualCriteria = Boolean(
@@ -255,6 +255,51 @@ export default function SmartMatchingPage() {
 
         setSubmitting(true);
         setFeedback({ type: '', text: '' });
+
+        // Guests can run instant matching search directly via public /api/search without saving alerts
+        if (!user) {
+            try {
+                const params = { per_page: 20 };
+                if (trimmedPrompt.length >= 2) params.q = trimmedPrompt;
+                if (cityId) params.city_id = cityId;
+                if (budgetMax) params.price_max = budgetMax;
+                if (bedroomsMin) params.bedrooms_min = bedroomsMin;
+                if (isFurnished) params.is_furnished = 1;
+                if (parkingRequired) params.has_parking = 1;
+                if (directOwnerOnly) params.direct_owner_only = 1;
+                if (isForStudents) params.is_for_students = 1;
+                if (isForExpats) params.is_for_expats = 1;
+
+                const searchRes = await publicApi.search(params);
+                const payload = searchRes?.data || {};
+                const foundAds = Array.isArray(payload.ads) ? payload.ads : [];
+                setMatches(
+                    foundAds.map((ad) => ({
+                        ad,
+                        match_score: 85,
+                        matched_reasons: ['مطابق لمعايير البحث المختارة'],
+                        unmatched_reasons: [],
+                    }))
+                );
+                setActiveTab('matches');
+                setFeedback({
+                    type: 'success',
+                    text:
+                        foundAds.length > 0
+                            ? `تم العثور على ${foundAds.length} وحدة مطابقة. سجل الدخول إذا أردت حفظ الطلب واستقبال التنبيهات الفورية.`
+                            : 'لا توجد وحدات متاحة مطابقة تماماً لهذه الشروط حالياً، جرب توسيع الميزانية أو تغيير الفلاتر.',
+                });
+            } catch (err) {
+                setMatches([]);
+                setFeedback({
+                    type: 'error',
+                    text: err?.response?.data?.message || 'تعذر تنفيذ البحث عن الوحدات المطابقة.',
+                });
+            } finally {
+                setSubmitting(false);
+            }
+            return;
+        }
 
         try {
             let parsedCriteria = {};
@@ -485,9 +530,15 @@ export default function SmartMatchingPage() {
                                 <h2 className="text-base font-extrabold text-[#18181B]">
                                     طلب تطابق جديد
                                 </h2>
-                                <span className="text-[11px] font-bold text-[#0F766E]">
-                                    تنبيه فوري مفعل
-                                </span>
+                                {user ? (
+                                    <span className="text-[11px] font-bold text-[#0F766E]">
+                                        تنبيه فوري مفعل
+                                    </span>
+                                ) : (
+                                    <span className="text-[11px] font-semibold text-zinc-500">
+                                        التنبيهات بعد تسجيل الدخول
+                                    </span>
+                                )}
                             </div>
 
                             <div className="mt-4">
@@ -625,17 +676,27 @@ export default function SmartMatchingPage() {
                                     <span>{submitting ? 'جاري تحليل وحفظ الطلب...' : 'حفظ الطلب وعرض النتائج'}</span>
                                 </button>
                             ) : (
-                                <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5 text-center">
-                                    <p className="text-xs font-semibold text-[#52525B]">
-                                        سجل الدخول لحفظ مواصفات البحث واستقبال التنبيهات الفورية.
-                                    </p>
-                                    <Link
-                                        to="/login"
-                                        className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#E68A2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#C9731C]"
+                                <div className="mt-5 space-y-2.5">
+                                    <button
+                                        type="submit"
+                                        disabled={submitting}
+                                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#19326A] px-5 text-sm font-extrabold text-white shadow-xs transition hover:bg-[#122550] disabled:cursor-not-allowed disabled:opacity-60"
                                     >
-                                        <span>تسجيل الدخول للمتابعة</span>
-                                        <ArrowUpLeft className="h-4 w-4" />
-                                    </Link>
+                                        <Search className="h-4 w-4" />
+                                        <span>{submitting ? 'جاري البحث عن المطابقات...' : 'ابحث عن الوحدات المطابقة الآن'}</span>
+                                    </button>
+                                    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-center">
+                                        <p className="text-xs font-semibold text-[#52525B]">
+                                            لحفظ طلبك واستقبال التنبيهات الفورية عند نشر وحدات جديدة:
+                                        </p>
+                                        <Link
+                                            to="/login"
+                                            className="mt-2 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#E68A2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#C9731C]"
+                                        >
+                                            <span>تسجيل الدخول لحفظ الطلب والتنبيهات</span>
+                                            <ArrowUpLeft className="h-4 w-4" />
+                                        </Link>
+                                    </div>
                                 </div>
                             )}
                         </form>

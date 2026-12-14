@@ -322,7 +322,7 @@ class AdService implements AdServiceInterface
     // تسجيل تواصل + إرجاع بيانات الاتصال
     public function contact(int $adId, string $type, ?int $userId, string $ip, ?string $message = null, bool $wantsWhatsappReply = false, ?string $source = null): array
     {
-        $ad = Ad::findOrFail($adId);
+        $ad = Ad::where('status', 'active')->findOrFail($adId);
 
         ContactLog::create([
             'ad_id' => $adId,
