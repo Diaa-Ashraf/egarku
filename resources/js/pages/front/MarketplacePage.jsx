@@ -503,12 +503,9 @@ export default function MarketplacePage() {
                     fetchPriority="high"
                     className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#122550]/88 via-[#19326A]/82 to-[#19326A]/92 backdrop-blur-[0.5px]" />
-                {/* Subtle Ambient Radial Light */}
-                <div className="pointer-events-none absolute -start-24 top-0 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
-                <div className="pointer-events-none absolute -end-24 bottom-0 h-96 w-96 rounded-full bg-[#E68A2E]/10 blur-3xl" />
+                <div className="absolute inset-0 bg-gradient-to-b from-[#122550]/85 via-[#19326A]/80 to-[#19326A]/90" />
 
-                <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                <div className="relative w-full px-4 sm:px-6 lg:px-8 2xl:px-10">
                     {/* Breadcrumbs */}
                     <nav className="mb-4 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white/70">
                         <Link to="/" className="transition hover:text-white">
@@ -612,7 +609,7 @@ export default function MarketplacePage() {
             {/* 2. CATEGORY PILLS BAR (Quick Filters) */}
             {categories.length > 0 && (
                 <div className="border-b border-zinc-200/70 bg-white py-3 shadow-2xs">
-                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+                    <div className="w-full px-4 sm:px-6 lg:px-8 2xl:px-10">
                         <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-bold scrollbar-none">
                             <button
                                 type="button"
@@ -647,7 +644,7 @@ export default function MarketplacePage() {
             {/* 3. SEAMLESS DUAL-TRACK INFINITE MARQUEE PARTNERS (DB ONLY) */}
             {Array.isArray(metaData?.featured_partners) && metaData.featured_partners.length > 0 && (
                 <section className="border-b border-zinc-200/60 bg-[#FAF8F2] py-7">
-                    <div className="mx-auto mb-4 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
+                    <div className="mb-4 w-full px-4 text-center sm:px-6 lg:px-8 2xl:px-10">
                         <h2 className="text-lg font-black text-[#19326A] sm:text-xl">
                             <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
                         </h2>
@@ -661,7 +658,7 @@ export default function MarketplacePage() {
             )}
 
             {/* 4. MAIN ADS EXPLORER (Sidebar Filters + Results Grid) */}
-            <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+            <main className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
                 {/* Top Promo Banner if available */}
                 {topBanner && !bannerHidden && (
                     <div className="mb-8 overflow-hidden rounded-2xl shadow-sm">
@@ -738,8 +735,8 @@ export default function MarketplacePage() {
 
                         {/* Ads Content Area */}
                         {loading ? (
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {Array.from({ length: 6 }).map((_, i) => (
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+                                {Array.from({ length: 8 }).map((_, i) => (
                                     <SkeletonCard key={i} />
                                 ))}
                             </div>
@@ -760,7 +757,7 @@ export default function MarketplacePage() {
                                 </button>
                             </div>
                         ) : (
-                            <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3' : 'space-y-4'}>
+                            <div className={viewMode === 'grid' ? 'grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4' : 'space-y-4'}>
                                 {ads.map((ad, idx) => (
                                     <AdCard
                                         key={ad.id}

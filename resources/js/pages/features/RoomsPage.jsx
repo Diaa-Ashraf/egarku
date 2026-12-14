@@ -120,7 +120,7 @@ export default function RoomsPage() {
     };
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <div className="rounded-2xl bg-[#19326A] p-6 text-white">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#FBBF24]">
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -183,8 +183,8 @@ export default function RoomsPage() {
                 >
                     {view === 'browse' ? (
                         loading ? (
-                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {Array.from({ length: 6 }).map((_, i) => (
+                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                {Array.from({ length: 8 }).map((_, i) => (
                                     <SkeletonCard key={i} />
                                 ))}
                             </div>
@@ -213,7 +213,7 @@ export default function RoomsPage() {
                                 </div>
                             </div>
                         ) : (
-                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                 {rooms.map((room) => (
                                     <div key={room.id} className="flex flex-col rounded-2xl border border-[#E5E7EB] bg-white p-5">
                                         <div className="flex items-start justify-between gap-2">

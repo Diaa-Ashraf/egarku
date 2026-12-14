@@ -481,7 +481,7 @@ export default function VendorDashboardPage() {
     ];
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <aside className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 lg:col-span-3">
                     <div className="border-b border-zinc-100 pb-4 lg:mb-4">

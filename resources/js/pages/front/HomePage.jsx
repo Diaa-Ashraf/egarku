@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
     Building2,
-    Compass,
     MapPin,
     PlusCircle,
     Search,
@@ -13,7 +12,6 @@ import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import AdCard from '../../components/ui/AdCard';
-import Hero3DShowcase from '../../components/ui/Hero3DShowcase';
 import PartnerMarquee from '../../components/ui/PartnerMarquee';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 
@@ -161,7 +159,7 @@ export default function HomePage() {
             }
         }
 
-        if (list.length < 8) {
+        if (list.length < 10) {
             const existingIds = new Set(list.map((a) => a.id));
             const extras = allHomeAds
                 .filter((a) => {
@@ -176,7 +174,7 @@ export default function HomePage() {
             list = [...list, ...extras];
         }
 
-        return list.slice(0, 8);
+        return list.slice(0, 10);
     }, [homeData, activeMpSlug, allHomeAds]);
 
     const topBanner = homeData?.top_banners?.[0] || null;
@@ -199,147 +197,109 @@ export default function HomePage() {
         return chips;
     }, [marketplaces, topCities, isFeatureLive]);
 
-    const heroSpotlightAd = featuredAds[0] || allHomeAds[0] || null;
-
     return (
         <div className="min-h-screen bg-[#F8F9FC]">
-            {/* 1. ARCHITECTURAL EDITORIAL SPLIT HERO WITH INTERACTIVE 3D STAGE */}
-            <section className="relative overflow-hidden bg-[#122550] py-10 text-white sm:py-14 lg:py-16">
+            {/* 1. AUTHENTIC REAL ESTATE PHOTOGRAPHY HERO SECTION */}
+            <section className="relative flex min-h-[380px] items-center overflow-hidden bg-[#18181B] py-12 text-white sm:min-h-[430px] sm:py-16">
                 <img
                     src="/images/hero-bg.webp"
                     alt=""
                     aria-hidden="true"
                     fetchPriority="high"
                     decoding="async"
-                    className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center opacity-45"
+                    className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center"
                 />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-bl from-[#19326A]/92 via-[#122550]/90 to-[#122550]/96" />
-                <div aria-hidden="true" className="bg-architectural-grid pointer-events-none absolute inset-0 opacity-70" />
-                <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-24 start-0 h-72 w-72 rounded-full bg-[#E68A2E]/15 blur-3xl"
-                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/75 via-black/55 to-black/40" />
 
-                <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                    <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-                        <div className="min-w-0 text-start lg:col-span-7">
-                            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm">
-                                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse motion-reduce:animate-none" />
-                                <span>المنصة الأولى الموثقة للإيجارات فقط في مصر</span>
+                <div className="relative z-10 w-full px-4 sm:px-6 lg:px-8 2xl:px-10">
+                    <div className="max-w-5xl text-start">
+                        <h1 className="text-3xl font-black leading-tight sm:text-4xl lg:text-5xl">
+                            ابحث عن <span className="text-[#E68A2E]">أفضل الإيجارات</span> في مصر بسهولة
+                        </h1>
+                        <p className="mt-2.5 max-w-2xl text-sm font-medium text-zinc-100 sm:text-base">
+                            شقق سكنية، فيلات، شاليهات، غرف خاصة ومشتركة، ومكاتب إدارية بأسعار واضحة وتواصل مباشر.
+                        </p>
+
+                        <form
+                            onSubmit={handleSearchSubmit}
+                            className="mt-6 flex w-full flex-col items-stretch gap-2 rounded-2xl bg-white p-2 text-[#18181B] shadow-2xl sm:flex-row sm:items-center sm:gap-2.5 sm:p-2.5"
+                        >
+                            <div className="flex min-w-0 items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 sm:w-52 sm:shrink-0 sm:bg-transparent sm:py-0">
+                                <Building2 className="h-4 w-4 shrink-0 text-[#19326A]" />
+                                <select
+                                    aria-label="اختر السوق"
+                                    value={searchMp}
+                                    onChange={(e) => setSearchMp(e.target.value)}
+                                    className="w-full min-w-0 cursor-pointer bg-transparent text-xs font-bold text-zinc-800 outline-none sm:text-sm"
+                                >
+                                    <option value="">كل الفئات والأسواق</option>
+                                    {marketplaces.map((mp) => (
+                                        <option key={mp.id} value={mp.slug}>
+                                            {mp.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
 
-                            <h1 className="mt-4 text-3xl font-black leading-[1.2] tracking-tight sm:text-4xl lg:text-5xl">
-                                ابحث عن{' '}
-                                <span className="relative inline-block text-[#E68A2E]">
-                                    أفضل الإيجارات
-                                    <span
-                                        aria-hidden="true"
-                                        className="absolute -bottom-1 start-0 end-0 h-1 rounded-full bg-[#E68A2E]/45"
-                                    />
-                                </span>{' '}
-                                بثقة ووضوح
-                            </h1>
+                            <div className="hidden h-8 w-px shrink-0 bg-zinc-200 sm:block" />
 
-                            <p className="mt-3 max-w-2xl text-xs font-medium leading-relaxed text-slate-200 sm:text-sm lg:text-base">
-                                منصتك المعمارية المتكاملة للعثور على الشقق، الفيلات، الشاليهات، الغرف المستقلة، والمكاتب الإدارية بتسعير واضح ومعلنين موثقين.
-                            </p>
+                            <div className="relative flex min-w-0 flex-1 items-center rounded-xl bg-zinc-50 px-3 py-1 sm:bg-transparent sm:py-0">
+                                <MapPin className="h-4 w-4 shrink-0 text-[#E68A2E]" />
+                                <input
+                                    type="text"
+                                    value={searchQ}
+                                    onChange={(e) => setSearchQ(e.target.value)}
+                                    placeholder="المدينة، المنطقة أو اسم الوحدة..."
+                                    className="h-10 w-full min-w-0 bg-transparent px-2.5 text-xs font-semibold text-zinc-800 placeholder-zinc-400 outline-none sm:text-sm"
+                                />
+                            </div>
 
-                            <form
-                                onSubmit={handleSearchSubmit}
-                                className="mt-6 flex w-full flex-col items-stretch gap-2 rounded-2xl border border-white/15 bg-white p-2 text-[#18181B] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.4)] sm:flex-row sm:items-center sm:gap-2.5 sm:p-2.5"
-                            >
-                                <div className="flex min-w-0 items-center gap-2 rounded-xl bg-zinc-50 px-3 py-2 sm:w-48 sm:shrink-0 sm:bg-transparent sm:py-0">
-                                    <Building2 className="h-4 w-4 shrink-0 text-[#19326A]" />
-                                    <select
-                                        aria-label="اختر السوق"
-                                        value={searchMp}
-                                        onChange={(e) => setSearchMp(e.target.value)}
-                                        className="w-full min-w-0 cursor-pointer bg-transparent text-xs font-bold text-zinc-800 outline-none sm:text-sm"
+                            <div className="flex shrink-0 items-center gap-2">
+                                <button
+                                    type="submit"
+                                    className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#19326A] px-7 text-xs font-bold text-white shadow-sm transition hover:bg-[#122550] sm:flex-none sm:text-sm"
+                                >
+                                    <Search className="h-4 w-4" />
+                                    <span>بحث</span>
+                                </button>
+
+                                {isFeatureLive('smart_matching') && (
+                                    <Link
+                                        to="/matching"
+                                        aria-label="التطابق الذكي"
+                                        className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 text-xs font-extrabold text-[#C9731C] transition hover:bg-amber-100"
+                                        title="ابحث بالمواصفات الطبيعية عبر الذكاء الاصطناعي"
                                     >
-                                        <option value="">كل الفئات والأسواق</option>
-                                        {marketplaces.map((mp) => (
-                                            <option key={mp.id} value={mp.slug}>
-                                                {mp.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                                        <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
+                                        <span className="hidden sm:inline">تطابق ذكي</span>
+                                    </Link>
+                                )}
+                            </div>
+                        </form>
 
-                                <div className="hidden h-8 w-px shrink-0 bg-zinc-200 sm:block" />
-
-                                <div className="relative flex min-w-0 flex-1 items-center rounded-xl bg-zinc-50 px-3 py-1 sm:bg-transparent sm:py-0">
-                                    <MapPin className="h-4 w-4 shrink-0 text-[#E68A2E]" />
-                                    <input
-                                        type="text"
-                                        value={searchQ}
-                                        onChange={(e) => setSearchQ(e.target.value)}
-                                        placeholder="المدينة، المنطقة أو اسم الوحدة..."
-                                        className="h-10 w-full min-w-0 bg-transparent px-2.5 text-xs font-semibold text-zinc-800 placeholder-zinc-400 outline-none sm:text-sm"
-                                    />
-                                </div>
-
-                                <div className="flex shrink-0 items-center gap-2">
-                                    <button
-                                        type="submit"
-                                        className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[#19326A] px-6 text-xs font-bold text-white shadow-md transition hover:bg-[#122550] sm:flex-none sm:text-sm"
+                        {dynamicSearchChips.length > 0 && (
+                            <div className="mt-4 flex flex-wrap items-center justify-start gap-2 text-xs">
+                                <span className="font-semibold text-zinc-200">روابط سريعة:</span>
+                                {dynamicSearchChips.map((chip) => (
+                                    <Link
+                                        key={chip.label}
+                                        to={chip.to}
+                                        className="rounded-lg bg-black/40 px-3 py-1.5 font-semibold text-white transition hover:bg-white hover:text-[#19326A]"
                                     >
-                                        <Search className="h-4 w-4" />
-                                        <span>بحث</span>
-                                    </button>
-
-                                    {isFeatureLive('smart_matching') && (
-                                        <Link
-                                            to="/matching"
-                                            aria-label="التطابق الذكي"
-                                            className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 text-xs font-extrabold text-[#C9731C] transition hover:bg-amber-100"
-                                            title="ابحث بالمواصفات الطبيعية عبر الذكاء الاصطناعي"
-                                        >
-                                            <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
-                                            <span className="hidden sm:inline">تطابق ذكي</span>
-                                        </Link>
-                                    )}
-                                </div>
-                            </form>
-
-                            {dynamicSearchChips.length > 0 && (
-                                <div className="mt-4 flex flex-wrap items-center justify-start gap-2 text-xs">
-                                    <span className="inline-flex items-center gap-1 font-bold text-slate-300">
-                                        <Compass className="h-3.5 w-3.5 text-[#E68A2E]" />
-                                        روابط سريعة:
-                                    </span>
-                                    {dynamicSearchChips.map((chip) => (
-                                        <Link
-                                            key={chip.label}
-                                            to={chip.to}
-                                            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1 font-semibold text-white transition hover:border-white hover:bg-white hover:text-[#19326A]"
-                                        >
-                                            {chip.label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="min-w-0 pb-4 sm:pb-6 lg:col-span-5">
-                            <Hero3DShowcase
-                                ad={heroSpotlightAd}
-                                totalCities={topCities.length}
-                                totalMarketplaces={marketplaces.length}
-                            />
-                        </div>
+                                        {chip.label}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </div>
             </section>
 
             {/* 2. FEATURED & LATEST LISTINGS */}
-            <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                <div className="flex flex-col items-start justify-between gap-4 border-b border-[#E5E7EB] pb-6 md:flex-row md:items-end">
+            <section className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
+                <div className="flex flex-col items-start justify-between gap-4 border-b border-[#E5E7EB] pb-5 md:flex-row md:items-end">
                     <div>
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EEF2FA] px-3 py-1 text-[11px] font-extrabold text-[#19326A]">
-                            <Sparkles className="h-3 w-3 text-[#E68A2E]" />
-                            اختيارات المنصة الموثقة
-                        </span>
-                        <h2 className="mt-2 text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
+                        <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl">
                             أحدث <span className="text-[#E68A2E]">الإعلانات</span> المختارة
                         </h2>
                         <p className="mt-1 text-xs font-semibold text-zinc-500 sm:text-sm">
@@ -371,14 +331,14 @@ export default function HomePage() {
                 </div>
 
                 {loading ? (
-                    <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                        {Array.from({ length: 8 }).map((_, i) => (
+                    <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        {Array.from({ length: 10 }).map((_, i) => (
                             <SkeletonCard key={i} />
                         ))}
                     </div>
                 ) : featuredAds.length > 0 ? (
                     <>
-                        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                             {featuredAds.map((ad, idx) => (
                                 <AdCard key={ad.id} ad={ad} index={idx} />
                             ))}
@@ -421,7 +381,7 @@ export default function HomePage() {
 
             {/* 3. TOP PROMOTIONAL BANNER (DB ONLY) */}
             {topBanner && !topBannerError && (
-                <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+                <section className="w-full px-4 py-3 sm:px-6 lg:px-8 2xl:px-10">
                     <Link
                         to={topBanner.link || '/search'}
                         className="group relative block aspect-[16/5] w-full overflow-hidden rounded-2xl bg-[#19326A] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:aspect-[21/6]"
@@ -439,13 +399,9 @@ export default function HomePage() {
 
             {/* 4. PARTNERS MARQUEE (DB ONLY) */}
             {featuredPartners.length > 0 && (
-                <section className="bg-architectural-grid-dark border-y border-[#E5E7EB] bg-[#FAF8F2] py-10">
-                    <div className="mx-auto mb-6 max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E68A2E]/30 bg-white px-3 py-1 text-[11px] font-extrabold text-[#C9731C]">
-                            <Building2 className="h-3 w-3" />
-                            شراكات عقارية معتمدة
-                        </span>
-                        <h2 className="mt-2 text-xl font-black text-[#19326A] sm:text-2xl">
+                <section className="border-y border-[#E5E7EB] bg-[#FAF8F2] py-9">
+                    <div className="mb-5 w-full px-4 text-center sm:px-6 lg:px-8 2xl:px-10">
+                        <h2 className="text-xl font-black text-[#19326A] sm:text-2xl">
                             <span className="text-[#E68A2E]">شركاؤنا</span> المميزون
                         </h2>
                         <p className="mt-1 text-xs font-semibold text-zinc-500">
@@ -459,12 +415,12 @@ export default function HomePage() {
 
             {/* 5. BROWSE BY CATEGORY (DB ONLY) */}
             {categorySections.length > 0 && (
-                <section className="mx-auto max-w-7xl space-y-14 px-4 py-10 sm:px-6 lg:px-8">
-                    <div className="text-center">
-                        <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
+                <section className="w-full space-y-12 px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
+                    <div className="border-b border-[#E5E7EB] pb-4">
+                        <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl">
                             تصفح <span className="text-[#E68A2E]">حسب السوق</span>
                         </h2>
-                        <p className="mt-1.5 text-xs font-semibold text-zinc-500 sm:text-sm">
+                        <p className="mt-1 text-xs font-semibold text-zinc-500 sm:text-sm">
                             اختر السوق المناسب واستكشف الوحدات المعروضة للإيجار مباشرة
                         </p>
                     </div>
@@ -486,7 +442,7 @@ export default function HomePage() {
                                     </Link>
                                 </div>
 
-                                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
                                     {groupAds.map((ad, idx) => (
                                         <AdCard
                                             key={ad.id}
@@ -513,7 +469,7 @@ export default function HomePage() {
 
             {/* 6. MID PROMOTIONAL BANNER (DB ONLY) */}
             {midBanner && !midBannerError && (
-                <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 lg:px-8">
+                <section className="w-full px-4 py-3 sm:px-6 lg:px-8 2xl:px-10">
                     <Link
                         to={midBanner.link || '/search'}
                         className="group relative block aspect-[16/5] w-full overflow-hidden rounded-2xl bg-[#122550] shadow-lg transition-transform duration-300 hover:-translate-y-0.5 hover:shadow-xl sm:aspect-[21/6]"
@@ -531,14 +487,10 @@ export default function HomePage() {
 
             {/* 7. ACTIVE CITIES BY LIVE AD COUNT (DB ONLY) */}
             {topCities.length > 0 && (
-                <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-                    <div className="flex flex-col items-start justify-between gap-3 border-b border-[#E5E7EB] pb-5 sm:flex-row sm:items-end">
+                <section className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
+                    <div className="flex flex-col items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4 sm:flex-row sm:items-end">
                         <div>
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF4E5] px-3 py-1 text-[11px] font-extrabold text-[#C9731C]">
-                                <Compass className="h-3 w-3" />
-                                التوزيع الجغرافي الحي
-                            </span>
-                            <h2 className="mt-2 text-2xl font-black text-[#19326A] sm:text-3xl lg:text-4xl">
+                            <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl">
                                 تصفح الإعلانات في <span className="text-[#E68A2E]">أكثر المحافظات طلباً</span>
                             </h2>
                             <p className="mt-1 text-xs font-semibold text-zinc-500 sm:text-sm">
@@ -549,24 +501,20 @@ export default function HomePage() {
                             to="/search"
                             className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#19326A] transition hover:text-[#E68A2E] sm:text-sm"
                         >
-                            <span>استعراض الخريطة والبحث الكامل</span>
+                            <span>استعراض البحث الكامل</span>
                             <ArrowLeft className="h-4 w-4" />
                         </Link>
                     </div>
 
-                    <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                         {topCities.map((city) => (
                             <Link
                                 key={city.id}
                                 to={`/search?city_id=${city.id}`}
-                                className="group relative flex items-center justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-[0_8px_24px_-12px_rgba(25,50,106,0.12)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-[#19326A]/40 hover:shadow-[0_18px_36px_-14px_rgba(25,50,106,0.22)]"
+                                className="group relative flex items-center justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/40 hover:shadow-md"
                             >
-                                <span
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute inset-y-0 start-0 w-1 bg-transparent transition-colors group-hover:bg-[#E68A2E]"
-                                />
                                 <div className="flex items-center gap-3.5">
-                                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#19326A]/10 bg-[#EEF2FA] text-[#19326A] transition-colors group-hover:bg-[#19326A] group-hover:text-white">
+                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A] transition-colors group-hover:bg-[#19326A] group-hover:text-white">
                                         <MapPin className="h-5 w-5" />
                                     </span>
                                     <div>

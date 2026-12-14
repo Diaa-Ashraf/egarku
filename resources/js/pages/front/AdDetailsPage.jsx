@@ -201,7 +201,7 @@ export default function AdDetailsPage() {
 
     if (loading) {
         return (
-            <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                     <div className="lg:col-span-8">
                         <SkeletonCard />
@@ -266,7 +266,7 @@ export default function AdDetailsPage() {
     };
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
                 <nav className="flex flex-wrap items-center gap-1.5 font-semibold">
                     <Link to="/" className="hover:text-[#19326A]">الرئيسية</Link>
@@ -682,8 +682,8 @@ export default function AdDetailsPage() {
             {similar.length > 0 && (
                 <section className="mt-12">
                     <h2 className="text-xl font-extrabold text-[#19326A]">إعلانات مشابهة في نفس الفئة</h2>
-                    <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                        {similar.slice(0, 4).map((item, idx) => (
+                    <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        {similar.slice(0, 5).map((item, idx) => (
                             <AdCard key={item.id} ad={item} index={idx} />
                         ))}
                     </div>

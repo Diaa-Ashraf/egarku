@@ -1,6 +1,6 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion, useMotionValue, useReducedMotion, useSpring } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
     Armchair,
     ArrowUpLeft,
@@ -120,29 +120,9 @@ function buildSpecs(ad) {
 export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave }) {
     const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
-    const cardRef = useRef(null);
     const { user, isAdSaved, setAdSavedState } = useAuth();
     const [saving, setSaving] = useState(false);
     const [avatarError, setAvatarError] = useState(false);
-
-    const tiltX = useMotionValue(0);
-    const tiltY = useMotionValue(0);
-    const springX = useSpring(tiltX, { stiffness: 220, damping: 24, mass: 0.5 });
-    const springY = useSpring(tiltY, { stiffness: 220, damping: 24, mass: 0.5 });
-
-    const handleCardPointerMove = (e) => {
-        if (reduceMotion || e.pointerType !== 'mouse' || !cardRef.current) return;
-        const rect = cardRef.current.getBoundingClientRect();
-        const px = (e.clientX - rect.left) / rect.width - 0.5;
-        const py = (e.clientY - rect.top) / rect.height - 0.5;
-        tiltY.set(px * 6);
-        tiltX.set(-py * 5);
-    };
-
-    const handleCardPointerLeave = () => {
-        tiltX.set(0);
-        tiltY.set(0);
-    };
 
     const saved = Boolean(user ? isAdSaved(ad?.id) : ad?.is_saved);
 
@@ -196,13 +176,6 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
         initial: reduceMotion ? false : { opacity: 0, y: 12 },
         animate: { opacity: 1, y: 0 },
         transition: { duration: 0.24, delay: Math.min(index * 0.035, 0.25), ease: [0.22, 1, 0.36, 1] },
-        style: reduceMotion
-            ? undefined
-            : {
-                  transformPerspective: 1000,
-                  rotateX: springX,
-                  rotateY: springY,
-              },
     };
 
     const hasVirtualTour = Boolean(ad?.virtual_tour_url);
@@ -264,11 +237,8 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
     if (viewMode === 'list') {
         return (
             <motion.article
-                ref={cardRef}
-                onPointerMove={handleCardPointerMove}
-                onPointerLeave={handleCardPointerLeave}
                 {...motionProps}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_8px_24px_-14px_rgba(25,50,106,0.16)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/35 hover:shadow-[0_18px_36px_-14px_rgba(25,50,106,0.22)] sm:flex-row"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/30 hover:shadow-md sm:flex-row"
             >
                 <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-zinc-100 sm:h-52 sm:w-72 sm:min-w-[280px]">
                     <Link to={`/ads/${ad.id}`} className="relative block h-full w-full">
@@ -380,11 +350,8 @@ export default function AdCard({ ad, index = 0, viewMode = 'grid', onToggleSave 
 
     return (
         <motion.article
-            ref={cardRef}
-            onPointerMove={handleCardPointerMove}
-            onPointerLeave={handleCardPointerLeave}
             {...motionProps}
-            className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-[0_10px_28px_-14px_rgba(25,50,106,0.16)] transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-[#19326A]/35 hover:shadow-[0_20px_40px_-14px_rgba(25,50,106,0.25)]"
+            className="group flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/30 hover:shadow-md"
         >
             <div className="relative w-full">
                 <Link to={`/ads/${ad.id}`} className="relative block aspect-[4/3] w-full overflow-hidden bg-zinc-100">

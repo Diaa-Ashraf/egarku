@@ -67,7 +67,7 @@ export default function ContractsPage() {
     }
 
     return (
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <div className="rounded-2xl bg-[#19326A] p-6 text-white">
                 <h1 className="flex items-center gap-2 text-2xl font-extrabold">
                     <FileSignature className="h-6 w-6 text-[#FBBF24]" />

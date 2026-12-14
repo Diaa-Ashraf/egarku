@@ -397,7 +397,7 @@ export default function SmartMatchingPage() {
     return (
         <div className="min-h-screen bg-[#F8F9FC] pb-14">
             <section className="border-b border-[#E5E7EB] bg-white">
-                <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8">
+                <div className="flex w-full flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-end lg:justify-between lg:px-8 2xl:px-10">
                     <div className="min-w-0">
                         <div className="inline-flex items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#F8F9FC] px-3 py-1 text-xs font-bold text-[#18181B]">
                             <BellRing className="h-3.5 w-3.5 text-[#E68A2E]" />
@@ -448,7 +448,7 @@ export default function SmartMatchingPage() {
                 </div>
             </section>
 
-            <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+            <div className="w-full px-4 pt-6 sm:px-6 lg:px-8 2xl:px-10">
                 {feedback.text && (
                     <div
                         className={`mb-5 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold ${

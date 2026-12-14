@@ -186,7 +186,7 @@ export default function SearchPage() {
     };
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-6 lg:grid-cols-12">
                     <input
@@ -441,8 +441,8 @@ export default function SearchPage() {
             )}
 
             {loading ? (
-                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                    {Array.from({ length: 8 }).map((_, i) => (
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                    {Array.from({ length: 10 }).map((_, i) => (
                         <SkeletonCard key={i} />
                     ))}
                 </div>
@@ -461,7 +461,7 @@ export default function SearchPage() {
                     </button>
                 </div>
             ) : (
-                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                     {ads.map((ad, idx) => (
                         <AdCard key={ad.id} ad={ad} index={idx} />
                     ))}

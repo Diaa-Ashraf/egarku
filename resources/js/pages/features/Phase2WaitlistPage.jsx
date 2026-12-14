@@ -59,7 +59,7 @@ export default function Phase2WaitlistPage() {
             initial={reduceMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"
+            className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10"
         >
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs sm:p-8">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF4E5] px-3 py-1 text-xs font-bold text-[#B45309]">

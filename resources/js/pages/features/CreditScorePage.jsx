@@ -36,7 +36,7 @@ export default function CreditScorePage() {
     const pct = Math.min(100, Math.max(0, Math.round(((score - 300) / 550) * 100)));
 
     return (
-        <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
                 <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
                     <div>

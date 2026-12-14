@@ -215,7 +215,7 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
     const totalSavedCount = savedMeta.total > 0 ? savedMeta.total : savedIds.length;
 
     return (
-        <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
             <motion.div
                 initial={reduceMotion ? false : { opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -511,8 +511,8 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                     {tab === 'saved' && (
                         <div className="space-y-6">
                             {savedLoading ? (
-                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                    {Array.from({ length: 6 }).map((_, idx) => (
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                    {Array.from({ length: 8 }).map((_, idx) => (
                                         <SkeletonCard key={idx} />
                                     ))}
                                 </div>
@@ -534,7 +534,7 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                                 </div>
                             ) : (
                                 <>
-                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                         {savedAds.map((ad, idx) => (
                                             <AdCard key={ad.id} ad={ad} index={idx} onToggleSave={handleToggleSave} />
                                         ))}

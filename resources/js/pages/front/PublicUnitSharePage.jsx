@@ -99,7 +99,7 @@ export default function PublicUnitSharePage() {
 
     if (loading) {
         return (
-            <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm font-bold text-zinc-500">
+            <div className="w-full px-4 py-16 text-center text-sm font-bold text-zinc-500">
                 جاري تحميل بطاقة الوحدة...
             </div>
         );
@@ -194,7 +194,7 @@ export default function PublicUnitSharePage() {
             : '';
 
     return (
-        <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <motion.div
                 initial={reduceMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -537,7 +537,7 @@ export default function PublicUnitSharePage() {
             {otherOwnerAds.length > 0 && (
                 <section className="mt-8">
                     <h2 className="text-base font-extrabold text-[#19326A]">وحدات أخرى متاحة للمالك</h2>
-                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                         {otherOwnerAds.map((other) => (
                             <Link
                                 key={other.id}

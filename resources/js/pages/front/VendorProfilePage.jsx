@@ -79,7 +79,7 @@ export default function VendorProfilePage() {
 
     if (loading) {
         return (
-            <div className="mx-auto grid max-w-7xl grid-cols-1 gap-5 px-4 py-10 sm:grid-cols-3 sm:px-6 lg:px-8">
+            <div className="grid w-full grid-cols-1 gap-5 px-4 py-10 sm:grid-cols-3 sm:px-6 lg:px-8 2xl:px-10">
                 <SkeletonCard />
                 <SkeletonCard />
                 <SkeletonCard />
@@ -112,7 +112,7 @@ export default function VendorProfilePage() {
     const safeWebsite = /^https?:\/\//i.test(vendor?.website || '') ? vendor.website : null;
 
     return (
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <motion.div
                 initial={reduceMotion ? false : { opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -210,7 +210,7 @@ export default function VendorProfilePage() {
                 </div>
             ) : (
                 <>
-                    <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                         {ads.map((ad, idx) => (
                             <AdCard
                                 key={ad.id}
