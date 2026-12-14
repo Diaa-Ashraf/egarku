@@ -215,11 +215,11 @@ class VendorProfilesTable
                         FilamentNotification::make()->title('تم إلغاء تمييز الشركة')->success()->send();
                     }),
 
-                EditAction::make(),
+                EditAction::make()->label('تعديل'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->label('حذف المحدد'),
                 ]),
             ]);
     }

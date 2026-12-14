@@ -18,12 +18,19 @@ use UnitEnum;
 
 class AdResource extends Resource
 {
-    protected static ?string $model                = Ad::class;
-    protected static ?string $recordTitleAttribute = 'title';
-    protected static ?string $navigationLabel      = 'الإعلانات';
+    protected static ?string $model = Ad::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-megaphone';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعلانات';
+    protected static ?string $modelLabel = 'إعلان';
+
+    protected static ?string $pluralModelLabel = 'الإعلانات';
+
+    protected static ?string $recordTitleAttribute = 'title';
+
+    protected static ?string $navigationLabel = 'الإعلانات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-megaphone';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعلانات';
 
     public static function canAccess(): bool
     {
@@ -50,13 +57,13 @@ class AdResource extends Resource
     // بعد الحفظ — نعمل insert للصور
     protected static function afterCreate(Ad $record, array $data): void
     {
-        if (!empty($data['images'])) {
+        if (! empty($data['images'])) {
             $imageData = [];
             foreach ($data['images'] as $index => $path) {
                 $imageData[] = [
-                    'ad_id'      => $record->id,
-                    'path'       => $path,
-                    'is_main'    => $index === 0,
+                    'ad_id' => $record->id,
+                    'path' => $path,
+                    'is_main' => $index === 0,
                     'sort_order' => $index,
                     'created_at' => now(),
                     'updated_at' => now(),
@@ -74,9 +81,9 @@ class AdResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListAds::route('/'),
+            'index' => ListAds::route('/'),
             'create' => CreateAd::route('/create'),
-            'edit'   => EditAd::route('/{record}/edit'),
+            'edit' => EditAd::route('/{record}/edit'),
         ];
     }
 }

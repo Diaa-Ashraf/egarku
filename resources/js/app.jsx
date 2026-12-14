@@ -8,6 +8,7 @@ import HomePage from './pages/front/HomePage';
 
 const MarketplacePage = lazy(() => import('./pages/front/MarketplacePage'));
 const SearchPage = lazy(() => import('./pages/front/SearchPage'));
+const StaticInfoPage = lazy(() => import('./pages/front/StaticInfoPage'));
 const AdDetailsPage = lazy(() => import('./pages/front/AdDetailsPage'));
 const PublicUnitSharePage = lazy(() => import('./pages/front/PublicUnitSharePage'));
 const VendorProfilePage = lazy(() => import('./pages/front/VendorProfilePage'));
@@ -98,6 +99,11 @@ function App() {
                                 <Route path="/b2b" element={<B2bPortalPage />} />
                                 <Route path="/contracts" element={<ContractsPage />} />
                                 <Route path="/coming-soon" element={<Phase2WaitlistPage />} />
+                                <Route path="/about" element={<StaticInfoPage page="about" />} />
+                                <Route path="/contact" element={<StaticInfoPage page="contact" />} />
+                                <Route path="/terms" element={<StaticInfoPage page="terms" />} />
+                                <Route path="/privacy" element={<StaticInfoPage page="privacy" />} />
+                                <Route path="/faq" element={<StaticInfoPage page="faq" />} />
                                 <Route path="/profile" element={<ClientProfilePage />} />
                                 <Route path="/saved" element={<ClientProfilePage defaultTab="saved" />} />
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />

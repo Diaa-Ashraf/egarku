@@ -24,7 +24,7 @@ class UsersTable
             ->columns([
                 ImageColumn::make('avatar')
                     ->label('الصورة')
-                    ->getStateUsing(fn($record) => $record->avatar ? asset('storage/' . $record->avatar) : null)
+                    ->getStateUsing(fn ($record) => $record->avatar ? asset('storage/'.$record->avatar) : null)
                     ->circular(),
 
                 TextColumn::make('name')
@@ -59,16 +59,16 @@ class UsersTable
                 TernaryFilter::make('is_expat')
                     ->label('مغترب'),
 
-                TrashedFilter::make(),
+                TrashedFilter::make()->label('المحذوفات'),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()->label('تعديل'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    DeleteBulkAction::make()->label('حذف المحدد'),
+                    ForceDeleteBulkAction::make()->label('حذف نهائي للمحدد'),
+                    RestoreBulkAction::make()->label('استعادة المحدد'),
                 ]),
             ]);
     }

@@ -181,11 +181,11 @@ class TransactionsTable
                         FilamentNotification::make()->title('تم تأكيد الدفع')->success()->send();
                     }),
 
-                EditAction::make(),
+                EditAction::make()->label('تعديل'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+                    DeleteBulkAction::make()->label('حذف المحدد'),
                 ]),
             ]);
     }

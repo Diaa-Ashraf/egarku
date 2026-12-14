@@ -19,6 +19,10 @@ class BannerResource extends Resource
 {
     protected static ?string $model = Banner::class;
 
+    protected static ?string $modelLabel = 'بانر إعلاني';
+
+    protected static ?string $pluralModelLabel = 'البانرات الإعلانية';
+
     protected static ?string $recordTitleAttribute = 'id';
 
     protected static ?string $navigationLabel = 'البانرات';

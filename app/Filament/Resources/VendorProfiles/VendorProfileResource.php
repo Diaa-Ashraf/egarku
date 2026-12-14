@@ -17,12 +17,19 @@ use UnitEnum;
 
 class VendorProfileResource extends Resource
 {
-    protected static ?string $model                = VendorProfile::class;
-    protected static ?string $recordTitleAttribute = 'display_name';
-    protected static ?string $navigationLabel      = 'المعلنين';
+    protected static ?string $model = VendorProfile::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-building-office';
-    protected static string|UnitEnum|null   $navigationGroup = 'المستخدمين';
+    protected static ?string $modelLabel = 'ملف معلن';
+
+    protected static ?string $pluralModelLabel = 'ملفات المعلنين';
+
+    protected static ?string $recordTitleAttribute = 'display_name';
+
+    protected static ?string $navigationLabel = 'المعلنين';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-building-office';
+
+    protected static string|UnitEnum|null $navigationGroup = 'المستخدمين';
 
     public static function canAccess(): bool
     {
@@ -53,9 +60,9 @@ class VendorProfileResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListVendorProfiles::route('/'),
+            'index' => ListVendorProfiles::route('/'),
             'create' => CreateVendorProfile::route('/create'),
-            'edit'   => EditVendorProfile::route('/{record}/edit'),
+            'edit' => EditVendorProfile::route('/{record}/edit'),
         ];
     }
 }

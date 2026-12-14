@@ -17,6 +17,10 @@ class ReviewResource extends Resource
 {
     protected static ?string $model = Review::class;
 
+    protected static ?string $modelLabel = 'تقييم';
+
+    protected static ?string $pluralModelLabel = 'التقييمات';
+
     protected static ?string $recordTitleAttribute = 'id';
 
     protected static ?string $navigationLabel = 'التقييمات';

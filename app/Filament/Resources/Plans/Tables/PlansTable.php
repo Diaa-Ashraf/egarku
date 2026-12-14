@@ -86,11 +86,13 @@ class PlansTable
             ])
             ->recordActions([
                 EditAction::make()
+                    ->label('تعديل')
                     ->after(fn () => Cache::forget('plans_all')),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->label('حذف المحدد')
                         ->after(fn () => Cache::forget('plans_all')),
                 ]),
             ]);

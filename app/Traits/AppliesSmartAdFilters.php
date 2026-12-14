@@ -182,8 +182,11 @@ trait AppliesSmartAdFilters
             });
         }
 
-        if (! empty($filters['rental_duration_months'])) {
-            $months = (int) $filters['rental_duration_months'];
+        $durationMonths = ($filters['rental_duration_months'] ?? '') !== ''
+            ? $filters['rental_duration_months']
+            : ($filters['min_rental_months'] ?? null);
+        if (! empty($durationMonths)) {
+            $months = (int) $durationMonths;
             $query->where(static function (Builder $q) use ($months): void {
                 $q->whereNull('ads.min_rental_months')
                     ->orWhere('ads.min_rental_months', '<=', $months);

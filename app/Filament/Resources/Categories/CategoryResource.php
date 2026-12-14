@@ -18,6 +18,10 @@ class CategoryResource extends Resource
 {
     protected static ?string $model = Category::class;
 
+    protected static ?string $modelLabel = 'تصنيف';
+
+    protected static ?string $pluralModelLabel = 'التصنيفات';
+
     protected static ?string $navigationLabel = 'الكاتيجوريز';
 
     protected static ?string $recordTitleAttribute = 'name';

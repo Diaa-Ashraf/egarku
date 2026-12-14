@@ -16,13 +16,21 @@ use UnitEnum;
 
 class RoleResource extends Resource
 {
-    protected static ?string $model                = Role::class;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $navigationLabel      = 'الأدوار والصلاحيات';
+    protected static ?string $model = Role::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-key';
-    protected static string|UnitEnum|null   $navigationGroup = 'النظام';
-    protected static ?int $navigationSort                    = 99;
+    protected static ?string $modelLabel = 'دور وصلاحية';
+
+    protected static ?string $pluralModelLabel = 'الأدوار والصلاحيات';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'الأدوار والصلاحيات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-key';
+
+    protected static string|UnitEnum|null $navigationGroup = 'النظام';
+
+    protected static ?int $navigationSort = 99;
 
     public static function canAccess(): bool
     {
@@ -47,9 +55,9 @@ class RoleResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListRoles::route('/'),
+            'index' => ListRoles::route('/'),
             'create' => CreateRole::route('/create'),
-            'edit'   => EditRole::route('/{record}/edit'),
+            'edit' => EditRole::route('/{record}/edit'),
         ];
     }
 }

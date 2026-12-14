@@ -17,6 +17,10 @@ class VendorSubscriptionResource extends Resource
 {
     protected static ?string $model = VendorSubscription::class;
 
+    protected static ?string $modelLabel = 'اشتراك معلن';
+
+    protected static ?string $pluralModelLabel = 'اشتراكات المعلنين';
+
     protected static ?string $recordTitleAttribute = null;
 
     protected static ?string $navigationLabel = 'الاشتراكات';

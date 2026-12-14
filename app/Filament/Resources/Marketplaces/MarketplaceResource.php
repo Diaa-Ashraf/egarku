@@ -19,6 +19,10 @@ class MarketplaceResource extends Resource
 {
     protected static ?string $model = Marketplace::class;
 
+    protected static ?string $modelLabel = 'سوق';
+
+    protected static ?string $pluralModelLabel = 'الأسواق';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';

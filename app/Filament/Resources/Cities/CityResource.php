@@ -19,6 +19,10 @@ class CityResource extends Resource
 {
     protected static ?string $model = City::class;
 
+    protected static ?string $modelLabel = 'محافظة';
+
+    protected static ?string $pluralModelLabel = 'المحافظات';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $navigationLabel = 'المحافظات';

@@ -19,6 +19,10 @@ class MarketplaceFieldResource extends Resource
 {
     protected static ?string $model = MarketplaceField::class;
 
+    protected static ?string $modelLabel = 'حقل سوق';
+
+    protected static ?string $pluralModelLabel = 'حقول الأسواق';
+
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?string $navigationLabel = 'الفيلدات الديناميكية';

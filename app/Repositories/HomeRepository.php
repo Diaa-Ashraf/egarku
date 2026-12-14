@@ -201,6 +201,7 @@ class HomeRepository implements HomeRepositoryInterface
             $keys = [
                 'contact_phone',
                 'site_phone',
+                'whatsapp_number',
                 'contact_email',
                 'site_email',
                 'address',
@@ -231,6 +232,7 @@ class HomeRepository implements HomeRepositoryInterface
 
             return [
                 'site_phone' => $pick('contact_phone', 'site_phone'),
+                'whatsapp_number' => $pick('whatsapp_number', 'contact_phone', 'site_phone'),
                 'site_email' => $pick('contact_email', 'site_email'),
                 'site_address' => $pick('address', 'site_address'),
                 'site_tagline' => $pick('site_tagline'),

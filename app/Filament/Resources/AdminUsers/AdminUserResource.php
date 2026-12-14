@@ -16,12 +16,19 @@ use UnitEnum;
 
 class AdminUserResource extends Resource
 {
-    protected static ?string $model                = AdminUser::class;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $navigationLabel      = 'مديرو النظام';
+    protected static ?string $model = AdminUser::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-shield-check';
-    protected static string|UnitEnum|null   $navigationGroup = 'النظام';
+    protected static ?string $modelLabel = 'مدير';
+
+    protected static ?string $pluralModelLabel = 'مديرو النظام';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'مديرو النظام';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shield-check';
+
+    protected static string|UnitEnum|null $navigationGroup = 'النظام';
 
     public static function canAccess(): bool
     {
@@ -46,9 +53,9 @@ class AdminUserResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListAdminUsers::route('/'),
+            'index' => ListAdminUsers::route('/'),
             'create' => CreateAdminUser::route('/create'),
-            'edit'   => EditAdminUser::route('/{record}/edit'),
+            'edit' => EditAdminUser::route('/{record}/edit'),
         ];
     }
 }

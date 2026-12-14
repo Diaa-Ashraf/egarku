@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Transactions;
 
-use App\Filament\Resources\Transactions\Pages\CreateTransaction;
 use App\Filament\Resources\Transactions\Pages\EditTransaction;
 use App\Filament\Resources\Transactions\Pages\ListTransactions;
 use App\Filament\Resources\Transactions\Schemas\TransactionForm;
@@ -17,12 +16,19 @@ use UnitEnum;
 
 class TransactionResource extends Resource
 {
-    protected static ?string $model                = Transaction::class;
-    protected static ?string $recordTitleAttribute = 'id';
-    protected static ?string $navigationLabel      = 'المعاملات المالية';
+    protected static ?string $model = Transaction::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-banknotes';
-    protected static string|UnitEnum|null   $navigationGroup = 'المالية';
+    protected static ?string $modelLabel = 'معاملة مالية';
+
+    protected static ?string $pluralModelLabel = 'المعاملات المالية';
+
+    protected static ?string $recordTitleAttribute = 'id';
+
+    protected static ?string $navigationLabel = 'المعاملات المالية';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
+
+    protected static string|UnitEnum|null $navigationGroup = 'المالية';
 
     public static function canAccess(): bool
     {
@@ -54,7 +60,7 @@ class TransactionResource extends Resource
     {
         return [
             'index' => ListTransactions::route('/'),
-            'edit'  => EditTransaction::route('/{record}/edit'),
+            'edit' => EditTransaction::route('/{record}/edit'),
             // مش محتاج create - التransactions بتتعمل تلقائي
         ];
     }

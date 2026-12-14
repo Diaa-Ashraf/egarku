@@ -16,12 +16,19 @@ use UnitEnum;
 
 class PlanResource extends Resource
 {
-    protected static ?string $model                = Plan::class;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $navigationLabel      = 'الباقات';
+    protected static ?string $model = Plan::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-credit-card';
-    protected static string|UnitEnum|null   $navigationGroup = 'الإعداد';
+    protected static ?string $modelLabel = 'باقة';
+
+    protected static ?string $pluralModelLabel = 'الباقات';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'الباقات';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-credit-card';
+
+    protected static string|UnitEnum|null $navigationGroup = 'الإعداد';
 
     public static function canAccess(): bool
     {
@@ -46,9 +53,9 @@ class PlanResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListPlans::route('/'),
+            'index' => ListPlans::route('/'),
             'create' => CreatePlan::route('/create'),
-            'edit'   => EditPlan::route('/{record}/edit'),
+            'edit' => EditPlan::route('/{record}/edit'),
         ];
     }
 }

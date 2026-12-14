@@ -19,6 +19,10 @@ class AreaResource extends Resource
 {
     protected static ?string $model = Area::class;
 
+    protected static ?string $modelLabel = 'منطقة';
+
+    protected static ?string $pluralModelLabel = 'المناطق';
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $recordTitleAttribute = 'name';

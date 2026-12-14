@@ -15,6 +15,10 @@ class FeaturedPurchaseResource extends Resource
 {
     protected static ?string $model = FeaturedPurchase::class;
 
+    protected static ?string $modelLabel = 'طلب تمييز';
+
+    protected static ?string $pluralModelLabel = 'طلبات التمييز';
+
     protected static ?string $recordTitleAttribute = 'id';
 
     protected static ?string $navigationLabel = 'مشتريات التمييز';

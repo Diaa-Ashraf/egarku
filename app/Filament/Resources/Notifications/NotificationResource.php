@@ -18,6 +18,10 @@ class NotificationResource extends Resource
 {
     protected static ?string $model = Notification::class;
 
+    protected static ?string $modelLabel = 'إشعار';
+
+    protected static ?string $pluralModelLabel = 'الإشعارات';
+
     protected static ?string $recordTitleAttribute = 'title';
 
     protected static ?string $navigationLabel = 'إدارة الإشعارات';

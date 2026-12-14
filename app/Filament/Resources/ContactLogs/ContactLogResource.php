@@ -15,6 +15,10 @@ class ContactLogResource extends Resource
 {
     protected static ?string $model = ContactLog::class;
 
+    protected static ?string $modelLabel = 'سجل تواصل';
+
+    protected static ?string $pluralModelLabel = 'سجلات التواصل';
+
     protected static ?string $recordTitleAttribute = 'id';
 
     protected static ?string $navigationLabel = 'سجل التواصل';

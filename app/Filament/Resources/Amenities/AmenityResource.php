@@ -19,6 +19,10 @@ class AmenityResource extends Resource
 {
     protected static ?string $model = Amenity::class;
 
+    protected static ?string $modelLabel = 'مرفق';
+
+    protected static ?string $pluralModelLabel = 'المرافق';
+
     protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?string $navigationLabel = 'المميزات';

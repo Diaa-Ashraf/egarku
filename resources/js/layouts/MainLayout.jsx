@@ -449,8 +449,27 @@ export default function MainLayout() {
                         </div>
                     )}
                 </div>
-                <div className="border-t border-white/10 py-4 text-center text-xs text-slate-400">
-                    © {new Date().getFullYear()} إيجاركو. جميع الحقوق محفوظة.
+                <div className="border-t border-white/10 px-4 py-4 sm:px-6 lg:px-8 2xl:px-10">
+                    <div className="flex flex-col items-center justify-between gap-3 text-xs text-slate-400 sm:flex-row">
+                        <p>© {new Date().getFullYear()} إيجاركو. جميع الحقوق محفوظة.</p>
+                        <nav aria-label="روابط قانونية ومعلوماتية" className="flex flex-wrap items-center justify-center gap-4">
+                            <Link to="/about" className="transition hover:text-white">
+                                عن إيجاركو
+                            </Link>
+                            <Link to="/faq" className="transition hover:text-white">
+                                الأسئلة الشائعة
+                            </Link>
+                            <Link to="/terms" className="transition hover:text-white">
+                                الشروط والأحكام
+                            </Link>
+                            <Link to="/privacy" className="transition hover:text-white">
+                                سياسة الخصوصية
+                            </Link>
+                            <Link to="/contact" className="transition hover:text-white">
+                                تواصل معنا
+                            </Link>
+                        </nav>
+                    </div>
                 </div>
             </footer>
 

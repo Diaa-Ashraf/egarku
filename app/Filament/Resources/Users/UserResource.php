@@ -18,12 +18,19 @@ use UnitEnum;
 
 class UserResource extends Resource
 {
-    protected static ?string $model                = User::class;
-    protected static ?string $recordTitleAttribute = 'name';
-    protected static ?string $navigationLabel      = 'المستخدمين';
+    protected static ?string $model = User::class;
 
-    protected static string|BackedEnum|null $navigationIcon  = 'heroicon-o-users';
-    protected static string|UnitEnum|null   $navigationGroup = 'المستخدمين';
+    protected static ?string $modelLabel = 'مستخدم';
+
+    protected static ?string $pluralModelLabel = 'المستخدمون';
+
+    protected static ?string $recordTitleAttribute = 'name';
+
+    protected static ?string $navigationLabel = 'المستخدمين';
+
+    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-users';
+
+    protected static string|UnitEnum|null $navigationGroup = 'المستخدمين';
 
     public static function canAccess(): bool
     {
@@ -54,9 +61,9 @@ class UserResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index'  => ListUsers::route('/'),
+            'index' => ListUsers::route('/'),
             'create' => CreateUser::route('/create'),
-            'edit'   => EditUser::route('/{record}/edit'),
+            'edit' => EditUser::route('/{record}/edit'),
         ];
     }
 }
