@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\CreditScoreController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FeatureConfigController;
 use App\Http\Controllers\Api\FeaturedAdsController;
+use App\Http\Controllers\Api\HandoverReportController;
 use App\Http\Controllers\Api\HomeController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Api\MarketingOrderController;
@@ -125,6 +126,14 @@ Route::middleware('feature:vacant_marketing')->group(function () {
 
 Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show'])->middleware('public.cache:60,300');
 Route::get('/old-rent/estimate', [OldRentController::class, 'estimate'])->middleware('public.cache:60,180');
+Route::get('/inspections/share/{token}', [HandoverReportController::class, 'showByToken']);
+Route::post('/inspections/share/{token}/confirm', [HandoverReportController::class, 'confirmByToken'])->middleware('throttle:10,1');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::apiResource('inspections', HandoverReportController::class)
+        ->only(['index', 'store', 'show'])
+        ->whereNumber('inspection');
+});
 
 Route::middleware('feature:room_rental')->group(function () {
     Route::get('/rooms', [RoomRentalController::class, 'index']);

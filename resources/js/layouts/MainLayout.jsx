@@ -26,6 +26,7 @@ export default function MainLayout() {
     const { user, logout, savedIds, isVendor } = useAuth();
     const [mobileOpen, setMobileOpen] = useState(false);
     const [marketsOpen, setMarketsOpen] = useState(false);
+    const [toolsOpen, setToolsOpen] = useState(false);
     const [mountAiWidget, setMountAiWidget] = useState(false);
 
     useEffect(() => {
@@ -34,21 +35,23 @@ export default function MainLayout() {
     }, []);
 
     useEffect(() => {
-        if (!mobileOpen && !marketsOpen) return undefined;
+        if (!mobileOpen && !marketsOpen && !toolsOpen) return undefined;
         const onKeyDown = (e) => {
             if (e.key === 'Escape') {
                 setMobileOpen(false);
                 setMarketsOpen(false);
+                setToolsOpen(false);
             }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [mobileOpen, marketsOpen]);
+    }, [mobileOpen, marketsOpen, toolsOpen]);
 
     const footerServices = [
         { to: '/rooms', label: 'سوق إيجار بالغرفة', visible: isFeatureLive('room_rental') },
         { to: '/matching', label: 'محرك التطابق الذكي', visible: isFeatureLive('smart_matching') },
         { to: '/old-rent', label: 'مسار الإيجار القديم', visible: true },
+        { to: '/inspections', label: 'محضر الاستلام المصوّر', visible: true },
         { to: '/b2b', label: 'سكن الشركات B2B', visible: isFeatureLive('b2b_housing') },
         { to: '/credit-score', label: 'التقييم الائتماني الإيجاري', visible: isFeatureLive('credit_score') },
         { to: '/contracts', label: 'عقودي والتقييم المتبادل', visible: isFeatureLive('electronic_contracts') },
@@ -87,12 +90,18 @@ export default function MainLayout() {
                             {marketplaces.length > 0 && (
                                 <div
                                     className="relative shrink-0"
-                                    onMouseEnter={() => setMarketsOpen(true)}
+                                    onMouseEnter={() => {
+                                        setToolsOpen(false);
+                                        setMarketsOpen(true);
+                                    }}
                                     onMouseLeave={() => setMarketsOpen(false)}
                                 >
                                     <button
                                         type="button"
-                                        onClick={() => setMarketsOpen((v) => !v)}
+                                        onClick={() => {
+                                            setToolsOpen(false);
+                                            setMarketsOpen((v) => !v);
+                                        }}
                                         className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-100"
                                     >
                                         <span>الفئات الشائعة</span>
@@ -132,44 +141,65 @@ export default function MainLayout() {
                                 </NavLink>
                             )}
 
-                            {isFeatureLive('smart_matching') && (
-                                <NavLink
-                                    to="/matching"
-                                    className={({ isActive }) =>
-                                        `inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
-                                            isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
-                                        }`
-                                    }
+                            <div
+                                className="relative shrink-0"
+                                onMouseEnter={() => {
+                                    setMarketsOpen(false);
+                                    setToolsOpen(true);
+                                }}
+                                onMouseLeave={() => setToolsOpen(false)}
+                            >
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setMarketsOpen(false);
+                                        setToolsOpen((v) => !v);
+                                    }}
+                                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold text-zinc-700 transition hover:bg-zinc-100"
                                 >
                                     <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
-                                    <span>التطابق الذكي</span>
-                                </NavLink>
-                            )}
+                                    <span>أدوات إيجاركو</span>
+                                    <ChevronDown className="h-4 w-4 shrink-0" />
+                                </button>
 
-                            {isFeatureLive('b2b_housing') && (
-                                <NavLink
-                                    to="/b2b"
-                                    className={({ isActive }) =>
-                                        `inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
-                                            isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
-                                        }`
-                                    }
-                                >
-                                    <Building2 className="h-3.5 w-3.5 shrink-0 text-[#19326A]" />
-                                    <span>سكن الشركات</span>
-                                </NavLink>
-                            )}
-
-                            <NavLink
-                                to="/old-rent"
-                                className={({ isActive }) =>
-                                    `inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
-                                        isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
-                                    }`
-                                }
-                            >
-                                الإيجار القديم
-                            </NavLink>
+                                {toolsOpen && (
+                                    <div className="absolute start-0 top-full w-64 rounded-2xl border border-[#E5E7EB] bg-white p-2 shadow-xl transition duration-150">
+                                        {isFeatureLive('smart_matching') && (
+                                            <Link
+                                                to="/matching"
+                                                onClick={() => setToolsOpen(false)}
+                                                className="flex min-h-[40px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                            >
+                                                <span>التطابق الذكي</span>
+                                            </Link>
+                                        )}
+                                        <Link
+                                            to="/inspections"
+                                            onClick={() => setToolsOpen(false)}
+                                            className="flex min-h-[40px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                        >
+                                            <span>محضر الاستلام المصوّر</span>
+                                        </Link>
+                                        <Link
+                                            to="/old-rent"
+                                            onClick={() => setToolsOpen(false)}
+                                            className="flex min-h-[40px] items-center justify-between rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                        >
+                                            <span>مسار الإيجار القديم</span>
+                                        </Link>
+                                        {isFeatureLive('b2b_housing') && (
+                                            <Link
+                                                to="/b2b"
+                                                onClick={() => setToolsOpen(false)}
+                                                className="flex min-h-[40px] items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-zinc-700 transition hover:bg-[#EEF2FA] hover:text-[#19326A]"
+                                            >
+                                                <Building2 className="h-4 w-4 shrink-0 text-[#19326A]" />
+                                                <span>سكن الشركات B2B</span>
+                                            </Link>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
 
                             <NavLink
                                 to="/coming-soon"
@@ -289,6 +319,9 @@ export default function MainLayout() {
                             )}
                             <Link to="/old-rent" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
                                 مسار الإيجار القديم
+                            </Link>
+                            <Link to="/inspections" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                محضر الاستلام المصوّر
                             </Link>
                             {isFeatureLive('electronic_contracts') && (
                                 <Link to="/contracts" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">

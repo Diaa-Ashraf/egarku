@@ -19,6 +19,8 @@ const RoomsPage = lazy(() => import('./pages/features/RoomsPage'));
 const SmartMatchingPage = lazy(() => import('./pages/features/SmartMatchingPage'));
 const CreditScorePage = lazy(() => import('./pages/features/CreditScorePage'));
 const OldRentHubPage = lazy(() => import('./pages/features/OldRentHubPage'));
+const HandoverInspectionsPage = lazy(() => import('./pages/features/HandoverInspectionsPage'));
+const HandoverReportViewPage = lazy(() => import('./pages/features/HandoverReportViewPage'));
 const B2bPortalPage = lazy(() => import('./pages/features/B2bPortalPage'));
 const ContractsPage = lazy(() => import('./pages/features/ContractsPage'));
 const Phase2WaitlistPage = lazy(() => import('./pages/features/Phase2WaitlistPage'));
@@ -91,6 +93,8 @@ function App() {
                                 <Route path="/matching" element={<SmartMatchingPage />} />
                                 <Route path="/credit-score" element={<CreditScorePage />} />
                                 <Route path="/old-rent" element={<OldRentHubPage />} />
+                                <Route path="/inspections" element={<HandoverInspectionsPage />} />
+                                <Route path="/inspections/share/:token" element={<HandoverReportViewPage />} />
                                 <Route path="/b2b" element={<B2bPortalPage />} />
                                 <Route path="/contracts" element={<ContractsPage />} />
                                 <Route path="/coming-soon" element={<Phase2WaitlistPage />} />

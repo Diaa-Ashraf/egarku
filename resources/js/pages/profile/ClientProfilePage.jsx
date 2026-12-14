@@ -279,6 +279,13 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                             <span>التقييم الائتماني الإيجاري</span>
                         </Link>
                     )}
+                    <Link
+                        to="/inspections"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E68A2E]/35 bg-[#FFF4E5] px-3.5 py-2 text-xs font-extrabold text-[#B45309] transition hover:border-[#E68A2E]"
+                    >
+                        <Camera className="h-4 w-4 text-[#E68A2E]" />
+                        <span>محاضر الاستلام المصوّرة</span>
+                    </Link>
                     <button
                         type="button"
                         onClick={logout}
