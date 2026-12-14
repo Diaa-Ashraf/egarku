@@ -29,17 +29,19 @@ class FeatureFlagTest extends TestCase
 
         $response->assertOk()
             ->assertJsonPath('status', true)
-            ->assertJsonCount(11, 'data');
+            ->assertJsonCount(12, 'data');
 
         $data = $response->json('data');
 
-        $phase1Keys = ['room_rental', 'credit_score', 'b2b_housing', 'smart_matching', 'single_player_mode', 'vacant_marketing'];
-        $phase2Keys = ['guaranteed_rent', 'lease_transfer', 'rent_in_7_days', 'deposit_escrow', 'managed_furnished'];
+        $phase1Keys = ['room_rental', 'credit_score', 'smart_matching', 'single_player_mode', 'vacant_marketing'];
+        $phase2Keys = ['b2b_housing', 'electronic_contracts', 'guaranteed_rent', 'lease_transfer', 'rent_in_7_days', 'deposit_escrow', 'managed_furnished'];
 
         foreach ($phase1Keys as $key) {
             $this->assertSame(1, $data[$key]['phase']);
             $this->assertSame(FeatureFlagStatus::Live->value, $data[$key]['status']);
         }
+
+        $this->assertSame(0, $data['room_rental']['config']['platform_fee_pct']);
 
         foreach ($phase2Keys as $key) {
             $this->assertSame(2, $data[$key]['phase']);

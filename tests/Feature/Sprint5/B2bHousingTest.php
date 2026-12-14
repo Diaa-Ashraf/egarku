@@ -10,11 +10,13 @@ use App\Enums\CorporateAccountStatus;
 use App\Enums\CorporateBillingCycle;
 use App\Enums\CorporateInvoiceStatus;
 use App\Enums\CorporateRequestStatus;
+use App\Enums\FeatureFlagStatus;
 use App\Models\Ad;
 use App\Models\Area;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\CorporateInvoice;
+use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\User;
 use App\Services\B2bHousingService;
@@ -31,6 +33,15 @@ class B2bHousingTest extends TestCase
     private function seedB2bScenario(): array
     {
         $this->seed(FeatureFlagSeeder::class);
+
+        $b2bFlag = FeatureFlag::where('key', 'b2b_housing')->firstOrFail();
+        $this->assertSame(FeatureFlagStatus::Waitlist, $b2bFlag->status);
+
+        // Enable B2B housing inside test to verify Phase 2 B2B flow end-to-end
+        $b2bFlag->update([
+            'status' => FeatureFlagStatus::Live->value,
+            'activated_at' => now(),
+        ]);
 
         $hrUser = User::create([
             'name' => 'مدير الموارد البشرية',

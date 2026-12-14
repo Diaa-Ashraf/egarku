@@ -30,11 +30,12 @@ use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 
 class RoomRentalService
 {
-    public const DEFAULT_PLATFORM_FEE_PCT = 5.0;
+    public const DEFAULT_PLATFORM_FEE_PCT = 0.0;
 
     public function __construct(
         private readonly CreditScoreService $creditScoreService,
         private readonly PaymentServiceInterface $paymentService,
+        private readonly FeatureFlagService $featureFlags,
     ) {}
 
     public function browseRooms(array $filters, int $perPage = 15): LengthAwarePaginator
@@ -300,9 +301,10 @@ class RoomRentalService
             $monthlyRent = (float) $listing->monthly_rent;
             $depositAmount = (float) $listing->deposit_amount;
 
-            $baseFee = round($monthlyRent * (self::DEFAULT_PLATFORM_FEE_PCT / 100), 2);
+            $feePct = (float) $this->featureFlags->config('room_rental', 'platform_fee_pct', self::DEFAULT_PLATFORM_FEE_PCT);
+            $baseFee = $feePct > 0 ? round($monthlyRent * ($feePct / 100), 2) : 0.0;
             $discountPct = (int) $creditProfile->fee_discount_pct;
-            $platformFee = round($baseFee * (1 - ($discountPct / 100)), 2);
+            $platformFee = $baseFee > 0 ? round($baseFee * (1 - ($discountPct / 100)), 2) : 0.0;
 
             $startDate = Carbon::parse($application->move_in_date);
             $endDate = $startDate->copy()->addMonths(max(1, (int) $application->stay_months));

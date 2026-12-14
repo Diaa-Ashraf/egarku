@@ -16,11 +16,11 @@ class FeatureFlagSeeder extends Seeder
             // Phase 1 — Active immediately
             [
                 'key' => 'room_rental',
-                'name_ar' => 'سوق إيجار بالغرفة مع ضمان',
-                'description_ar' => 'إتاحة تأجير الغرف المشتركة والخاصة عبر المنصة مع توافق المستأجرين وضمان التعاقد والدفع.',
+                'name_ar' => 'سوق إيجار بالغرفة',
+                'description_ar' => 'إتاحة تأجير الغرف المشتركة والخاصة عبر المنصة مع حساب توافق المستأجرين ومجاني بالكامل (0% عمولة) في المرحلة الأولى.',
                 'phase' => 1,
                 'status' => FeatureFlagStatus::Live->value,
-                'config' => ['platform_fee_pct' => 5],
+                'config' => ['platform_fee_pct' => 0],
                 'activated_at' => now(),
             ],
             [
@@ -35,11 +35,20 @@ class FeatureFlagSeeder extends Seeder
             [
                 'key' => 'b2b_housing',
                 'name_ar' => 'سكن الشركات الأسبوعي والشهري B2B',
-                'description_ar' => 'حلول سكن موظفي الشركات وفرق المشاريع بنظام أسبوعي أو 3 إلى 12 شهر مع فاتورة شهرية موحدة.',
-                'phase' => 1,
-                'status' => FeatureFlagStatus::Live->value,
+                'description_ar' => 'حلول سكن موظفي الشركات وفرق المشاريع بنظام أسبوعي أو 3 إلى 12 شهر مع فاتورة ضريبية شهرية موحدة.',
+                'phase' => 2,
+                'status' => FeatureFlagStatus::Waitlist->value,
                 'config' => ['default_payment_terms_days' => 15],
-                'activated_at' => now(),
+                'activated_at' => null,
+            ],
+            [
+                'key' => 'electronic_contracts',
+                'name_ar' => 'العقود الإلكترونية والتوقيع الموثق',
+                'description_ar' => 'إصدار وتوقيع عقود الإيجار إلكترونياً مع جدول الدفعات الشهرية وحفظ نسخة موثقة للطرفين.',
+                'phase' => 2,
+                'status' => FeatureFlagStatus::Waitlist->value,
+                'config' => [],
+                'activated_at' => null,
             ],
             [
                 'key' => 'smart_matching',

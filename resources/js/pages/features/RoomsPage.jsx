@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BedDouble, CheckCircle2, CreditCard, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
+import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 
@@ -22,7 +23,9 @@ const APP_STATUS_LABELS = {
 
 export default function RoomsPage() {
     const { user, isVendor } = useAuth();
+    const { features } = useAppConfig();
     const reduceMotion = useReducedMotion();
+    const isRoomRentalFree = Number(features?.room_rental?.config?.platform_fee_pct ?? 0) === 0;
     const [view, setView] = useState('browse');
     const [rooms, setRooms] = useState([]);
     const [myApps, setMyApps] = useState([]);
@@ -122,13 +125,20 @@ export default function RoomsPage() {
     return (
         <div className="w-full px-4 py-8 sm:px-6 lg:px-8 2xl:px-10">
             <div className="rounded-2xl bg-[#19326A] p-6 text-white">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#FBBF24]">
-                    <ShieldCheck className="h-3.5 w-3.5" />
-                    بضمان منصة إيجاركو
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-[#FBBF24]">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        بضمان منصة إيجاركو
+                    </span>
+                    {isRoomRentalFree && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-[#0F766E] px-3 py-1 text-xs font-bold text-white">
+                            مجاني بالكامل في المرحلة الأولى — 0% عمولة منصة
+                        </span>
+                    )}
+                </div>
                 <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">سوق إيجار بالغرفة</h1>
                 <p className="mt-1 text-sm text-slate-200">
-                    غرف خاصة ومشتركة للطلبة والموظفين مع حساب نسبة التوافق وإصدار عقد إلكتروني موثق.
+                    غرف خاصة ومشتركة للطلبة والمغتربين مع حساب نسبة التوافق قبل التقديم.
                 </p>
 
                 {user && (

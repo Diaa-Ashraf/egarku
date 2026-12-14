@@ -50,7 +50,7 @@ export default function MainLayout() {
         { to: '/matching', label: 'محرك التطابق الذكي', visible: isFeatureLive('smart_matching') },
         { to: '/b2b', label: 'سكن الشركات B2B', visible: isFeatureLive('b2b_housing') },
         { to: '/credit-score', label: 'التقييم الائتماني الإيجاري', visible: isFeatureLive('credit_score') },
-        { to: '/contracts', label: 'عقودي والتقييم المتبادل', visible: true },
+        { to: '/contracts', label: 'عقودي والتقييم المتبادل', visible: isFeatureLive('electronic_contracts') },
     ].filter((item) => item.visible);
 
     const hasContactDetails = Boolean(
@@ -275,9 +275,11 @@ export default function MainLayout() {
                                     سكن الشركات B2B
                                 </Link>
                             )}
-                            <Link to="/contracts" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
-                                عقودي والتقييم المتبادل
-                            </Link>
+                            {isFeatureLive('electronic_contracts') && (
+                                <Link to="/contracts" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                    عقودي والتقييم المتبادل
+                                </Link>
+                            )}
                             <Link to="/coming-soon" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold text-[#C9731C] hover:bg-[#FFF4E5]">
                                 قريباً
                             </Link>

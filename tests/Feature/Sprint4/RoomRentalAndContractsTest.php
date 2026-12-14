@@ -17,6 +17,7 @@ use App\Models\Area;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\ContractPayment;
+use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\RentalContract;
 use App\Models\User;
@@ -105,9 +106,56 @@ class RoomRentalAndContractsTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
+    public function test_phase1_room_rental_charges_zero_platform_fee_by_default(): void
+    {
+        ['host' => $host, 'applicant' => $applicant, 'ad' => $ad] = $this->seedRoomScenario();
+
+        Sanctum::actingAs($host);
+        $roomId = (int) $this->postJson('/api/rooms', [
+            'ad_id' => $ad->id,
+            'room_type' => RoomType::PrivateRoom->value,
+            'gender_preference' => GenderPreference::MaleOnly->value,
+            'smoking_allowed' => false,
+            'pets_allowed' => false,
+            'monthly_rent' => 3000,
+            'deposit_amount' => 3000,
+            'min_stay_months' => 3,
+        ])->json('data.id');
+
+        Sanctum::actingAs($applicant);
+        $applicationId = (int) $this->postJson("/api/rooms/{$roomId}/apply", [
+            'move_in_date' => now()->addDays(4)->toDateString(),
+            'stay_months' => 4,
+            'occupation' => 'طالب جامعي',
+            'smoker' => false,
+            'has_pets' => false,
+            'gender' => 'male',
+        ])->json('data.id');
+
+        Sanctum::actingAs($host);
+        $acceptResponse = $this->postJson("/api/dashboard/rooms/applications/{$applicationId}/accept");
+        $acceptResponse->assertOk();
+
+        $contractId = (int) $acceptResponse->json('data.contract.id');
+        $contract = RentalContract::findOrFail($contractId);
+
+        $this->assertEquals(0.00, (float) $contract->platform_fee_amount);
+        $this->assertSame(
+            0,
+            ContractPayment::where('contract_id', $contract->id)
+                ->where('payment_type', ContractPaymentType::Fee->value)
+                ->count()
+        );
+    }
+
     public function test_platinum_applicant_receives_fee_discount_and_deposit_installments_on_acceptance(): void
     {
         ['host' => $host, 'applicant' => $applicant, 'ad' => $ad] = $this->seedRoomScenario();
+
+        // Simulate Phase 2 activation of 5% room platform fee
+        FeatureFlag::where('key', 'room_rental')->firstOrFail()->update([
+            'config' => ['platform_fee_pct' => 5],
+        ]);
 
         // Boost applicant to Platinum tier (>= 780)
         app(CreditScoreService::class)->recordEvent(
