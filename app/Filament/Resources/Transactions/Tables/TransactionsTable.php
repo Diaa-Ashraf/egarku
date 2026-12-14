@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Transactions\Tables;
 
+use App\Helpers\StorageUrlHelper;
 use App\Models\Notification;
 use App\Models\Plan;
 use App\Models\Transaction;
@@ -11,6 +12,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification as FilamentNotification;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -41,48 +43,64 @@ class TransactionsTable
                 TextColumn::make('type')
                     ->label('النوع')
                     ->badge()
-                    ->color(fn($state) => match($state) {
-                        'subscription'     => 'primary',
-                        'featured'         => 'warning',
-                        'banner'           => 'info',
+                    ->color(fn ($state) => match ($state) {
+                        'subscription' => 'primary',
+                        'featured' => 'warning',
+                        'banner' => 'info',
                         'featured_partner' => 'success',
+                        default => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => match($state) {
-                        'subscription'     => 'باقة',
-                        'featured'         => 'تمييز',
-                        'banner'           => 'بانر',
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'subscription' => 'باقة',
+                        'featured' => 'تمييز',
+                        'banner' => 'بانر',
                         'featured_partner' => 'شريك مميز',
-                        default            => $state,
+                        default => $state,
                     }),
 
                 TextColumn::make('method')
                     ->label('الوسيلة')
                     ->badge()
-                    ->formatStateUsing(fn($state) => match($state) {
+                    ->formatStateUsing(fn ($state) => match ($state) {
                         'vodafone_cash' => 'فودافون كاش',
-                        'instapay'      => 'إنستاباي',
-                        'fawry'         => 'فوري',
-                        'cash'          => 'كاش',
-                        'paymob'        => 'Paymob',
-                        default         => $state,
+                        'instapay' => 'إنستاباي',
+                        'fawry' => 'فوري',
+                        'cash' => 'كاش',
+                        'paymob' => 'Paymob',
+                        default => $state,
                     }),
 
                 TextColumn::make('status')
                     ->label('الحالة')
                     ->badge()
-                    ->color(fn($state) => match($state) {
-                        'pending'   => 'warning',
+                    ->color(fn ($state) => match ($state) {
+                        'pending' => 'warning',
                         'completed' => 'success',
-                        'failed'    => 'danger',
-                        'refunded'  => 'gray',
+                        'failed' => 'danger',
+                        'refunded' => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => match($state) {
-                        'pending'   => 'انتظار',
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'pending' => 'انتظار',
                         'completed' => 'مكتملة',
-                        'failed'    => 'فشلت',
-                        'refunded'  => 'مستردة',
-                        default     => $state,
+                        'failed' => 'فشلت',
+                        'refunded' => 'مستردة',
+                        default => $state,
                     }),
+
+                TextColumn::make('reference')
+                    ->label('رقم المرجع')
+                    ->searchable()
+                    ->placeholder('-'),
+
+                ImageColumn::make('proof_image')
+                    ->label('إيصال التحويل')
+                    ->disk('public')
+                    ->square()
+                    ->url(
+                        fn (Transaction $record): ?string => $record->proof_image ? StorageUrlHelper::url($record->proof_image) : null,
+                        shouldOpenInNewTab: true
+                    )
+                    ->placeholder('-'),
 
                 TextColumn::make('created_at')
                     ->label('التاريخ')
@@ -93,18 +111,18 @@ class TransactionsTable
                 SelectFilter::make('status')
                     ->label('الحالة')
                     ->options([
-                        'pending'   => 'انتظار',
+                        'pending' => 'انتظار',
                         'completed' => 'مكتملة',
-                        'failed'    => 'فشلت',
-                        'refunded'  => 'مستردة',
+                        'failed' => 'فشلت',
+                        'refunded' => 'مستردة',
                     ]),
 
                 SelectFilter::make('type')
                     ->label('النوع')
                     ->options([
-                        'subscription'     => 'باقة',
-                        'featured'         => 'تمييز',
-                        'banner'           => 'بانر',
+                        'subscription' => 'باقة',
+                        'featured' => 'تمييز',
+                        'banner' => 'بانر',
                         'featured_partner' => 'شريك مميز',
                     ]),
 
@@ -112,10 +130,10 @@ class TransactionsTable
                     ->label('الوسيلة')
                     ->options([
                         'vodafone_cash' => 'فودافون كاش',
-                        'instapay'      => 'إنستاباي',
-                        'fawry'         => 'فوري',
-                        'cash'          => 'كاش',
-                        'paymob'        => 'Paymob',
+                        'instapay' => 'إنستاباي',
+                        'fawry' => 'فوري',
+                        'cash' => 'كاش',
+                        'paymob' => 'Paymob',
                     ]),
             ])
             ->recordActions([
@@ -124,7 +142,7 @@ class TransactionsTable
                     ->label('تأكيد الدفع')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn(Transaction $r) => $r->status === 'pending')
+                    ->visible(fn (Transaction $r) => $r->status === 'pending')
                     ->requiresConfirmation()
                     ->action(function (Transaction $record) {
                         DB::transaction(function () use ($record) {
@@ -141,18 +159,18 @@ class TransactionsTable
 
                                 VendorSubscription::create([
                                     'vendor_profile_id' => $record->vendor_profile_id,
-                                    'plan_id'           => $record->plan_id,
-                                    'starts_at'         => now(),
-                                    'expires_at'        => now()->addDays($plan->duration_days),
-                                    'status'            => 'active',
+                                    'plan_id' => $record->plan_id,
+                                    'starts_at' => now(),
+                                    'expires_at' => now()->addDays($plan->duration_days),
+                                    'status' => 'active',
                                 ]);
 
                                 Notification::send(
                                     userId: $record->vendorProfile->user_id,
-                                    type:   'payment_confirmed',
-                                    title:  'تم تفعيل باقتك ✅',
-                                    body:   "تم تفعيل باقة {$plan->name}",
-                                    data:   ['plan_id' => $plan->id]
+                                    type: 'payment_confirmed',
+                                    title: 'تم تفعيل باقتك ✅',
+                                    body: "تم تفعيل باقة {$plan->name}",
+                                    data: ['plan_id' => $plan->id]
                                 );
 
                                 Cache::forget("vendor_profile_{$record->vendorProfile->user_id}");

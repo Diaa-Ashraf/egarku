@@ -9,6 +9,7 @@ use App\Filament\Resources\AdReports\AdReportResource;
 use App\Filament\Resources\Banners\BannerResource;
 use App\Filament\Resources\ContactLogs\ContactLogResource;
 use App\Filament\Resources\CorporateAccounts\CorporateAccountResource;
+use App\Filament\Resources\HandoverReports\HandoverReportResource;
 use App\Filament\Resources\Marketplaces\MarketplaceResource;
 use App\Filament\Resources\Notifications\NotificationResource;
 use App\Filament\Resources\Reviews\ReviewResource;
@@ -76,6 +77,7 @@ class AdminPermissionsAndNotificationsTest extends TestCase
         $this->assertTrue(AdReportResource::canAccess());
         $this->assertTrue(VerificationRequestResource::canAccess());
         $this->assertTrue(CorporateAccountResource::canAccess());
+        $this->assertTrue(HandoverReportResource::canAccess());
         $this->assertTrue(BannerResource::canAccess());
         $this->assertTrue(MarketplaceResource::canAccess());
 
@@ -83,6 +85,7 @@ class AdminPermissionsAndNotificationsTest extends TestCase
         $this->actingAs($moderatorAdmin, 'admin');
         $this->assertTrue(UsageEventResource::canAccess());
         $this->assertTrue(AdReportResource::canAccess());
+        $this->assertTrue(HandoverReportResource::canAccess());
         $this->assertFalse(NotificationResource::canAccess());
 
         // Support sees only permitted support views and is blocked from restricted ones
@@ -91,9 +94,19 @@ class AdminPermissionsAndNotificationsTest extends TestCase
         $this->assertFalse(BannerResource::canAccess());
         $this->assertFalse(MarketplaceResource::canAccess());
         $this->assertFalse(CorporateAccountResource::canAccess());
+        $this->assertTrue(HandoverReportResource::canAccess());
         $this->assertTrue(ContactLogResource::canAccess());
         $this->assertTrue(ReviewResource::canAccess());
         $this->assertTrue(NotificationResource::canAccess());
+
+        // Admin user without inspections.manage cannot access HandoverReportResource
+        $noPermAdmin = AdminUser::create([
+            'name' => 'مراقب محدود',
+            'email' => 'noperm@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $this->actingAs($noPermAdmin, 'admin');
+        $this->assertFalse(HandoverReportResource::canAccess());
     }
 
     public function test_vendor_review_notification_admin_header_gating_and_target_urls_work(): void

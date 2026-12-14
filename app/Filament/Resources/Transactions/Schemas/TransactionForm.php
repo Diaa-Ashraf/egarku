@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Transactions\Schemas;
 
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -42,9 +43,9 @@ class TransactionForm
                         Select::make('type')
                             ->label('النوع')
                             ->options([
-                                'subscription'     => 'باقة',
-                                'featured'         => 'تمييز',
-                                'banner'           => 'بانر',
+                                'subscription' => 'باقة',
+                                'featured' => 'تمييز',
+                                'banner' => 'بانر',
                                 'featured_partner' => 'شريك مميز',
                             ])
                             ->required(),
@@ -53,26 +54,35 @@ class TransactionForm
                             ->label('وسيلة الدفع')
                             ->options([
                                 'vodafone_cash' => 'فودافون كاش',
-                                'instapay'      => 'إنستاباي',
-                                'fawry'         => 'فوري',
-                                'cash'          => 'كاش',
-                                'paymob'        => 'Paymob',
+                                'instapay' => 'إنستاباي',
+                                'fawry' => 'فوري',
+                                'cash' => 'كاش',
+                                'paymob' => 'Paymob',
                             ])
                             ->nullable(),
 
                         Select::make('status')
                             ->label('الحالة')
                             ->options([
-                                'pending'   => 'انتظار',
+                                'pending' => 'انتظار',
                                 'completed' => 'مكتملة',
-                                'failed'    => 'فشلت',
-                                'refunded'  => 'مستردة',
+                                'failed' => 'فشلت',
+                                'refunded' => 'مستردة',
                             ])
                             ->default('pending')
                             ->required(),
 
                         TextInput::make('reference')
                             ->label('رقم المرجع')
+                            ->nullable(),
+
+                        FileUpload::make('proof_image')
+                            ->label('صورة إيصال التحويل')
+                            ->disk('public')
+                            ->directory('payment_proofs')
+                            ->image()
+                            ->openable()
+                            ->downloadable()
                             ->nullable(),
 
                         Textarea::make('notes')

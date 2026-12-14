@@ -106,7 +106,8 @@ class RoleSeeder extends Seeder
             'rooms.manage' => 'إدارة طلبات استئجار الغرف',
             'credit_scores.manage' => 'إدارة ملفات التقييم الائتماني الإيجاري',
 
-            // سكن الشركات B2B
+            // محاضر الاستلام المصوّرة وسكن الشركات B2B
+            'inspections.manage' => 'مراجعة وإدارة محاضر الاستلام والتسليم المصوّرة',
             'b2b.manage' => 'إدارة حسابات وطلبات وفواتير الشركات B2B',
         ];
 
@@ -163,6 +164,7 @@ class RoleSeeder extends Seeder
             'rooms.manage',
             'credit_scores.manage',
             'b2b.manage',
+            'inspections.manage',
         ];
         $moderatorRole->syncPermissions(Permission::where('guard_name', 'admin')->whereIn('name', $moderatorPermissions)->get());
 
@@ -179,6 +181,7 @@ class RoleSeeder extends Seeder
             'contact_logs.view',
             'subscriptions.view',
             'notifications.manage',
+            'inspections.manage',
         ];
         $supportRole->syncPermissions(Permission::where('guard_name', 'admin')->whereIn('name', $supportPermissions)->get());
 
