@@ -48,6 +48,7 @@ export default function MainLayout() {
     const footerServices = [
         { to: '/rooms', label: 'سوق إيجار بالغرفة', visible: isFeatureLive('room_rental') },
         { to: '/matching', label: 'محرك التطابق الذكي', visible: isFeatureLive('smart_matching') },
+        { to: '/old-rent', label: 'مسار الإيجار القديم', visible: true },
         { to: '/b2b', label: 'سكن الشركات B2B', visible: isFeatureLive('b2b_housing') },
         { to: '/credit-score', label: 'التقييم الائتماني الإيجاري', visible: isFeatureLive('credit_score') },
         { to: '/contracts', label: 'عقودي والتقييم المتبادل', visible: isFeatureLive('electronic_contracts') },
@@ -158,6 +159,17 @@ export default function MainLayout() {
                                     <span>سكن الشركات</span>
                                 </NavLink>
                             )}
+
+                            <NavLink
+                                to="/old-rent"
+                                className={({ isActive }) =>
+                                    `inline-flex min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-xl px-2.5 py-2 text-[13px] font-semibold transition ${
+                                        isActive ? 'bg-[#EEF2FA] text-[#19326A]' : 'text-zinc-700 hover:bg-zinc-100'
+                                    }`
+                                }
+                            >
+                                الإيجار القديم
+                            </NavLink>
 
                             <NavLink
                                 to="/coming-soon"
@@ -275,6 +287,9 @@ export default function MainLayout() {
                                     سكن الشركات B2B
                                 </Link>
                             )}
+                            <Link to="/old-rent" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
+                                مسار الإيجار القديم
+                            </Link>
                             {isFeatureLive('electronic_contracts') && (
                                 <Link to="/contracts" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center rounded-xl px-3 py-2 text-sm font-semibold hover:bg-zinc-100">
                                     عقودي والتقييم المتبادل

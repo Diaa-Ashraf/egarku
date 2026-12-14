@@ -25,6 +25,7 @@ use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
 use App\Services\MatchingService;
 use App\Services\VerificationService;
+use Database\Seeders\FeatureFlagSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -833,5 +834,117 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
             ->assertJsonPath('data.pending_subscription.reference', 'IPN-99221144')
             ->assertJsonPath('data.payment_channels.vodafone_cash', '01099887766')
             ->assertJsonPath('data.payment_channels.instapay', 'ejarku@instapay');
+    }
+
+    public function test_old_rent_estimator_returns_real_market_range_and_fallbacks(): void
+    {
+        [$vendorUser, , , $city, $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+        $otherArea = Area::create(['city_id' => $city->id, 'name' => 'مدينة نصر']);
+
+        foreach ([6000, 8000, 10000] as $idx => $price) {
+            Ad::create([
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $area->id,
+                'title' => "شقة مرجعية #{$idx}",
+                'description' => 'وصف تفصيلي للوحدة المرجعية في التقدير السوقي.',
+                'price' => $price,
+                'price_unit' => 'monthly',
+                'property_type' => 'apartment',
+                'bedrooms_count' => 2,
+                'is_furnished' => false,
+                'status' => 'active',
+            ]);
+        }
+
+        // Exact area match -> 3 units, avg 8000, recommended 7200..8800
+        $exactResp = $this->getJson("/api/old-rent/estimate?city_id={$city->id}&area_id={$area->id}&bedrooms_count=2&property_type=apartment&is_furnished=0");
+        $exactResp->assertOk()
+            ->assertJsonPath('data.scope_level', 'exact')
+            ->assertJsonPath('data.sample_count', 3)
+            ->assertJsonPath('data.avg_rent', 8000)
+            ->assertJsonPath('data.recommended_min', 7200)
+            ->assertJsonPath('data.recommended_max', 8800);
+
+        // Empty area falls back to city scope automatically
+        $cityFallbackResp = $this->getJson("/api/old-rent/estimate?city_id={$city->id}&area_id={$otherArea->id}&bedrooms_count=2&property_type=apartment");
+        $cityFallbackResp->assertOk()
+            ->assertJsonPath('data.scope_level', 'city')
+            ->assertJsonPath('data.sample_count', 3)
+            ->assertJsonPath('data.avg_rent', 8000);
+        // Daily listing must not pollute monthly market averages or sample_ads
+        Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $otherArea->id,
+            'title' => 'شاليه يومي غير شهري',
+            'description' => 'وحدة يومية خارج نطاق حسابات الإيجار الشهري.',
+            'price' => 500,
+            'price_unit' => 'daily',
+            'property_type' => 'chalet',
+            'bedrooms_count' => 1,
+            'status' => 'active',
+        ]);
+
+        // Empty city falls back to market-wide monthly stats cleanly without mixing daily ads
+        $emptyCity = City::create(['name' => 'الإسكندرية', 'country' => 'EG']);
+        $marketFallbackResp = $this->getJson("/api/old-rent/estimate?city_id={$emptyCity->id}&property_type=apartment");
+        $marketFallbackResp->assertOk()
+            ->assertJsonPath('data.scope_level', 'market')
+            ->assertJsonPath('data.sample_count', 3)
+            ->assertJsonPath('data.avg_rent', 8000);
+
+        foreach ($marketFallbackResp->json('data.sample_ads') ?? [] as $sampleAd) {
+            $this->assertSame('monthly', $sampleAd['price_unit']);
+        }
+    }
+
+    public function test_matching_tenants_endpoint_exposes_expected_frontend_contract(): void
+    {
+        $this->seed(FeatureFlagSeeder::class);
+        [$vendorUser, $clientUser, , $city, $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $ad = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة مطابقة في الدقي',
+            'description' => 'شقة نظيفة غرفتين متاحة فوراً للمستأجرين الجادين.',
+            'price' => 9000,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'bedrooms_count' => 2,
+            'is_furnished' => false,
+            'status' => 'active',
+        ]);
+
+        TenantMatchProfile::create([
+            'user_id' => $clientUser->id,
+            'title' => 'مطلوب شقة غرفتين',
+            'marketplace_id' => $marketplace->id,
+            'city_id' => $city->id,
+            'budget_max' => 11000,
+            'bedrooms_min' => 2,
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($vendorUser);
+        $resp = $this->getJson("/api/dashboard/ads/{$ad->id}/matching-tenants");
+
+        $resp->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'ad_id',
+                    'matching_tenants' => [
+                        '*' => ['match_profile_id', 'tenant_first_name', 'request_title', 'match_score', 'already_invited'],
+                    ],
+                ],
+            ]);
     }
 }

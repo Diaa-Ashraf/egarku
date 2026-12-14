@@ -26,6 +26,7 @@ import {
     Trash2,
     Upload,
     Users,
+    X,
 } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { dashboardApi } from '../../api/modules/dashboardApi';
@@ -142,6 +143,16 @@ export default function VendorDashboardPage() {
     const [msg, setMsg] = useState('');
     const [weeklyDigest, setWeeklyDigest] = useState(null);
     const [confirmingAdId, setConfirmingAdId] = useState(null);
+    const [marketingAddons, setMarketingAddons] = useState([]);
+    const [marketingModalPkg, setMarketingModalPkg] = useState(null);
+    const [selectedMarketingAddons, setSelectedMarketingAddons] = useState([]);
+    const [marketingMethod, setMarketingMethod] = useState('instapay');
+    const [marketingNotes, setMarketingNotes] = useState('');
+    const [marketingSubmitting, setMarketingSubmitting] = useState(false);
+    const [marketingModalError, setMarketingModalError] = useState('');
+    const [inviteNotes, setInviteNotes] = useState({});
+    const [invitingProfileId, setInvitingProfileId] = useState(null);
+    const [matchingLoading, setMatchingLoading] = useState(false);
 
     const defaultVerifyType = isCompanyOrDev
         ? 'commercial_register'
@@ -197,8 +208,12 @@ export default function VendorDashboardPage() {
                           ? r.data
                           : [];
                     setMarketingCatalog(pkgs);
+                    setMarketingAddons(Array.isArray(r?.data?.addons) ? r.data.addons : []);
                 })
-                .catch(() => setMarketingCatalog([]));
+                .catch(() => {
+                    setMarketingCatalog([]);
+                    setMarketingAddons([]);
+                });
             dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
         } else if (tab === 'plans') {
             const audience = isCompanyOrDev
@@ -224,10 +239,19 @@ export default function VendorDashboardPage() {
                 })
                 .catch(() => {});
         } else if (tab === 'matching' && selectedAdId) {
+            setMatchingLoading(true);
             dashboardApi
                 .getMatchingTenants(selectedAdId)
-                .then((r) => setMatchingTenants(Array.isArray(r?.data) ? r.data : []))
-                .catch(() => setMatchingTenants([]));
+                .then((r) => {
+                    const list = Array.isArray(r?.data?.matching_tenants)
+                        ? r.data.matching_tenants
+                        : Array.isArray(r?.data)
+                          ? r.data
+                          : [];
+                    setMatchingTenants(list);
+                })
+                .catch(() => setMatchingTenants([]))
+                .finally(() => setMatchingLoading(false));
         }
     }, [tab, user, isVendor, selectedAdId, isCompanyOrDev, isBroker, isRoomHost, isOwner]);
 
@@ -337,38 +361,79 @@ export default function VendorDashboardPage() {
         }
     };
 
-    const handleOrderMarketing = async (packageCode) => {
+    const openMarketingModal = (pkg) => {
         if (!selectedAdId) {
             setMsg('أضف إعلاناً أولاً ثم اختره لطلب باقة التسويق.');
             return;
         }
+        setMarketingModalPkg(pkg);
+        setSelectedMarketingAddons([]);
+        setMarketingMethod('instapay');
+        setMarketingNotes('');
+        setMarketingModalError('');
+    };
+
+    const toggleMarketingAddon = (code) => {
+        setSelectedMarketingAddons((prev) =>
+            prev.includes(code) ? prev.filter((item) => item !== code) : [...prev, code]
+        );
+    };
+
+    const handleSubmitMarketingOrder = async (e) => {
+        e.preventDefault();
+        if (!selectedAdId || !marketingModalPkg) {
+            return;
+        }
+        setMarketingModalError('');
+        setMarketingSubmitting(true);
         try {
             const res = await dashboardApi.createMarketingOrder({
                 ad_id: Number(selectedAdId),
-                package_code: packageCode,
-                method: 'paymob',
+                package_code: marketingModalPkg.code,
+                addons: selectedMarketingAddons,
+                method: marketingMethod,
+                ...(marketingNotes.trim() ? { notes: marketingNotes.trim() } : {}),
             });
             const paymentUrl = res?.data?.payment?.payment_url || res?.data?.payment_url;
             if (paymentUrl) {
                 window.open(paymentUrl, '_blank', 'noopener');
             }
-            setMsg(res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
+            const paymentMsg = res?.data?.payment?.message;
+            setMsg(paymentMsg || res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
+            setMarketingModalPkg(null);
             dashboardApi
                 .getMarketingOrders()
                 .then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : []))
                 .catch(() => {});
         } catch (err) {
-            setMsg(err?.response?.data?.message || 'تعذر طلب باقة التسويق.');
+            setMarketingModalError(err?.response?.data?.message || 'تعذر إنشاء طلب باقة التسويق.');
+        } finally {
+            setMarketingSubmitting(false);
         }
     };
 
     const handleInviteTenant = async (matchProfileId) => {
-        if (!selectedAdId) return;
+        if (!selectedAdId || !matchProfileId) return;
+        const noteText = (inviteNotes[matchProfileId] || '').trim();
+        setInvitingProfileId(matchProfileId);
         try {
-            await dashboardApi.inviteTenant(selectedAdId, { match_profile_id: matchProfileId });
+            await dashboardApi.inviteTenant(selectedAdId, {
+                match_profile_id: matchProfileId,
+                ...(noteText ? { message: noteText } : {}),
+            });
+            setMatchingTenants((prev) =>
+                prev.map((item) =>
+                    Number(item.match_profile_id ?? item.id) === Number(matchProfileId)
+                        ? { ...item, already_invited: true }
+                        : item
+                )
+            );
+            setInviteNotes((prev) => ({ ...prev, [matchProfileId]: '' }));
             setMsg('تم إرسال الدعوة للمستأجر المطابق بنجاح.');
         } catch (err) {
             setMsg(err?.response?.data?.message || 'تعذر إرسال الدعوة.');
+        } finally {
+            setInvitingProfileId(null);
         }
     };
 
@@ -426,6 +491,17 @@ export default function VendorDashboardPage() {
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [shareKit]);
+
+    useEffect(() => {
+        if (!marketingModalPkg) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !marketingSubmitting) {
+                setMarketingModalPkg(null);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [marketingModalPkg, marketingSubmitting]);
 
     if (!user) {
         return <div className="mx-auto max-w-4xl px-4 py-16 text-center font-bold">يرجى تسجيل الدخول للوصول إلى لوحة المعلن.</div>;
@@ -863,17 +939,31 @@ export default function VendorDashboardPage() {
                                             </div>
                                             <p className="text-xs text-zinc-500 tabular-nums">
                                                 المشاهدات: {ad.views_count ?? 0} | التواصل: {ad.contacts_count ?? 0} | واتساب: {ad.whatsapp_clicks ?? 0} | هاتف: {ad.phone_clicks ?? 0}
+                                                {ad.last_availability_confirmed_at && (
+                                                    <span>
+                                                        {' '}| آخر تأكيد:{' '}
+                                                        {new Date(ad.last_availability_confirmed_at).toLocaleDateString('ar-EG')}
+                                                    </span>
+                                                )}
                                             </p>
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
-                                            {(ad.availability_prompted_at || ad.auto_hidden_at) && (
+                                            {(ad.status === 'active' || ad.availability_prompted_at || ad.auto_hidden_at) && (
                                                 <button
                                                     type="button"
                                                     disabled={confirmingAdId === ad.id}
                                                     onClick={() => handleConfirmAvailability(ad.id)}
-                                                    className="inline-flex h-10 items-center rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                                                    className={`inline-flex h-10 items-center rounded-xl px-3 text-xs font-bold transition disabled:opacity-60 ${
+                                                        ad.availability_prompted_at || ad.auto_hidden_at
+                                                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                                            : 'border border-emerald-200 bg-emerald-50 text-[#0F766E] hover:bg-emerald-100'
+                                                    }`}
                                                 >
-                                                    {confirmingAdId === ad.id ? 'جاري التأكيد...' : 'نعم، ما زال متاحاً'}
+                                                    {confirmingAdId === ad.id
+                                                        ? 'جاري التأكيد...'
+                                                        : ad.availability_prompted_at || ad.auto_hidden_at
+                                                          ? 'نعم، ما زال متاحاً'
+                                                          : 'تأكيد التوفر'}
                                                 </button>
                                             )}
                                             <select
@@ -922,7 +1012,12 @@ export default function VendorDashboardPage() {
                     {tab === 'matching' && (
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6">
                             <div className="flex flex-wrap items-center justify-between gap-3">
-                                <h2 className="text-lg font-extrabold">المستأجرون المطابقون لوحداتك</h2>
+                                <div>
+                                    <h2 className="text-lg font-extrabold text-[#18181B]">المستأجرون المطابقون لوحداتك</h2>
+                                    <p className="mt-0.5 text-xs text-zinc-500">
+                                        قائمة المستأجرين الجادين الذين تطابق طلباتهم مواصفات وحدتك بنسبة 70% فأعلى.
+                                    </p>
+                                </div>
                                 <select
                                     aria-label="اختيار الوحدة لعرض المستأجرين المطابقين"
                                     value={selectedAdId}
@@ -937,24 +1032,112 @@ export default function VendorDashboardPage() {
                                 </select>
                             </div>
                             <div className="mt-4 space-y-3">
-                                {matchingTenants.length === 0 ? (
-                                    <p className="text-xs text-zinc-500">لا توجد طلبات مستأجرين مطابقة لهذه الوحدة حالياً.</p>
+                                {matchingLoading ? (
+                                    <p className="rounded-xl bg-[#F8F9FC] p-4 text-xs font-semibold text-zinc-500">
+                                        جاري البحث عن مستأجرين مطابقين...
+                                    </p>
+                                ) : matchingTenants.length === 0 ? (
+                                    <div className="rounded-xl border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-6 text-center">
+                                        <p className="text-xs font-bold text-zinc-600">
+                                            لا توجد طلبات مستأجرين مطابقة لهذه الوحدة حالياً (أو لم تُنشر الوحدة كإعلان نشط بعد).
+                                        </p>
+                                    </div>
                                 ) : (
-                                    matchingTenants.map((t) => (
-                                        <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8F9FC] p-4 text-sm">
-                                            <div className="min-w-0">
-                                                <p className="font-bold">{t.title || t.user?.name || 'مستأجر مطابق'}</p>
-                                                <p className="text-xs text-zinc-500">تطابق {t.match_score ?? 90}%</p>
+                                    matchingTenants.map((t) => {
+                                        const profileId = t.match_profile_id ?? t.id;
+                                        const score = Math.round(Number(t.match_score ?? 75));
+                                        const isInvited = Boolean(t.already_invited);
+                                        const reasons = Array.isArray(t.matched_reasons) ? t.matched_reasons : [];
+                                        const budgetMin = t.budget_min ? Number(t.budget_min).toLocaleString('ar-EG') : null;
+                                        const budgetMax = t.budget_max ? Number(t.budget_max).toLocaleString('ar-EG') : null;
+
+                                        return (
+                                            <div key={profileId} className="rounded-2xl border border-[#E5E7EB] bg-[#F8F9FC] p-4 text-sm">
+                                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                                    <div className="min-w-0 flex-1 space-y-1.5">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <p className="font-extrabold text-[#18181B]">
+                                                                {t.tenant_first_name || t.user?.name || 'مستأجر جاد'}
+                                                                {t.request_title ? ` — ${t.request_title}` : ''}
+                                                            </p>
+                                                            <span
+                                                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                                                                    score >= 85
+                                                                        ? 'bg-[#0F766E] text-white'
+                                                                        : 'bg-[#FFF4E5] text-[#B45309]'
+                                                                }`}
+                                                            >
+                                                                تطابق {score}%
+                                                            </span>
+                                                        </div>
+
+                                                        <div className="flex flex-wrap gap-3 text-xs text-zinc-600 tabular-nums">
+                                                            {(budgetMin || budgetMax) && (
+                                                                <span>
+                                                                    الميزانية:{' '}
+                                                                    {budgetMin && budgetMax
+                                                                        ? `${budgetMin} – ${budgetMax} ج.م`
+                                                                        : budgetMax
+                                                                          ? `حتى ${budgetMax} ج.م`
+                                                                          : `من ${budgetMin} ج.م`}
+                                                                </span>
+                                                            )}
+                                                            {t.move_in_date && <span>تاريخ الانتقال: {t.move_in_date}</span>}
+                                                            {t.rental_duration_months && (
+                                                                <span>المدة: {t.rental_duration_months} شهر</span>
+                                                            )}
+                                                        </div>
+
+                                                        {reasons.length > 0 && (
+                                                            <div className="flex flex-wrap gap-1.5 pt-1">
+                                                                {reasons.slice(0, 4).map((reason, rIdx) => (
+                                                                    <span
+                                                                        key={rIdx}
+                                                                        className="rounded-lg border border-[#E5E7EB] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#19326A]"
+                                                                    >
+                                                                        {reason}
+                                                                    </span>
+                                                                ))}
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="flex w-full flex-col gap-2 sm:w-auto sm:min-w-[210px]">
+                                                        {!isInvited && (
+                                                            <input
+                                                                type="text"
+                                                                placeholder="ملاحظة قصيرة للدعوة (اختياري)"
+                                                                value={inviteNotes[profileId] || ''}
+                                                                onChange={(e) =>
+                                                                    setInviteNotes((prev) => ({
+                                                                        ...prev,
+                                                                        [profileId]: e.target.value,
+                                                                    }))
+                                                                }
+                                                                className="h-9 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs focus:border-[#19326A] focus:outline-none"
+                                                            />
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            disabled={isInvited || invitingProfileId === profileId}
+                                                            onClick={() => handleInviteTenant(profileId)}
+                                                            className={`min-h-[40px] shrink-0 rounded-xl px-4 text-xs font-bold transition ${
+                                                                isInvited
+                                                                    ? 'border border-emerald-200 bg-emerald-50 text-[#0F766E]'
+                                                                    : 'bg-[#19326A] text-white hover:bg-[#122550] disabled:opacity-60'
+                                                            }`}
+                                                        >
+                                                            {isInvited
+                                                                ? 'تمت الدعوة'
+                                                                : invitingProfileId === profileId
+                                                                  ? 'جاري الإرسال...'
+                                                                  : 'دعوة للمعاينة'}
+                                                        </button>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleInviteTenant(t.id)}
-                                                className="h-10 shrink-0 rounded-xl bg-[#19326A] px-4 text-xs font-bold text-white"
-                                            >
-                                                دعوة للمعاينة
-                                            </button>
-                                        </div>
-                                    ))
+                                        );
+                                    })
                                 )}
                             </div>
                         </div>
@@ -1114,10 +1297,10 @@ export default function VendorDashboardPage() {
                                                     </div>
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleOrderMarketing(pkg.code)}
+                                                        onClick={() => openMarketingModal(pkg)}
                                                         className="mt-4 min-h-[40px] rounded-xl bg-[#19326A] px-3 text-xs font-bold text-white transition hover:bg-[#122550]"
                                                     >
-                                                        طلب الباقة للوحدة المحددة
+                                                        اختيار الباقة والإضافات
                                                     </button>
                                                 </div>
                                             );
@@ -1533,6 +1716,46 @@ export default function VendorDashboardPage() {
                                             </div>
                                         </div>
 
+                                        {(() => {
+                                            const bySource = Array.isArray(shareKit.analytics?.by_source)
+                                                ? shareKit.analytics.by_source
+                                                : [];
+                                            const sourceLabels = {
+                                                whatsapp: 'واتساب',
+                                                facebook: 'فيسبوك',
+                                                ejarku_search: 'بحث إيجاركو',
+                                                matching: 'التطابق الذكي',
+                                                direct: 'الرابط المباشر',
+                                            };
+                                            if (bySource.length === 0) {
+                                                return (
+                                                    <p className="mt-3 rounded-xl border border-dashed border-[#E5E7EB] p-2.5 text-center text-[11px] font-semibold text-zinc-500">
+                                                        سيظهر هنا تفصيل الزيارات حسب المصدر (واتساب / فيسبوك / بحث إيجاركو) فور مشاركة الرابط.
+                                                    </p>
+                                                );
+                                            }
+                                            return (
+                                                <div className="mt-3 rounded-xl border border-[#E5E7EB] p-3">
+                                                    <p className="mb-2 text-xs font-extrabold text-[#19326A]">مصادر الزيارات (آخر 30 يوم)</p>
+                                                    <div className="space-y-1.5 text-xs tabular-nums">
+                                                        {bySource.map((srcRow) => (
+                                                            <div
+                                                                key={srcRow.source}
+                                                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#F8F9FC] px-3 py-1.5"
+                                                            >
+                                                                <span className="font-bold text-[#18181B]">
+                                                                    {sourceLabels[srcRow.source] || srcRow.source}
+                                                                </span>
+                                                                <span className="text-zinc-600">
+                                                                    {srcRow.views_count ?? 0} زيارة • {srcRow.whatsapp_clicks ?? 0} واتساب • {srcRow.phone_clicks ?? 0} اتصال
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })()}
+
                                         <button
                                             type="button"
                                             onClick={closeShareKit}
@@ -1544,6 +1767,155 @@ export default function VendorDashboardPage() {
                                 );
                             })()}
                         </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {marketingModalPkg && (
+                    <motion.div
+                        initial={reduceMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduceMotion ? undefined : { opacity: 0 }}
+                        onClick={() => !marketingSubmitting && setMarketingModalPkg(null)}
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+                    >
+                        <motion.form
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label="تأكيد طلب باقة تسويق الوحدة الفاضية"
+                            onSubmit={handleSubmitMarketingOrder}
+                            onClick={(e) => e.stopPropagation()}
+                            initial={reduceMotion ? false : { opacity: 0, scale: 0.97, y: 12 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.97, y: 8 }}
+                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-2xl"
+                        >
+                            {(() => {
+                                const selectedAd = myAds.find((a) => String(a.id) === String(selectedAdId));
+                                const basePrice = Number(marketingModalPkg.upfront_amount ?? marketingModalPkg.price ?? 0);
+                                const addonsTotal = marketingAddons
+                                    .filter((a) => selectedMarketingAddons.includes(a.code))
+                                    .reduce((sum, a) => sum + Number(a.price || 0), 0);
+                                const grandTotal = basePrice + addonsTotal;
+
+                                return (
+                                    <>
+                                        <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-[#E68A2E]">طلب باقة تسويق وحدة</p>
+                                                <h3 className="mt-0.5 text-lg font-extrabold text-[#19326A]">
+                                                    {marketingModalPkg.name || marketingModalPkg.name_ar || marketingModalPkg.code}
+                                                </h3>
+                                                {selectedAd?.title && (
+                                                    <p className="mt-0.5 truncate text-xs font-semibold text-zinc-500">
+                                                        الوحدة: {selectedAd.title}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={marketingSubmitting}
+                                                aria-label="إغلاق"
+                                                onClick={() => setMarketingModalPkg(null)}
+                                                className="rounded-xl p-2 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+                                            >
+                                                <X className="h-5 w-5" />
+                                            </button>
+                                        </div>
+
+                                        {marketingModalError && (
+                                            <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+                                                {marketingModalError}
+                                            </div>
+                                        )}
+
+                                        {marketingAddons.length > 0 && (
+                                            <div className="mt-4">
+                                                <p className="mb-2 text-xs font-extrabold text-[#18181B]">إضافات اختيارية لتسريع التأجير</p>
+                                                <div className="space-y-2">
+                                                    {marketingAddons.map((addon) => {
+                                                        const checked = selectedMarketingAddons.includes(addon.code);
+                                                        return (
+                                                            <label
+                                                                key={addon.code}
+                                                                className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                                                                    checked
+                                                                        ? 'border-[#19326A] bg-[#EEF2FA]/60 text-[#19326A]'
+                                                                        : 'border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
+                                                                }`}
+                                                            >
+                                                                <span className="flex items-center gap-2">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={checked}
+                                                                        onChange={() => toggleMarketingAddon(addon.code)}
+                                                                        className="h-4 w-4 shrink-0 accent-[#19326A]"
+                                                                    />
+                                                                    <span>{addon.label}</span>
+                                                                </span>
+                                                                <span className="shrink-0 tabular-nums">
+                                                                    +{Number(addon.price || 0).toLocaleString('ar-EG')} ج.م
+                                                                </span>
+                                                            </label>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div className="mt-4">
+                                            <label className="mb-1.5 block text-xs font-extrabold text-[#18181B]">وسيلة الدفع</label>
+                                            <select
+                                                value={marketingMethod}
+                                                onChange={(e) => setMarketingMethod(e.target.value)}
+                                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] focus:border-[#19326A] focus:outline-none"
+                                            >
+                                                <option value="instapay">إنستا باي (InstaPay)</option>
+                                                <option value="vodafone_cash">فودافون كاش</option>
+                                                <option value="paymob">بطاقة بنكية (Paymob)</option>
+                                                <option value="fawry">فوري</option>
+                                            </select>
+                                        </div>
+
+                                        <div className="mt-3">
+                                            <label className="mb-1.5 block text-xs font-extrabold text-[#18181B]">ملاحظات التنفيذ (اختياري)</label>
+                                            <textarea
+                                                rows={2}
+                                                value={marketingNotes}
+                                                onChange={(e) => setMarketingNotes(e.target.value)}
+                                                placeholder="مواعيد التصوير المفضلة أو تفاصيل تسليم..."
+                                                className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs focus:border-[#19326A] focus:outline-none"
+                                            />
+                                        </div>
+
+                                        <div className="mt-4 flex items-center justify-between rounded-2xl bg-[#EEF2FA] px-4 py-3 text-sm font-extrabold text-[#19326A]">
+                                            <span>الإجمالي المستحق مقدماً</span>
+                                            <span className="tabular-nums">{grandTotal.toLocaleString('ar-EG')} ج.م</span>
+                                        </div>
+
+                                        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                            <button
+                                                type="button"
+                                                disabled={marketingSubmitting}
+                                                onClick={() => setMarketingModalPkg(null)}
+                                                className="min-h-[44px] rounded-xl border border-[#E5E7EB] px-5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                            >
+                                                إلغاء
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={marketingSubmitting}
+                                                className="min-h-[44px] rounded-xl bg-[#19326A] px-6 text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                            >
+                                                {marketingSubmitting ? 'جاري إنشاء الطلب...' : 'تأكيد طلب باقة التسويق'}
+                                            </button>
+                                        </div>
+                                    </>
+                                );
+                            })()}
+                        </motion.form>
                     </motion.div>
                 )}
             </AnimatePresence>

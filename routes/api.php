@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\MarketingOrderController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MatchingController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OldRentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\Phase2\DepositEscrowController;
 use App\Http\Controllers\Api\Phase2\GuaranteedRentController;
@@ -123,6 +124,7 @@ Route::middleware('feature:vacant_marketing')->group(function () {
 });
 
 Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show'])->middleware('public.cache:60,300');
+Route::get('/old-rent/estimate', [OldRentController::class, 'estimate'])->middleware('public.cache:60,180');
 
 Route::middleware('feature:room_rental')->group(function () {
     Route::get('/rooms', [RoomRentalController::class, 'index']);

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAppConfig } from '../../contexts/AppContext';
 import { adsApi } from '../../api/modules/adsApi';
 import { authApi } from '../../api/modules/authApi';
 import AdCard from '../../components/ui/AdCard';
@@ -11,6 +12,7 @@ import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 
 export default function ClientProfilePage({ defaultTab = 'account' }) {
     const { user, refreshMe, logout, clearSession, savedIds, isVendor, advertiserRole, vendorMarketplace } = useAuth();
+    const { isFeatureLive } = useAppConfig();
     const location = useLocation();
     const navigate = useNavigate();
     const reduceMotion = useReducedMotion();
@@ -267,14 +269,25 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                         </div>
                     </div>
                 </div>
-                <button
-                    type="button"
-                    onClick={logout}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
-                >
-                    <LogOut className="h-4 w-4" />
-                    <span>تسجيل الخروج</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {isFeatureLive('credit_score') && (
+                        <Link
+                            to="/credit-score"
+                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#19326A]/25 bg-[#EEF2FA] px-3.5 py-2 text-xs font-extrabold text-[#19326A] transition hover:border-[#19326A]"
+                        >
+                            <Shield className="h-4 w-4 text-[#E68A2E]" />
+                            <span>التقييم الائتماني الإيجاري</span>
+                        </Link>
+                    )}
+                    <button
+                        type="button"
+                        onClick={logout}
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
+                    >
+                        <LogOut className="h-4 w-4" />
+                        <span>تسجيل الخروج</span>
+                    </button>
+                </div>
             </motion.div>
 
             {msg && (
