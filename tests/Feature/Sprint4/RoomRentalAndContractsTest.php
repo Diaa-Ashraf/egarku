@@ -49,8 +49,8 @@ class RoomRentalAndContractsTest extends TestCase
             'password' => Hash::make('password123'),
         ]);
 
-        $city = City::create(['name' => 'القاهرة', 'slug' => 'cairo-s4']);
-        $area = Area::create(['city_id' => $city->id, 'name' => 'مدينة نصر', 'slug' => 'nasr-city-s4']);
+        $city = City::create(['name' => 'القاهرة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'مدينة نصر']);
         $marketplace = Marketplace::create(['name' => 'سكن', 'slug' => 'housing-s4']);
         $category = Category::create([
             'marketplace_id' => $marketplace->id,
@@ -64,7 +64,7 @@ class RoomRentalAndContractsTest extends TestCase
             'category_id' => $category->id,
             'area_id' => $area->id,
             'title' => 'غرفة خاصة مفروشة في مدينة نصر',
-            'slug' => 'private-room-nasr-city-s4',
+            'share_slug' => 'private-room-nasr-city-s4',
             'description' => 'غرفة هادئة قريبة من المترو والجامعة.',
             'price' => 4000,
             'price_unit' => 'monthly',

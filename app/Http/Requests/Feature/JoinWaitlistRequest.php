@@ -48,7 +48,6 @@ class JoinWaitlistRequest extends FormRequest
             'name.required' => 'الاسم مطلوب',
             'name.max' => 'الاسم يجب ألا يتجاوز 120 حرفاً',
             'phone.required' => 'رقم الهاتف مطلوب',
-            'phone.regex' => 'يرجى إدخال رقم هاتف صحيح (مثال: 01012345678)',
             'phone.max' => 'رقم الهاتف يجب ألا يتجاوز 25 حرفاً',
             'email.email' => 'صيغة البريد الإلكتروني غير صحيحة',
             'city_id.exists' => 'المحافظة المختارة غير موجودة',

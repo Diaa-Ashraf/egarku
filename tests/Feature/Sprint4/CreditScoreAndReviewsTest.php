@@ -46,8 +46,8 @@ class CreditScoreAndReviewsTest extends TestCase
             'password' => Hash::make('password123'),
         ]);
 
-        $city = City::create(['name' => 'الجيزة', 'slug' => 'giza-s4']);
-        $area = Area::create(['city_id' => $city->id, 'name' => 'الدقي', 'slug' => 'dokki-s4']);
+        $city = City::create(['name' => 'الجيزة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'الدقي']);
         $marketplace = Marketplace::create(['name' => 'سكن', 'slug' => 'housing-rev-s4']);
         $category = Category::create([
             'marketplace_id' => $marketplace->id,
@@ -61,7 +61,7 @@ class CreditScoreAndReviewsTest extends TestCase
             'category_id' => $category->id,
             'area_id' => $area->id,
             'title' => 'شقة في الدقي',
-            'slug' => 'apt-dokki-s4',
+            'share_slug' => 'apt-dokki-s4',
             'description' => 'شقة ممتازة',
             'price' => 10000,
             'price_unit' => 'monthly',

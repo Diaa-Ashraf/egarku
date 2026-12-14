@@ -59,8 +59,6 @@ class RegisterRequest extends FormRequest
             'Illuminate\Validation\Rules\Enum' => 'صفة المعلن المختارة غير صالحة',
             'name.required' => 'الاسم مطلوب',
             'phone.required' => 'رقم الموبايل مطلوب',
-            'phone.regex' => 'يرجى إدخال رقم هاتف صحيح (مثال: 01012345678)',
-            'whatsapp.regex' => 'يرجى إدخال رقم واتساب صحيح (مثال: 01012345678)',
             'phone.unique' => 'رقم الموبايل مسجل مسبقاً',
             'email.unique' => 'الإيميل مسجل مسبقاً',
             'password.required' => 'كلمة المرور مطلوبة',

@@ -43,7 +43,6 @@ class RegisterCorporateAccountRequest extends FormRequest
             'company_name.required' => 'يرجى إدخال اسم الشركة.',
             'contact_person.required' => 'يرجى إدخال اسم المسؤول عن التواصل.',
             'contact_phone.required' => 'يرجى إدخال رقم هاتف التواصل.',
-            'contact_phone.regex' => 'يرجى إدخال رقم هاتف صحيح (مثال: 01012345678).',
             'contact_email.required' => 'يرجى إدخال البريد الإلكتروني للشركة.',
             'contact_email.email' => 'يرجى إدخال بريد إلكتروني صحيح.',
         ];

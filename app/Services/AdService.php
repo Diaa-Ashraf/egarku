@@ -486,7 +486,7 @@ class AdService implements AdServiceInterface
             600,
             function () use ($marketplaceId, $cityId, $sort, $page): LengthAwarePaginator {
                 $query = $this->baseAdCardQuery(withCategory: true, withMarketplace: true)
-                    ->addSelect('cities.id as city_id', 'ads.marketplace_id', 'ads.featured_until')
+                    ->addSelect('ads.featured_until')
                     ->where('ads.is_featured', true)
                     ->where(static function ($q): void {
                         $q->whereNull('ads.featured_until')
@@ -501,7 +501,7 @@ class AdService implements AdServiceInterface
                     $query->where('cities.id', $cityId);
                 }
 
-                $this->applySmartSorting($query, $sort === 'latest' ? 'most_recent_only' : $sort);
+                $this->applySmartSorting($query, $sort);
 
                 return $query->paginate(20, ['*'], 'page', $page);
             }

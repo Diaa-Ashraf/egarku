@@ -46,8 +46,8 @@ class B2bHousingTest extends TestCase
             'password' => Hash::make('password123'),
         ]);
 
-        $city = City::create(['name' => 'القاهرة', 'slug' => 'cairo-s5']);
-        $area = Area::create(['city_id' => $city->id, 'name' => 'التجمع الخامس', 'slug' => 'fifth-settlement-s5']);
+        $city = City::create(['name' => 'القاهرة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'التجمع الخامس']);
         $marketplace = Marketplace::create(['name' => 'سكن', 'slug' => 'housing-s5']);
         $category = Category::create([
             'marketplace_id' => $marketplace->id,
@@ -61,7 +61,7 @@ class B2bHousingTest extends TestCase
             'category_id' => $category->id,
             'area_id' => $area->id,
             'title' => 'شقة مفروشة أسبوعية لفرق المشاريع',
-            'slug' => 'weekly-corp-apt-s5',
+            'share_slug' => 'weekly-corp-apt-s5',
             'description' => 'مجهزة بالكامل',
             'price' => 5000,
             'price_unit' => 'weekly',
@@ -74,7 +74,7 @@ class B2bHousingTest extends TestCase
             'category_id' => $category->id,
             'area_id' => $area->id,
             'title' => 'شقة مفروشة شهرية للموظفين',
-            'slug' => 'monthly-corp-apt-s5',
+            'share_slug' => 'monthly-corp-apt-s5',
             'description' => 'إقامة 6 أشهر',
             'price' => 18000,
             'price_unit' => 'monthly',

@@ -160,7 +160,8 @@ class CreditScoreService
     public function getTrustProfile(int $userId): array
     {
         $user = User::query()
-            ->select(['id', 'name', 'is_verified', 'created_at'])
+            ->with('vendorProfile:id,user_id,is_verified')
+            ->select(['id', 'name', 'email_verified_at', 'created_at'])
             ->findOrFail($userId);
 
         $summary = $this->getMyCreditSummary($userId);
@@ -170,7 +171,7 @@ class CreditScoreService
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
-                'is_verified' => (bool) $user->is_verified,
+                'is_verified' => $user->email_verified_at !== null || (bool) ($user->vendorProfile?->is_verified ?? false),
                 'member_since' => $user->created_at?->toDateString(),
             ],
             'credit_profile' => $summary,
