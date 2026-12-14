@@ -90,13 +90,19 @@ class HandoverInspectionTest extends TestCase
             Storage::disk('public')->assertExists($media->file_path);
         }
 
-        // Registered counterparty receives a notification
+        // Registered counterparty receives a notification with decoded data.target_url
         $this->assertSame(
             1,
             UserNotification::where('user_id', $tenant->id)->count()
         );
 
+        Sanctum::actingAs($tenant);
+        $this->getJson('/api/notifications')
+            ->assertOk()
+            ->assertJsonPath('data.0.data.target_url', "/inspections/share/{$report->share_token}");
+
         // Creator cannot self-confirm via share link (403)
+        Sanctum::actingAs($landlord);
         $selfConfirmResp = $this->postJson("/api/inspections/share/{$report->share_token}/confirm", [
             'decision' => 'approve',
             'counterparty_phone' => $tenant->phone,

@@ -27,6 +27,7 @@ use App\Models\RentalContract;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
+use App\Services\NotificationService;
 use App\Services\VendorReviewService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -244,5 +245,59 @@ class AdminPermissionsAndNotificationsTest extends TestCase
             ->assertRedirect('/admin/notifications')
             ->call('markAllAsRead')
             ->assertViewHas('unreadCount', 0);
+    }
+
+    public function test_admin_notification_service_refreshes_admin_header_pending_counts_without_errors(): void
+    {
+        $this->seed(RoleSeeder::class);
+
+        $superAdmin = AdminUser::create([
+            'name' => 'سوبر أدمن',
+            'email' => 'admin-refresh@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $superAdmin->assignRole('super_admin');
+
+        $this->actingAs($superAdmin, 'admin');
+
+        // Prime cache with 0 pending items
+        Livewire::test(AdminHeaderNotifications::class)
+            ->assertViewHas('totalBadge', 0);
+
+        $user = User::create([
+            'name' => 'أحمد المعلن',
+            'phone' => '01066667788',
+            'email' => 'vendor-pending@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $mp = Marketplace::create(['name' => 'عقارات', 'slug' => 're-notif']);
+        $cat = Category::create(['marketplace_id' => $mp->id, 'name' => 'شقق', 'slug' => 'apt-notif']);
+        $vendor = VendorProfile::create([
+            'user_id' => $user->id,
+            'marketplace_id' => $mp->id,
+            'display_name' => 'أحمد المعلن',
+        ]);
+        $city = City::create(['name' => 'القاهرة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'المعادي']);
+
+        $ad = Ad::create([
+            'user_id' => $user->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $mp->id,
+            'category_id' => $cat->id,
+            'area_id' => $area->id,
+            'title' => 'إعلان منتظر مراجعة',
+            'description' => 'وصف تفصيلي للإعلان المنتظر للمراجعة الفورية.',
+            'price' => 5000,
+            'status' => 'pending',
+        ]);
+
+        // Notify via NotificationService -> bumps admin_notifications cache cleanly without errors
+        NotificationService::notifyNewAdPending((string) $ad->title, (int) $ad->id, 'أحمد المعلن');
+        NotificationService::notifyNewPayment('أحمد المعلن', 299.0, 'instapay', 1);
+
+        Livewire::test(AdminHeaderNotifications::class)
+            ->assertViewHas('totalBadge', 1)
+            ->assertSee('إعلانات معلقة');
     }
 }

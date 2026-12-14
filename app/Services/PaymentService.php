@@ -92,6 +92,17 @@ class PaymentService implements PaymentServiceInterface
 
         CacheVersion::bump('dashboard');
 
+        try {
+            NotificationService::notifyNewPayment(
+                (string) ($vendor->display_name ?: $user->name ?: 'معلن'),
+                (float) $plan->price,
+                (string) $method,
+                (int) $transaction->id
+            );
+        } catch (\Throwable) {
+            // Ignore admin bell notification failure
+        }
+
         return match ($method) {
             'paymob' => $this->handlePaymob($transaction, $plan, $user),
             'fawry' => $this->handleFawry($transaction, $plan, $user),

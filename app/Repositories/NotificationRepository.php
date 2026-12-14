@@ -3,17 +3,18 @@
 namespace App\Repositories;
 
 use App\Interfaces\NotificationRepositoryInterface;
+use App\Models\UserNotification;
 use Illuminate\Support\Facades\DB;
 
 class NotificationRepository implements NotificationRepositoryInterface
 {
-    // قايمة الإشعارات — select محدد بدون SELECT *
+    // قايمة الإشعارات — select محدد مع فك data كـ array و is_read كـ boolean
     public function getByUser(int $userId): object
     {
-        return DB::table('notifications')
+        return UserNotification::query()
             ->where('user_id', $userId)
             ->select([
-                'id', 'type', 'title', 'body',
+                'id', 'type', 'title', 'body', 'related_id', 'related_type',
                 'data', 'is_read', 'read_at', 'created_at',
             ])
             ->orderByDesc('created_at')

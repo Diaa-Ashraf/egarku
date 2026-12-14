@@ -197,6 +197,18 @@ class AdService implements AdServiceInterface
 
         // Images automatically transform via AdImage URL accessor
 
+        if ($ad->status === 'pending') {
+            try {
+                NotificationService::notifyNewAdPending(
+                    (string) $ad->title,
+                    (int) $ad->id,
+                    (string) ($ad->vendorProfile?->display_name ?: $ad->vendorProfile?->user?->name ?: 'معلن')
+                );
+            } catch (\Throwable) {
+                // Ignore admin bell notification failure
+            }
+        }
+
         return [
             'ad' => $ad,
             'similar' => [],

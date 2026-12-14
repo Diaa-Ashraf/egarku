@@ -4,20 +4,12 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Models\AdminUser;
-use Filament\Notifications\Actions\Action;
-use Filament\Notifications\Notification as FilamentNotification;
+use App\Support\CacheVersion;
 
 class NotificationService
 {
     /**
-     * إرسال إشعار فوري لأيقونة الجرس في لوحة تحكم الأدمن (Filament Real-time Bell)
-     *
-     * @param  string  $title  عنوان الإشعار
-     * @param  string  $body  نص الإشعار وتفاصيله
-     * @param  string  $type  نوع الإشعار (info, success, warning, danger)
-     * @param  string|null  $url  الرابط التوجيهي (اختياري)
-     * @param  string|null  $actionLabel  نص الزر (اختياري)
+     * تحديث فوري لكاش إشعارات وجرس لوحة تحكم الأدمن (AdminHeaderNotifications).
      */
     public static function sendAdminNotification(
         string $title,
@@ -26,35 +18,7 @@ class NotificationService
         ?string $url = null,
         ?string $actionLabel = 'عرض التفاصيل'
     ): void {
-        $admins = AdminUser::query()
-            ->select(['id', 'name', 'email'])
-            ->limit(50)
-            ->get();
-        if ($admins->isEmpty()) {
-            return;
-        }
-
-        $notification = FilamentNotification::make()
-            ->title($title)
-            ->body($body)
-            ->icon(match ($type) {
-                'success' => 'heroicon-o-check-circle',
-                'warning' => 'heroicon-o-exclamation-triangle',
-                'danger' => 'heroicon-o-x-circle',
-                default => 'heroicon-o-information-circle',
-            })
-            ->color($type);
-
-        if ($url) {
-            $notification->actions([
-                Action::make('view')
-                    ->label($actionLabel)
-                    ->url($url)
-                    ->markAsRead(),
-            ]);
-        }
-
-        $notification->sendToDatabase($admins);
+        CacheVersion::bump('admin_notifications');
     }
 
     /**

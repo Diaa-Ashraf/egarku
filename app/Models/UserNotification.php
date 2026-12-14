@@ -14,6 +14,7 @@ class UserNotification extends Model
 
     protected $casts = [
         'read_at' => 'datetime',
+        'is_read' => 'boolean',
         'data' => 'array',
     ];
 
