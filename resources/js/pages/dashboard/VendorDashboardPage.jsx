@@ -95,6 +95,29 @@ const VALID_TABS = new Set([
     'ai',
 ]);
 
+const VERIFICATION_DOC_GUIDES = {
+    ownership_proof: {
+        title: 'المستند المطلوب لإثبات الملكية (شارة مالك مباشر)',
+        description:
+            'ارفع صورة واضحة لعقد التمليك أو توكيل رسمي أو إيصال مرافق حديث (كهرباء / غاز / مياه) باسمك لإثبات ملكية الوحدة.',
+    },
+    listing_proof: {
+        title: 'المستند المطلوب لتوثيق الإعلان (إعلان موثّق)',
+        description:
+            'ارفع مستنداً يخص الإعلان المختار مثل إيصال مرافق بنفس العنوان أو صفحة العقد الموضح بها العنوان أو تفويض من المالك.',
+    },
+    identity_kyc: {
+        title: 'المستند المطلوب لتوثيق الهوية الشخصية',
+        description:
+            'ارفع صورة واضحة لبطاقة الرقم القومي (الوجه الأمامي) أو جواز السفر لتوثيق هويتك كمعلن معتمد.',
+    },
+    commercial_register: {
+        title: 'المستند المطلوب للسجل التجاري للشركات',
+        description:
+            'ارفع صورة واضحة للسجل التجاري الساري أو البطاقة الضريبية للشركة أو المكتب العقاري.',
+    },
+};
+
 export default function VendorDashboardPage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const { paymobEnabled, fawryEnabled } = useAppConfig();
@@ -1567,9 +1590,30 @@ export default function VendorDashboardPage() {
                                         />
                                     )}
                                 </div>
-                                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 py-4 text-xs font-bold text-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
-                                    <Upload className="h-4 w-4" />
-                                    <span>{verifyForm.document_file ? verifyForm.document_file.name : 'إرفاق صورة المستند'}</span>
+                                {(() => {
+                                    const guide =
+                                        VERIFICATION_DOC_GUIDES[verifyForm.verification_type]
+                                        || VERIFICATION_DOC_GUIDES.ownership_proof;
+                                    return (
+                                        <div className="mt-3 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#FAF8F2] p-3.5 text-xs">
+                                            <p className="font-bold text-[#19326A]">{guide.title}</p>
+                                            <p className="leading-relaxed text-[#4B5563]">{guide.description}</p>
+                                            <div className="flex items-start gap-2 border-t border-[#E5E7EB] pt-2 text-[#0F766E]">
+                                                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                                                <span>
+                                                    جميع المستندات المرفقة سرية تماماً وتُستخدم للمراجعة الإدارية فقط ولا تظهر للزوار أو على صفحة الإعلان.
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })()}
+                                <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-[#EEF2FA]/50 px-3 py-4 text-xs font-bold text-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
+                                    <Upload className="h-4 w-4 shrink-0" />
+                                    <span className="min-w-0 truncate">
+                                        {verifyForm.document_file
+                                            ? verifyForm.document_file.name
+                                            : 'إرفاق صورة المستند المطلوب (JPG / PNG / PDF)'}
+                                    </span>
                                     <input
                                         type="file"
                                         accept="image/*,.pdf"
