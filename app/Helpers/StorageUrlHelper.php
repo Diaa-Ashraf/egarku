@@ -24,8 +24,26 @@ class StorageUrlHelper
             return $path;
         }
 
+        $trimmed = ltrim($path, '/');
+
+        if (str_starts_with($trimmed, 'images/')) {
+            return '/'.$trimmed;
+        }
+
         // تنظيف المسار من أي كلمة storage مكررة لو كانت محفوظة بالغلط في الداتا بيز
-        $cleanPath = preg_replace('#^/?storage/#', '', ltrim($path, '/'));
+        $cleanPath = preg_replace('#^storage/#', '', $trimmed) ?? $trimmed;
+
+        // Fallback to git-tracked seeded ad assets when public/storage symlink does not contain them
+        if (str_starts_with($cleanPath, 'ads/')) {
+            $filename = basename($cleanPath);
+            if (
+                $cleanPath === 'ads/'.$filename
+                && ! is_file(public_path('storage/'.$cleanPath))
+                && is_file(public_path('images/seed-ads/'.$filename))
+            ) {
+                return '/images/seed-ads/'.$filename;
+            }
+        }
 
         // إرجاع مسار نسبي يبدأ بـ /storage/ لضمان عمل الصور مع الكاش على أي دومين أو بورت
         return '/storage/'.$cleanPath;

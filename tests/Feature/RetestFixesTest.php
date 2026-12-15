@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\AvailabilityStatus;
 use App\Enums\MarketingOrderStatus;
 use App\Enums\MarketingPackageCode;
+use App\Helpers\StorageUrlHelper;
 use App\Interfaces\Services\DashboardServiceInterface;
 use App\Interfaces\Services\PaymentServiceInterface;
 use App\Models\Ad;
@@ -465,5 +466,23 @@ class RetestFixesTest extends TestCase
         $this->assertSame(1, $stats['usage']->featured_count);
         $this->assertSame(2, $subscription['usage']->ads_count);
         $this->assertSame(1, $subscription['usage']->featured_count);
+    }
+
+    public function test_storage_url_helper_resolves_seed_ad_images_and_public_images_without_404(): void
+    {
+        $this->assertFileExists(public_path('images/seed-ads/unit-01.webp'));
+        $this->assertFileExists(public_path('images/seed-ads/unit-12.webp'));
+        $this->assertFileExists(public_path('images/seed-ads/gallery-06.webp'));
+
+        $this->assertSame('/images/seed-ads/unit-01.webp', StorageUrlHelper::url('images/seed-ads/unit-01.webp'));
+        $this->assertSame('/images/seed-ads/unit-01.webp', StorageUrlHelper::url('/images/seed-ads/unit-01.webp'));
+
+        $resolvedSeedUrl = StorageUrlHelper::url('ads/unit-01.webp');
+        $expected = is_file(public_path('storage/ads/unit-01.webp'))
+            ? '/storage/ads/unit-01.webp'
+            : '/images/seed-ads/unit-01.webp';
+        $this->assertSame($expected, $resolvedSeedUrl);
+
+        $this->assertSame('/storage/ads/non-existent-999.webp', StorageUrlHelper::url('ads/non-existent-999.webp'));
     }
 }

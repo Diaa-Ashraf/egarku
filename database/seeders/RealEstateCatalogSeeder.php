@@ -19,6 +19,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Replaces sample marketplaces and test listings with a single Real Estate
@@ -28,6 +29,8 @@ class RealEstateCatalogSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->syncSeedAdImages();
+
         DB::transaction(function (): void {
             $realEstate = $this->syncRealEstateMarketplace();
             $this->relinkDependencies($realEstate->id);
@@ -885,5 +888,31 @@ class RealEstateCatalogSeeder extends Seeder
                 'images' => ['ads/unit-12.webp', 'ads/gallery-02.webp'],
             ],
         ];
+    }
+
+    /**
+     * Ensure git-tracked seed ad images exist on the public storage disk.
+     */
+    private function syncSeedAdImages(): void
+    {
+        $seedDir = public_path('images/seed-ads');
+
+        if (! is_dir($seedDir)) {
+            return;
+        }
+
+        $files = glob($seedDir.'/*.webp') ?: [];
+
+        foreach ($files as $file) {
+            $filename = basename($file);
+            $targetPath = 'ads/'.$filename;
+
+            if (! Storage::disk('public')->exists($targetPath)) {
+                $contents = file_get_contents($file);
+                if ($contents !== false) {
+                    Storage::disk('public')->put($targetPath, $contents);
+                }
+            }
+        }
     }
 }
