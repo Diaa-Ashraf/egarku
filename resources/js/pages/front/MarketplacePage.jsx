@@ -516,8 +516,8 @@ export default function MarketplacePage() {
 
     return (
         <div className="min-h-screen bg-[#F8F9FC]">
-            {/* 1. SPLIT ARCHITECTURAL 3D HERO SECTION */}
-            <section className="relative overflow-hidden bg-[#122550] pb-12 pt-8 text-white sm:pb-14 sm:pt-10">
+            {/* 1. COMPACT ARCHITECTURAL 3D COVERFLOW HERO */}
+            <section className="relative overflow-hidden bg-[#122550] py-5 text-white sm:py-7">
                 <img
                     src={marketplace?.image || '/images/hero-bg.webp'}
                     alt=""
@@ -529,7 +529,7 @@ export default function MarketplacePage() {
 
                 <div className="relative w-full px-4 sm:px-6 lg:px-8 2xl:px-10">
                     {/* Breadcrumbs */}
-                    <nav aria-label="مسار التنقل" className="mb-5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white/70">
+                    <nav aria-label="مسار التنقل" className="mb-2.5 flex flex-wrap items-center gap-1.5 text-xs font-semibold text-white/70">
                         <Link to="/" className="transition hover:text-white">
                             الرئيسية
                         </Link>
@@ -539,43 +539,39 @@ export default function MarketplacePage() {
                         <span className="font-bold text-[#E68A2E]">{marketplaceDisplayName || '...'}</span>
                     </nav>
 
-                    <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-                        {/* Start Column: Identity, Live Stats, Search & Quick Filters */}
+                    <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12 lg:gap-8">
+                        {/* Start Column: Identity, Inline Stats, Search & Quick Filters */}
                         <div className="text-start lg:col-span-7">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs font-extrabold text-white shadow-xs backdrop-blur-xs">
-                                <Sparkles className="h-3.5 w-3.5 text-[#E68A2E]" />
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-0.5 text-[11px] font-extrabold text-white shadow-xs backdrop-blur-xs">
+                                <Sparkles className="h-3 w-3 text-[#E68A2E]" />
                                 المنصة الأولى الموثقة للإيجارات
                             </span>
 
-                            <h1 className="mt-3.5 text-2xl font-black text-white sm:text-4xl lg:text-[42px] lg:leading-tight">
+                            <h1 className="mt-2 text-2xl font-black text-white sm:text-3xl lg:leading-tight">
                                 {marketplaceDisplayName || (
-                                    <span className="inline-block h-9 w-48 animate-pulse rounded-xl bg-white/15 align-middle" />
+                                    <span className="inline-block h-8 w-44 animate-pulse rounded-xl bg-white/15 align-middle" />
                                 )}
                             </h1>
-                            <p className="mt-2.5 max-w-2xl text-xs font-medium leading-relaxed text-white/80 sm:text-sm">
+                            <p className="mt-1.5 max-w-2xl text-xs font-medium leading-relaxed text-white/80 sm:text-sm">
                                 تصفح مئات الوحدات والخيارات المتاحة للإيجار المباشر بضمان منصة إيجاركو المعتمدة
                             </p>
 
-                            {/* Live Marketplace Architectural Stats */}
-                            <div className="mt-5 flex flex-wrap items-center gap-3 sm:gap-4">
-                                <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
-                                    <div className="text-base font-black text-white tabular-nums sm:text-lg">
-                                        {totalMarketplaceAds.toLocaleString('en-US')}
-                                    </div>
-                                    <div className="text-[11px] font-bold text-white/75">إعلان متاح</div>
-                                </div>
-                                <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
-                                    <div className="text-base font-black text-[#E68A2E] tabular-nums sm:text-lg">
-                                        {categoriesCount.toLocaleString('en-US')}
-                                    </div>
-                                    <div className="text-[11px] font-bold text-white/75">فئة متخصصة</div>
-                                </div>
-                                <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-2.5 backdrop-blur-xs">
-                                    <div className="text-base font-black text-white tabular-nums sm:text-lg">
-                                        {citiesCount.toLocaleString('en-US')}
-                                    </div>
-                                    <div className="text-[11px] font-bold text-white/75">مدينة مغطاة</div>
-                                </div>
+                            {/* Sleek Inline Marketplace Stats */}
+                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-bold text-white/85 tabular-nums">
+                                <span>
+                                    <strong className="font-black text-white">{totalMarketplaceAds.toLocaleString('en-US')}</strong>{' '}
+                                    <span className="text-white/70">إعلان متاح</span>
+                                </span>
+                                <span aria-hidden="true" className="h-3.5 w-px bg-white/20" />
+                                <span>
+                                    <strong className="font-black text-[#F5B056]">{categoriesCount.toLocaleString('en-US')}</strong>{' '}
+                                    <span className="text-white/70">فئة متخصصة</span>
+                                </span>
+                                <span aria-hidden="true" className="h-3.5 w-px bg-white/20" />
+                                <span>
+                                    <strong className="font-black text-white">{citiesCount.toLocaleString('en-US')}</strong>{' '}
+                                    <span className="text-white/70">مدينة مغطاة</span>
+                                </span>
                             </div>
 
                             {/* Integrated Search Box */}
@@ -584,7 +580,7 @@ export default function MarketplacePage() {
                                     e.preventDefault();
                                     updateFilter('page', 1);
                                 }}
-                                className="mt-6 max-w-3xl rounded-2xl border border-white/20 bg-white/95 p-2 shadow-xl backdrop-blur-md"
+                                className="mt-4 max-w-2xl rounded-2xl border border-white/20 bg-white/95 p-1.5 shadow-xl backdrop-blur-md"
                             >
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                                     <div className="relative flex-1">
@@ -595,7 +591,7 @@ export default function MarketplacePage() {
                                             onChange={(e) => updateFilter('q', e.target.value)}
                                             aria-label="ابحث في السوق بالمنطقة أو اسم الكمبوند أو نوع الوحدة"
                                             placeholder="ابحث بالمنطقة، اسم الكمبوند، أو نوع الوحدة..."
-                                            className="h-11 w-full rounded-xl bg-transparent pe-3 ps-9 text-xs font-bold text-zinc-900 outline-none placeholder:text-zinc-400"
+                                            className="h-10 w-full rounded-xl bg-transparent pe-3 ps-9 text-xs font-bold text-zinc-900 outline-none placeholder:text-zinc-400"
                                         />
                                     </div>
 
@@ -610,7 +606,7 @@ export default function MarketplacePage() {
                                                 updateFilter('area_id', '');
                                             }}
                                             aria-label="اختر المدينة"
-                                            className="h-11 w-full rounded-xl bg-transparent px-2 text-xs font-bold text-zinc-800 outline-none"
+                                            className="h-10 w-full rounded-xl bg-transparent px-2 text-xs font-bold text-zinc-800 outline-none"
                                         >
                                             <option value="">كل المدن</option>
                                             {cities.map((c) => (
@@ -623,7 +619,7 @@ export default function MarketplacePage() {
 
                                     <button
                                         type="submit"
-                                        className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#19326A] px-6 text-xs font-extrabold text-white transition hover:bg-[#122550]"
+                                        className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#19326A] px-5 text-xs font-extrabold text-white transition hover:bg-[#122550]"
                                     >
                                         <Search className="h-3.5 w-3.5" />
                                         <span>بحث</span>
@@ -632,7 +628,7 @@ export default function MarketplacePage() {
                             </form>
 
                             {/* Quick Feature Pills */}
-                            <div className="mt-4 flex flex-wrap items-center justify-start gap-2">
+                            <div className="mt-3 flex flex-wrap items-center justify-start gap-1.5">
                                 {quickFeaturePills.map((pill) => {
                                     const active = Boolean(filters[pill.key]);
                                     return (
@@ -640,9 +636,9 @@ export default function MarketplacePage() {
                                             key={pill.key}
                                             type="button"
                                             onClick={() => updateFilter(pill.key, !active)}
-                                            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold transition ${
+                                            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition ${
                                                 active
-                                                    ? 'bg-[#E68A2E] text-white shadow-xs'
+                                                    ? 'bg-[#C9731C] text-white shadow-xs'
                                                     : 'border border-white/20 bg-white/10 text-white/90 hover:bg-white/20'
                                             }`}
                                         >
@@ -654,7 +650,7 @@ export default function MarketplacePage() {
                             </div>
                         </div>
 
-                        {/* End Column: Interactive 3D Perspective Card Stack */}
+                        {/* End Column: Auto-Orbiting 3D Coverflow Showcase */}
                         <div className="flex justify-center lg:col-span-5 lg:justify-end">
                             <MarketplaceHeroShowcase3D
                                 ads={showcaseAds}
