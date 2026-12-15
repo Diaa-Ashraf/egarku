@@ -14,6 +14,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import AdCard from '../../components/ui/AdCard';
 import PartnerMarquee from '../../components/ui/PartnerMarquee';
 import SkeletonCard from '../../components/ui/SkeletonCard';
+import {
+    DirectOwnerSpotlightSection,
+    DualConversionCtaSection,
+    RentPricePulseSection,
+    SmartToolsShowcaseSection,
+} from '../../components/home/HomeFeatureSections';
 
 const isRoomListing = (ad) =>
     ad.property_type === 'room' ||
@@ -182,6 +188,38 @@ export default function HomePage() {
     const featuredPartners = Array.isArray(homeData?.featured_partners) ? homeData.featured_partners : [];
     const categorySections = Array.isArray(homeData?.ads_by_marketplace) ? homeData.ads_by_marketplace : [];
     const topCities = Array.isArray(homeData?.top_cities) ? homeData.top_cities : [];
+
+    const combinedHomeAds = useMemo(() => {
+        const featuredRaw = homeData?.featured_ads || [];
+        const flattenedFeatured =
+            featuredRaw.length > 0 && Array.isArray(featuredRaw[0]?.ads)
+                ? featuredRaw.flatMap((group) =>
+                      (group.ads || []).map((ad) => ({
+                          ...ad,
+                          is_featured: true,
+                          marketplace_name: group.name,
+                          marketplace_slug: group.slug,
+                      }))
+                  )
+                : featuredRaw;
+
+        const map = new Map();
+        [...flattenedFeatured, ...allHomeAds].forEach((ad) => {
+            if (ad?.id && !map.has(ad.id)) {
+                map.set(ad.id, ad);
+            }
+        });
+
+        return Array.from(map.values());
+    }, [homeData, allHomeAds]);
+
+    const directOwnerAds = useMemo(
+        () =>
+            combinedHomeAds
+                .filter((ad) => ad.is_direct_owner_verified || ad.ownership_verified)
+                .slice(0, 4),
+        [combinedHomeAds]
+    );
 
     const dynamicSearchChips = useMemo(() => {
         const chips = [];
@@ -397,7 +435,10 @@ export default function HomePage() {
                 </section>
             )}
 
-            {/* 4. PARTNERS MARQUEE (DB ONLY) */}
+            {/* 4. SMART PROPTECH TOOLS SHOWCASE */}
+            <SmartToolsShowcaseSection />
+
+            {/* 5. PARTNERS MARQUEE (DB ONLY) */}
             {featuredPartners.length > 0 && (
                 <section className="border-y border-[#E5E7EB] bg-[#FAF8F2] py-9">
                     <div className="mb-5 w-full px-4 text-center sm:px-6 lg:px-8 2xl:px-10">
@@ -412,6 +453,9 @@ export default function HomePage() {
                     <PartnerMarquee apiPartners={featuredPartners} keyPrefix="home" />
                 </section>
             )}
+
+            {/* 6. DIRECT OWNER SPOTLIGHT */}
+            <DirectOwnerSpotlightSection ads={directOwnerAds} />
 
             {/* 5. BROWSE BY CATEGORY (DB ONLY) */}
             {categorySections.length > 0 && (
@@ -467,7 +511,7 @@ export default function HomePage() {
                 </section>
             )}
 
-            {/* 6. MID PROMOTIONAL BANNER (DB ONLY) */}
+            {/* 8. MID PROMOTIONAL BANNER (DB ONLY) */}
             {midBanner && !midBannerError && (
                 <section className="w-full px-4 py-3 sm:px-6 lg:px-8 2xl:px-10">
                     <Link
@@ -485,53 +529,11 @@ export default function HomePage() {
                 </section>
             )}
 
-            {/* 7. ACTIVE CITIES BY LIVE AD COUNT (DB ONLY) */}
-            {topCities.length > 0 && (
-                <section className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">
-                    <div className="flex flex-col items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4 sm:flex-row sm:items-end">
-                        <div>
-                            <h2 className="text-2xl font-black text-[#19326A] sm:text-3xl">
-                                تصفح الإعلانات في <span className="text-[#E68A2E]">أكثر المحافظات طلباً</span>
-                            </h2>
-                            <p className="mt-1 text-xs font-semibold text-zinc-500 sm:text-sm">
-                                أعداد الإعلانات الفعلية المتاحة الآن في كل محافظة
-                            </p>
-                        </div>
-                        <Link
-                            to="/search"
-                            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#19326A] transition hover:text-[#E68A2E] sm:text-sm"
-                        >
-                            <span>استعراض البحث الكامل</span>
-                            <ArrowLeft className="h-4 w-4" />
-                        </Link>
-                    </div>
+            {/* 9. LIVE RENT PRICE PULSE */}
+            <RentPricePulseSection ads={combinedHomeAds} topCities={topCities} />
 
-                    <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {topCities.map((city) => (
-                            <Link
-                                key={city.id}
-                                to={`/search?city_id=${city.id}`}
-                                className="group relative flex items-center justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-[#19326A]/40 hover:shadow-md"
-                            >
-                                <div className="flex items-center gap-3.5">
-                                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A] transition-colors group-hover:bg-[#19326A] group-hover:text-white">
-                                        <MapPin className="h-5 w-5" />
-                                    </span>
-                                    <div>
-                                        <p className="text-base font-extrabold text-[#19326A]">{city.name}</p>
-                                        <p className="mt-0.5 text-xs font-bold text-[#E68A2E] tabular-nums">
-                                            {Number(city.ads_count || 0)} إعلان متاح
-                                        </p>
-                                    </div>
-                                </div>
-                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-50 text-zinc-400 transition group-hover:-translate-x-0.5 group-hover:bg-[#EEF2FA] group-hover:text-[#19326A]">
-                                    <ArrowLeft className="h-4 w-4" />
-                                </span>
-                            </Link>
-                        ))}
-                    </div>
-                </section>
-            )}
+            {/* 10. DUAL CONVERSION CTA (LANDLORD & TENANT) */}
+            <DualConversionCtaSection user={user} />
         </div>
     );
 }
