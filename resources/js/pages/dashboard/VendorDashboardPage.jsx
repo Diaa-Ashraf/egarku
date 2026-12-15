@@ -34,6 +34,7 @@ import { adsApi } from '../../api/modules/adsApi';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { featuresApi } from '../../api/modules/featuresApi';
+import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
@@ -95,6 +96,7 @@ const VALID_TABS = new Set([
 
 export default function VendorDashboardPage() {
     const [searchParams, setSearchParams] = useSearchParams();
+    const { paymobEnabled, fawryEnabled } = useAppConfig();
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const reduceMotion = useReducedMotion();
     const isCompanyOrDev = advertiserRole === 'company' || advertiserRole === 'developer';
@@ -1953,8 +1955,8 @@ export default function VendorDashboardPage() {
                                             >
                                                 <option value="instapay">إنستا باي (InstaPay)</option>
                                                 <option value="vodafone_cash">فودافون كاش</option>
-                                                <option value="paymob">بطاقة بنكية (Paymob)</option>
-                                                <option value="fawry">فوري</option>
+                                                {paymobEnabled && <option value="paymob">بطاقة بنكية (Paymob)</option>}
+                                                {fawryEnabled && <option value="fawry">فوري</option>}
                                             </select>
                                         </div>
 

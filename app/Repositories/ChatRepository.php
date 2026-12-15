@@ -489,6 +489,85 @@ class ChatRepository implements ChatRepositoryInterface
         );
     }
 
+    /**
+     * Fetch vendor latest ads and batched area/city active market pricing benchmarks.
+     *
+     * @return array{vendor_ads: Collection, area_benchmarks: array<int, object>, city_benchmarks: array<int, object>}
+     */
+    public function getVendorPricingInsights(int $userId): array
+    {
+        return CacheVersion::remember(
+            'dashboard',
+            'chat_vendor_pricing',
+            ['user_id' => $userId],
+            120,
+            function () use ($userId): array {
+                $vendorAds = DB::table('ads')
+                    ->leftJoin('areas', 'ads.area_id', '=', 'areas.id')
+                    ->leftJoin('cities', 'areas.city_id', '=', 'cities.id')
+                    ->where('ads.user_id', $userId)
+                    ->whereNull('ads.deleted_at')
+                    ->select([
+                        'ads.id',
+                        'ads.title',
+                        'ads.price',
+                        'ads.price_unit',
+                        'ads.status',
+                        'areas.id as area_id',
+                        'areas.name as area_name',
+                        'cities.id as city_id',
+                        'cities.name as city_name',
+                    ])
+                    ->orderByDesc('ads.created_at')
+                    ->limit(3)
+                    ->get();
+
+                if ($vendorAds->isEmpty()) {
+                    return [
+                        'vendor_ads' => collect(),
+                        'area_benchmarks' => [],
+                        'city_benchmarks' => [],
+                    ];
+                }
+
+                $normalizedSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
+                $areaIds = $vendorAds->pluck('area_id')->filter()->unique()->values()->all();
+                $cityIds = $vendorAds->pluck('city_id')->filter()->unique()->values()->all();
+
+                $areaBenchmarks = $areaIds !== []
+                    ? DB::table('ads')
+                        ->where('status', 'active')
+                        ->whereNull('deleted_at')
+                        ->whereIn('area_id', $areaIds)
+                        ->groupBy('area_id')
+                        ->selectRaw("area_id, COUNT(*) as total, COALESCE(AVG({$normalizedSql}), 0) as avg_price")
+                        ->get()
+                        ->keyBy('area_id')
+                        ->all()
+                    : [];
+
+                $cityBenchmarks = $cityIds !== []
+                    ? DB::table('ads')
+                        ->join('areas', 'ads.area_id', '=', 'areas.id')
+                        ->where('ads.status', 'active')
+                        ->whereNull('ads.deleted_at')
+                        ->whereIn('areas.city_id', $cityIds)
+                        ->groupBy('areas.city_id')
+                        ->selectRaw("areas.city_id as city_id, COUNT(*) as total, COALESCE(AVG({$normalizedSql}), 0) as avg_price")
+                        ->get()
+                        ->keyBy('city_id')
+                        ->all()
+                    : [];
+
+                return [
+                    'vendor_ads' => $vendorAds,
+                    'area_benchmarks' => $areaBenchmarks,
+                    'city_benchmarks' => $cityBenchmarks,
+                ];
+            }
+        );
+    }
+
     private function cachedFallbackAds(?int $marketplaceId, ?int $cityId, int $limit): Collection
     {
         return CacheVersion::remember(

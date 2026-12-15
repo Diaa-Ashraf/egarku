@@ -17,11 +17,17 @@ class VendorRepository implements VendorRepositoryInterface
     // بيانات المعلن — eager loading بدون أي حقول حساسة أو اشتراكات داخلية
     public function findById(int $id): ?object
     {
-        return VendorProfile::where('id', $id)
+        $vendor = VendorProfile::where('id', $id)
             ->with([
                 'user:id,name,avatar',
                 'marketplace:id,name,slug',
             ])
+            ->withCount([
+                'reviews as approved_reviews_count' => static fn ($q) => $q->where('is_approved', true),
+            ])
+            ->withAvg([
+                'reviews as approved_avg_rating' => static fn ($q) => $q->where('is_approved', true),
+            ], 'rating')
             ->select([
                 'id',
                 'user_id',
@@ -45,6 +51,15 @@ class VendorRepository implements VendorRepositoryInterface
                 'created_at',
             ])
             ->first();
+
+        if ($vendor) {
+            $vendor->reviews_count = (int) ($vendor->approved_reviews_count ?? 0);
+            $vendor->avg_rating = $vendor->reviews_count > 0
+                ? round((float) ($vendor->approved_avg_rating ?? 0), 2)
+                : 0.0;
+        }
+
+        return $vendor;
     }
 
     public function findByUserId(int $userId): ?object

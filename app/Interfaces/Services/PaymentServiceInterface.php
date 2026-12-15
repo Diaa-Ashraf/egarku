@@ -19,4 +19,10 @@ interface PaymentServiceInterface
     public function confirmManual(int $transactionId): void;
 
     public function initiatePolymorphicCheckout(object $transaction, string $itemName, \App\Models\User $user): array;
+
+    public function isPaymobConfigured(): bool;
+
+    public function isFawryConfigured(): bool;
+
+    public function ensureGatewayConfigured(string $method): void;
 }

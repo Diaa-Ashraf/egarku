@@ -25,26 +25,27 @@ class StatsOverview extends StatsOverviewWidget
     {
         $stats = Cache::remember('admin_stats', now()->addMinutes(5), function () {
             return [
-                'active_ads'    => Ad::where('status', 'active')->count(),
-                'pending_ads'   => Ad::where('status', 'pending')->count(),
+                'active_ads' => Ad::where('status', 'active')->count(),
+                'pending_ads' => Ad::where('status', 'pending')->count(),
                 'total_vendors' => VendorProfile::count(),
-                'verified'      => VendorProfile::where('is_verified', true)->count(),
-                'total_users'   => User::count(),
+                'verified' => VendorProfile::where('is_verified', true)->count(),
+                'total_users' => User::count(),
                 'month_revenue' => Transaction::where('status', 'completed')
                     ->whereMonth('created_at', now()->month)
+                    ->whereYear('created_at', now()->year)
                     ->sum('amount'),
             ];
         });
 
         return [
             Stat::make('الإعلانات النشطة', number_format($stats['active_ads']))
-                ->description('انتظار المراجعة: ' . $stats['pending_ads'])
+                ->description('انتظار المراجعة: '.$stats['pending_ads'])
                 ->descriptionIcon('heroicon-m-megaphone')
                 ->color($stats['pending_ads'] > 0 ? 'warning' : 'success')
                 ->url($this->safeUrl(AdResource::class)),
 
             Stat::make('المعلنون', number_format($stats['total_vendors']))
-                ->description('موثق: ' . $stats['verified'])
+                ->description('موثق: '.$stats['verified'])
                 ->descriptionIcon('heroicon-m-building-office')
                 ->color('info')
                 ->url($this->safeUrl(VendorProfileResource::class)),
@@ -54,7 +55,7 @@ class StatsOverview extends StatsOverviewWidget
                 ->color('primary')
                 ->url($this->safeUrl(UserResource::class)),
 
-            Stat::make('إيرادات هذا الشهر', number_format($stats['month_revenue']) . ' ج.م')
+            Stat::make('إيرادات هذا الشهر', number_format($stats['month_revenue']).' ج.م')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('success')
                 ->url($this->safeUrl(TransactionResource::class)),

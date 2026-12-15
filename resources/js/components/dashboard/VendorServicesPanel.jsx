@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
+import { useAppConfig } from '../../contexts/AppContext';
 
 const SERVICE_LABELS = {
     feature_ad: 'تمييز إعلان في المقدمة',
@@ -20,9 +21,10 @@ function formatPaymentInstructions(res) {
 }
 
 export default function VendorServicesPanel({ myAds = [], onMsg }) {
+    const { paymobEnabled, fawryEnabled } = useAppConfig();
     const [prices, setPrices] = useState([]);
     const [selectedAdId, setSelectedAdId] = useState('');
-    const [method, setMethod] = useState('paymob');
+    const [method, setMethod] = useState(() => (paymobEnabled ? 'paymob' : 'instapay'));
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [paymentInfo, setPaymentInfo] = useState('');
@@ -141,10 +143,10 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
                         onChange={(e) => setMethod(e.target.value)}
                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
                     >
-                        <option value="paymob">بطاقة بنكية / Paymob</option>
-                        <option value="vodafone_cash">فودافون كاش</option>
+                        {paymobEnabled && <option value="paymob">بطاقة بنكية / Paymob</option>}
                         <option value="instapay">إنستا باي</option>
-                        <option value="fawry">فوري</option>
+                        <option value="vodafone_cash">فودافون كاش</option>
+                        {fawryEnabled && <option value="fawry">فوري</option>}
                     </select>
                 </div>
             </div>

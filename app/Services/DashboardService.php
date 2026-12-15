@@ -6,18 +6,19 @@ namespace App\Services;
 
 use App\Interfaces\DashboardRepositoryInterface;
 use App\Interfaces\Services\DashboardServiceInterface;
+use App\Interfaces\Services\PaymentServiceInterface;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Facades\DB;
 
 class DashboardService implements DashboardServiceInterface
 {
     public function __construct(
-        private DashboardRepositoryInterface $dashboardRepository
+        private DashboardRepositoryInterface $dashboardRepository,
+        private PaymentServiceInterface $paymentService,
     ) {}
 
     // الرئيسية — إحصائيات + أحدث الأنشطة + الأكثر مشاهدة + الباقة
@@ -69,14 +70,17 @@ class DashboardService implements DashboardServiceInterface
     // باقتي + الاستخدام الشهري
     public function getSubscription(int $userId): array
     {
-        $vendor = User::find($userId)->vendorProfile;
+        $vendor = User::query()
+            ->with('vendorProfile:id,user_id')
+            ->select(['id'])
+            ->find($userId)?->vendorProfile;
 
         $paymentChannels = [
             'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
             'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
             'manual_payment_note' => (string) Setting::get('manual_payment_note', 'يرجى إرفاق صورة إشعار التحويل لتأكيد الطلب وتفعيله فوراً'),
-            'paymob_enabled' => filled(config('services.paymob.api_key')) && filled(config('services.paymob.integration_id')),
-            'fawry_enabled' => filled(config('services.fawry.merchant_code')) && filled(config('services.fawry.secure_key')),
+            'paymob_enabled' => $this->paymentService->isPaymobConfigured(),
+            'fawry_enabled' => $this->paymentService->isFawryConfigured(),
         ];
 
         if (! $vendor) {
@@ -107,12 +111,7 @@ class DashboardService implements DashboardServiceInterface
             ->latest('transactions.created_at')
             ->first();
 
-        $usage = DB::table('vendor_usages')
-            ->where('vendor_profile_id', $vendor->id)
-            ->where('month', now()->month)
-            ->where('year', now()->year)
-            ->select(['ads_count', 'featured_count'])
-            ->first();
+        $usage = $this->dashboardRepository->getUsageStats($userId);
 
         return [
             'subscription' => $subscription,

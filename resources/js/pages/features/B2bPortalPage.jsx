@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Building2, CreditCard, Eye, FileText, PlusCircle, Send, X } from 'lucide-react';
+import { Building2, Clock, CreditCard, Eye, FileText, PlusCircle, Send, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { featuresApi } from '../../api/modules/featuresApi';
+import { publicApi } from '../../api/modules/publicApi';
 import { useAuth } from '../../contexts/AuthContext';
 import { useAppConfig } from '../../contexts/AppContext';
 
@@ -30,8 +32,18 @@ const INVOICE_STATUS_LABELS = {
 
 export default function B2bPortalPage() {
     const { user } = useAuth();
-    const { cities } = useAppConfig();
+    const { cities, isFeatureLive } = useAppConfig();
+    const b2bLive = isFeatureLive('b2b_housing');
     const reduceMotion = useReducedMotion();
+    const [waitlistForm, setWaitlistForm] = useState({
+        name: user?.name || '',
+        phone: user?.phone || '',
+        email: user?.email || '',
+        city_id: '',
+        notes: '',
+    });
+    const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
+    const [waitlistDone, setWaitlistDone] = useState(false);
     const [accounts, setAccounts] = useState([]);
     const [housingRequests, setHousingRequests] = useState([]);
     const [invoices, setInvoices] = useState([]);
@@ -66,7 +78,7 @@ export default function B2bPortalPage() {
     }, []);
 
     const load = useCallback(() => {
-        if (!user) return;
+        if (!user || !b2bLive) return;
         featuresApi
             .getB2bAccounts()
             .then((res) => {
@@ -84,10 +96,36 @@ export default function B2bPortalPage() {
     }, [load]);
 
     useEffect(() => {
-        if (reqForm.corporate_account_id) {
+        if (b2bLive && reqForm.corporate_account_id) {
             loadAccountDetails(reqForm.corporate_account_id);
         }
-    }, [reqForm.corporate_account_id, loadAccountDetails]);
+    }, [b2bLive, reqForm.corporate_account_id, loadAccountDetails]);
+
+    const handleJoinB2bWaitlist = async (e) => {
+        e.preventDefault();
+        setWaitlistSubmitting(true);
+        setMsg('');
+        try {
+            await publicApi.joinWaitlist({
+                feature_key: 'b2b_housing',
+                role_type: 'company',
+                name: waitlistForm.name.trim(),
+                phone: waitlistForm.phone.trim(),
+                ...(waitlistForm.email.trim() ? { email: waitlistForm.email.trim() } : {}),
+                ...(waitlistForm.city_id ? { city_id: Number(waitlistForm.city_id) } : {}),
+                ...(waitlistForm.notes.trim() ? { notes: waitlistForm.notes.trim() } : {}),
+            });
+            setWaitlistDone(true);
+            setMsg('تم تسجيل شركتك في قائمة انتظار سكن الشركات (B2B) بنجاح.');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setMsg(firstErr || err?.response?.data?.message || 'تعذر تسجيل الطلب في قائمة الانتظار.');
+        } finally {
+            setWaitlistSubmitting(false);
+        }
+    };
 
     useEffect(() => {
         if (!selectedInvoice) return undefined;
@@ -162,7 +200,123 @@ export default function B2bPortalPage() {
                 </div>
             )}
 
-            {!user ? (
+            {!b2bLive ? (
+                <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs lg:col-span-6">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E68A2E]/40 bg-[#FFF4E5] px-3 py-1 text-xs font-bold text-[#9A3412]">
+                            <Clock className="h-3.5 w-3.5 text-[#E68A2E]" />
+                            <span>قريباً في إيجاركو — ضمن المرحلة القادمة</span>
+                        </span>
+                        <h2 className="mt-4 text-xl font-extrabold text-[#19326A]">
+                            بوابة سكن الشركات والموظفين (B2B) قيد التجهيز للإطلاق
+                        </h2>
+                        <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+                            هذه الخدمة مخصصة للشركات وفرق المشاريع لتوفير وحدات سكنية موثقة بعقود موحدة وفوترة شهرية، وستُفتح للتسجيل المباشر قريباً. سجّل بيانات شركتك الآن لتكون من أوائل المستفيدين عند الإطلاق.
+                        </p>
+                        <div className="mt-5 flex flex-wrap gap-2">
+                            <Link
+                                to="/coming-soon"
+                                className="inline-flex min-h-[42px] items-center rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-4 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                            >
+                                استعراض كل خدمات المرحلة القادمة
+                            </Link>
+                        </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-xs lg:col-span-6">
+                        <h3 className="text-lg font-extrabold text-[#19326A]">سجّل شركتك في قائمة الانتظار</h3>
+                        {waitlistDone ? (
+                            <div className="mt-4 rounded-xl border border-emerald-200 bg-[#ECFDF5] p-4 text-xs font-bold text-[#0F766E]">
+                                تم تسجيل اهتمامك بنجاح! سيتواصل معك فريق إيجاركو فور تفعيل بوابة الشركات.
+                            </div>
+                        ) : (
+                            <form onSubmit={handleJoinB2bWaitlist} className="mt-4 space-y-3">
+                                <div>
+                                    <label htmlFor="b2b-waitlist-name" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        اسم الشركة أو المسؤول *
+                                    </label>
+                                    <input
+                                        id="b2b-waitlist-name"
+                                        type="text"
+                                        required
+                                        value={waitlistForm.name}
+                                        onChange={(e) => setWaitlistForm({ ...waitlistForm, name: e.target.value })}
+                                        placeholder="مثال: شركة النيل للهندسة"
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                    />
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label htmlFor="b2b-waitlist-phone" className="mb-1 block text-xs font-bold text-zinc-700">
+                                            رقم الهاتف *
+                                        </label>
+                                        <input
+                                            id="b2b-waitlist-phone"
+                                            type="tel"
+                                            dir="ltr"
+                                            required
+                                            value={waitlistForm.phone}
+                                            onChange={(e) => setWaitlistForm({ ...waitlistForm, phone: e.target.value })}
+                                            placeholder="010xxxxxxxx"
+                                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="b2b-waitlist-city" className="mb-1 block text-xs font-bold text-zinc-700">
+                                            المحافظة المطلوبة
+                                        </label>
+                                        <select
+                                            id="b2b-waitlist-city"
+                                            value={waitlistForm.city_id}
+                                            onChange={(e) => setWaitlistForm({ ...waitlistForm, city_id: e.target.value })}
+                                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                        >
+                                            <option value="">كل المحافظات</option>
+                                            {cities.map((c) => (
+                                                <option key={c.id} value={c.id}>{c.name}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label htmlFor="b2b-waitlist-email" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        البريد الإلكتروني (اختياري)
+                                    </label>
+                                    <input
+                                        id="b2b-waitlist-email"
+                                        type="email"
+                                        dir="ltr"
+                                        value={waitlistForm.email}
+                                        onChange={(e) => setWaitlistForm({ ...waitlistForm, email: e.target.value })}
+                                        placeholder="company@example.com"
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="b2b-waitlist-notes" className="mb-1 block text-xs font-bold text-zinc-700">
+                                        عدد الوحدات المتوقع أو ملاحظات (اختياري)
+                                    </label>
+                                    <textarea
+                                        id="b2b-waitlist-notes"
+                                        rows={2}
+                                        value={waitlistForm.notes}
+                                        onChange={(e) => setWaitlistForm({ ...waitlistForm, notes: e.target.value })}
+                                        placeholder="مثال: 5 شقق للمهندسين لمدة 6 شهور..."
+                                        className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
+                                    />
+                                </div>
+                                <button
+                                    type="submit"
+                                    disabled={waitlistSubmitting}
+                                    className="h-11 w-full rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                >
+                                    {waitlistSubmitting ? 'جاري التسجيل...' : 'سجّل في قائمة الانتظار'}
+                                </button>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            ) : !user ? (
                 <div className="mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm font-bold">
                     سجل الدخول لإدارة حساب شركتك وفواتيرها.
                 </div>

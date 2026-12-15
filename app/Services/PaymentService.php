@@ -73,6 +73,7 @@ class PaymentService implements PaymentServiceInterface
         }
 
         $method = $data['method'];
+        $this->ensureGatewayConfigured($method);
         $proofPath = isset($data['proof_image']) && $data['proof_image'] instanceof UploadedFile
             ? $data['proof_image']->store('payment_proofs', 'public')
             : null;
@@ -170,6 +171,7 @@ class PaymentService implements PaymentServiceInterface
         }
 
         $method = $data['method'];
+        $this->ensureGatewayConfigured($method);
         $extraData = [];
 
         // ── تجهيز البيانات حسب نوع الخدمة ──
@@ -245,9 +247,38 @@ class PaymentService implements PaymentServiceInterface
         };
     }
 
+    public function ensureGatewayConfigured(string $method): void
+    {
+        if ($method === 'paymob' && ! $this->isPaymobConfigured()) {
+            throw new \Exception('الدفع بالبطاقة البنكية غير متاح حالياً، يرجى استخدام فودافون كاش أو إنستا باي.', 422);
+        }
+        if ($method === 'fawry' && ! $this->isFawryConfigured()) {
+            throw new \Exception('الدفع عبر فوري غير متاح حالياً، يرجى استخدام فودافون كاش أو إنستا باي.', 422);
+        }
+    }
+
+    public function isPaymobConfigured(): bool
+    {
+        return filled(config('services.paymob.api_key'))
+            && filled(config('services.paymob.integration_id'))
+            && filled(config('services.paymob.iframe_id'));
+    }
+
+    public function isFawryConfigured(): bool
+    {
+        return filled(config('services.fawry.merchant_code'))
+            && filled(config('services.fawry.secure_key'))
+            && filled(config('services.fawry.base_url'));
+    }
+
     // ── Paymob ───────────────────────────────────────────────
     private function handlePaymob(object $transaction, object $plan, User $user): array
     {
+        if (! $this->isPaymobConfigured()) {
+            $this->paymentRepository->updateTransaction($transaction->id, ['status' => 'failed']);
+            throw new \Exception('الدفع بالبطاقة البنكية غير متاح حالياً، يرجى استخدام فودافون كاش أو إنستا باي.', 422);
+        }
+
         try {
             // Step 1: Auth token
             $authResponse = Http::post('https://accept.paymob.com/api/auth/tokens', [
@@ -317,6 +348,11 @@ class PaymentService implements PaymentServiceInterface
     // ── Fawry ────────────────────────────────────────────────
     private function handleFawry(object $transaction, object $plan, User $user): array
     {
+        if (! $this->isFawryConfigured()) {
+            $this->paymentRepository->updateTransaction($transaction->id, ['status' => 'failed']);
+            throw new \Exception('الدفع عبر فوري غير متاح حالياً، يرجى استخدام فودافون كاش أو إنستا باي.', 422);
+        }
+
         try {
             $merchantCode = config('services.fawry.merchant_code');
             $secureKey = config('services.fawry.secure_key');
@@ -375,12 +411,17 @@ class PaymentService implements PaymentServiceInterface
     // ── يدوي (فودافون كاش / إنستاباي / كاش) ─────────────────
     private function handleManual(object $transaction, object $plan): array
     {
+        $hasProof = ! empty($transaction->proof_image);
+        $message = $hasProof
+            ? 'تم استلام طلبك وإيصال التحويل بنجاح، وسيتم تفعيل الخدمة فور مراجعة الإدارة.'
+            : 'تم إنشاء طلب الدفع بنجاح. يرجى التحويل عبر القنوات الموضحة ليتم تأكيد الطلب وتفعيله من الإدارة.';
+
         return [
             'method' => $transaction->method,
             'transaction_id' => $transaction->id,
             'reference' => $transaction->reference,
             'amount' => $plan->price,
-            'message' => 'تم استلام طلب الاشتراك وإيصال التحويل بنجاح، وسيتم تفعيل باقتك فور مراجعة الإدارة.',
+            'message' => $message,
             'payment_details' => [
                 'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
                 'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
@@ -441,13 +482,22 @@ class PaymentService implements PaymentServiceInterface
         }
 
         $orderId = $data['order']['id'] ?? null;
-        $transaction = $this->paymentRepository->findTransactionByReference((string) $orderId);
-
-        if (! $transaction || $transaction->status === 'completed') {
+        if (! $orderId) {
             return;
         }
 
-        $this->activateTransaction($transaction);
+        DB::transaction(function () use ($orderId): void {
+            $transaction = Transaction::query()
+                ->where('reference', (string) $orderId)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $transaction || $transaction->status !== 'pending') {
+                return;
+            }
+
+            $this->activateTransaction($transaction);
+        });
     }
 
     // ── Fawry Callback (POST /api/payment/fawry/callback) ────
@@ -455,16 +505,23 @@ class PaymentService implements PaymentServiceInterface
     {
         $reference = $data['merchantRefNumber'] ?? '';
         $status = $data['paymentStatus'] ?? '';
-        $transaction = $this->paymentRepository->findTransactionByReference($reference);
 
-        if (! $transaction || $transaction->status === 'completed') {
-            return;
-        }
-        if ($status !== 'PAID') {
+        if ($status !== 'PAID' || $reference === '') {
             return;
         }
 
-        $this->activateTransaction($transaction);
+        DB::transaction(function () use ($reference): void {
+            $transaction = Transaction::query()
+                ->where('reference', $reference)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $transaction || $transaction->status !== 'pending') {
+                return;
+            }
+
+            $this->activateTransaction($transaction);
+        });
     }
 
     public function initiatePolymorphicCheckout(object $transaction, string $itemName, User $user): array
@@ -485,13 +542,18 @@ class PaymentService implements PaymentServiceInterface
     // ── تأكيد يدوي من الأدمن ─────────────────────────────────
     public function confirmManual(int $transactionId): void
     {
-        $transaction = $this->paymentRepository->findTransaction($transactionId);
+        DB::transaction(function () use ($transactionId): void {
+            $transaction = Transaction::query()
+                ->whereKey($transactionId)
+                ->lockForUpdate()
+                ->first();
 
-        if (! $transaction || $transaction->status === 'completed') {
-            throw new \Exception('العملية غير موجودة أو مكتملة مسبقاً');
-        }
+            if (! $transaction || $transaction->status !== 'pending') {
+                throw new \Exception('العملية غير موجودة أو تمت معالجتها مسبقاً');
+            }
 
-        $this->activateTransaction($transaction);
+            $this->activateTransaction($transaction);
+        });
     }
 
     // ── تفعيل العملية — مشترك بين كل وسائل الدفع ─────────────
@@ -528,12 +590,12 @@ class PaymentService implements PaymentServiceInterface
             // إشعار المعلن
             if ($targetUserId) {
                 $title = match ($transaction->type) {
-                    'subscription' => 'تم تفعيل باقتك ✅',
-                    'featured' => 'تم تمييز إعلانك ⭐',
-                    'featured_partner' => 'تم تمييز شركتك ⭐',
-                    'banner' => 'تم استلام طلب البانر 📢',
+                    'subscription' => 'تم تفعيل باقتك بنجاح',
+                    'featured' => 'تم تمييز إعلانك بنجاح',
+                    'featured_partner' => 'تم تمييز شركتك بنجاح',
+                    'banner' => 'تم استلام طلب البانر',
                     'vacant_marketing' => 'تم تفعيل باقة تسويق الوحدة',
-                    default => 'تم معالجة الدفع ✅',
+                    default => 'تم معالجة الدفع بنجاح',
                 };
 
                 $body = match ($transaction->type) {
@@ -554,9 +616,15 @@ class PaymentService implements PaymentServiceInterface
                 ]);
             }
 
-            // clear cache
-            Cache::forget("dashboard_stats_{$targetUserId}");
-            Cache::forget("vendor_profile_{$targetUserId}");
+            DB::afterCommit(static function () use ($targetUserId): void {
+                // clear caches across dashboard, storefront, and admin stats
+                if ($targetUserId) {
+                    Cache::forget("dashboard_stats_{$targetUserId}");
+                    Cache::forget("vendor_profile_{$targetUserId}");
+                }
+                Cache::forget('admin_stats');
+                CacheVersion::bump('ads', 'dashboard', 'home', 'search', 'vendors', 'admin_notifications');
+            });
         });
     }
 
@@ -584,18 +652,19 @@ class PaymentService implements PaymentServiceInterface
 
         $ad = Ad::find($transaction->ad_id);
         if ($ad) {
+            $durationInt = (int) $durationDays;
             $ad->update([
                 'is_featured' => true,
-                'featured_until' => $durationDays > 0 ? now()->addDays($durationDays) : null,
+                'featured_until' => $durationInt > 0 ? now()->addDays($durationInt) : null,
             ]);
 
             FeaturedPurchase::create([
                 'ad_id' => $ad->id,
                 'vendor_profile_id' => $transaction->vendor_profile_id,
                 'price' => $transaction->amount,
-                'duration' => $durationDays,
+                'duration' => ($durationInt === 0 || $durationInt >= 28) ? 'monthly' : 'weekly',
                 'starts_at' => now(),
-                'expires_at' => $durationDays > 0 ? now()->addDays($durationDays) : null,
+                'expires_at' => $durationInt > 0 ? now()->addDays($durationInt) : null,
             ]);
         }
     }

@@ -15,6 +15,8 @@ export function AppProvider({ children }) {
     const [cities, setCities] = useState(() => bootstrap?.cities || []);
     const [siteSettings] = useState(() => bootstrap?.site_settings || {});
     const [googleOauthEnabled] = useState(() => Boolean(bootstrap?.google_oauth_enabled));
+    const [paymobEnabled] = useState(() => Boolean(bootstrap?.paymob_enabled));
+    const [fawryEnabled] = useState(() => Boolean(bootstrap?.fawry_enabled));
     const [initialHome] = useState(() => bootstrap?.home || null);
     const [ready, setReady] = useState(() => Boolean(bootstrap));
 
@@ -62,6 +64,8 @@ export function AppProvider({ children }) {
                 cities,
                 siteSettings,
                 googleOauthEnabled,
+                paymobEnabled,
+                fawryEnabled,
                 initialHome,
                 ready,
                 isFeatureLive,

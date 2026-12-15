@@ -6,6 +6,8 @@ interface DashboardRepositoryInterface
 {
     public function getStats(int $userId, int $vendorId): array;
 
+    public function getUsageStats(int $userId): object;
+
     public function getMyAds(int $userId): object;
 
     public function getSubscription(int $vendorId): ?object;

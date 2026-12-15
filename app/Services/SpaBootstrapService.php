@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Interfaces\HomeRepositoryInterface;
 use App\Interfaces\LocationRepositoryInterface;
 use App\Interfaces\Services\HomeServiceInterface;
+use App\Interfaces\Services\PaymentServiceInterface;
 
 class SpaBootstrapService
 {
@@ -15,6 +16,7 @@ class SpaBootstrapService
         private readonly FeatureFlagService $featureFlagService,
         private readonly LocationRepositoryInterface $locationRepository,
         private readonly HomeServiceInterface $homeService,
+        private readonly PaymentServiceInterface $paymentService,
     ) {}
 
     /**
@@ -30,6 +32,8 @@ class SpaBootstrapService
             'cities' => $this->locationRepository->getAllCities(),
             'site_settings' => $this->homeRepository->getSiteSettings(),
             'google_oauth_enabled' => filled(config('services.google.client_id')) && filled(config('services.google.client_secret')),
+            'paymob_enabled' => $this->paymentService->isPaymobConfigured(),
+            'fawry_enabled' => $this->paymentService->isFawryConfigured(),
             'home' => $includeHome ? $this->homeService->getHomeData(null) : null,
         ];
     }

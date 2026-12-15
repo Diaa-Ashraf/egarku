@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Ads\Tables;
 
 use App\Models\Ad;
 use App\Models\UserNotification as Notification;
+use App\Support\CacheVersion;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -55,23 +56,23 @@ class AdsTable
                 TextColumn::make('status')
                     ->label('الحالة')
                     ->badge()
-                    ->color(fn($state) => match ($state) {
-                        'pending'  => 'warning',
-                        'active'   => 'success',
+                    ->color(fn ($state) => match ($state) {
+                        'pending' => 'warning',
+                        'active' => 'success',
                         'rejected' => 'danger',
-                        'expired'  => 'gray',
+                        'expired' => 'gray',
                     })
-                    ->formatStateUsing(fn($state) => match ($state) {
-                        'pending'  => 'انتظار',
-                        'active'   => 'نشط',
+                    ->formatStateUsing(fn ($state) => match ($state) {
+                        'pending' => 'انتظار',
+                        'active' => 'نشط',
                         'rejected' => 'مرفوض',
-                        'expired'  => 'منتهي',
-                        default    => $state,
+                        'expired' => 'منتهي',
+                        default => $state,
                     }),
 
                 IconColumn::make('is_featured')
                     ->label('مميز')
-                    ->state(fn(Ad $record) => $record->is_featured && ($record->featured_until === null || $record->featured_until > now()))
+                    ->state(fn (Ad $record) => $record->is_featured && ($record->featured_until === null || $record->featured_until > now()))
                     ->boolean(),
 
                 TextColumn::make('views_count')
@@ -92,10 +93,10 @@ class AdsTable
                 SelectFilter::make('status')
                     ->label('الحالة')
                     ->options([
-                        'pending'  => 'انتظار',
-                        'active'   => 'نشط',
+                        'pending' => 'انتظار',
+                        'active' => 'نشط',
                         'rejected' => 'مرفوض',
-                        'expired'  => 'منتهي',
+                        'expired' => 'منتهي',
                     ]),
 
                 SelectFilter::make('marketplace_id')
@@ -120,19 +121,22 @@ class AdsTable
                     ->label('قبول')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->visible(fn(Ad $r) => $r->status === 'pending')
+                    ->visible(fn (Ad $r) => $r->status === 'pending')
                     ->requiresConfirmation()
                     ->action(function (Ad $record) {
                         $record->update(['status' => 'active']);
                         Notification::send([
-                            'user_id'      => $record->user_id,
-                            'type'         => 'ad_approved',
-                            'title'        => 'تم قبول إعلانك ✅',
-                            'body'         => "إعلانك \"{$record->title}\" أصبح نشطاً",
-                            'related_id'   => $record->id,
+                            'user_id' => $record->user_id,
+                            'type' => 'ad_approved',
+                            'title' => 'تم قبول إعلانك بنجاح',
+                            'body' => "إعلانك \"{$record->title}\" أصبح نشطاً",
+                            'related_id' => $record->id,
                             'related_type' => Ad::class,
                         ]);
                         Cache::forget("similar_ads_{$record->id}");
+                        Cache::forget("dashboard_stats_{$record->user_id}");
+                        Cache::forget('admin_stats');
+                        CacheVersion::bump('ads', 'dashboard', 'home', 'search', 'admin_notifications');
                         FilamentNotification::make()->title('تم القبول')->success()->send();
                     }),
 
@@ -141,7 +145,7 @@ class AdsTable
                     ->label('رفض')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn(Ad $r) => $r->status === 'pending')
+                    ->visible(fn (Ad $r) => $r->status === 'pending')
                     ->form([
                         Textarea::make('rejection_reason')
                             ->label('سبب الرفض')
@@ -149,17 +153,20 @@ class AdsTable
                     ])
                     ->action(function (Ad $record, array $data) {
                         $record->update([
-                            'status'           => 'rejected',
+                            'status' => 'rejected',
                             'rejection_reason' => $data['rejection_reason'],
                         ]);
                         Notification::send([
-                            'user_id'      => $record->user_id,
-                            'type'         => 'ad_rejected',
-                            'title'        => 'تم رفض إعلانك',
-                            'body'         => $data['rejection_reason'],
-                            'related_id'   => $record->id,
+                            'user_id' => $record->user_id,
+                            'type' => 'ad_rejected',
+                            'title' => 'تم رفض إعلانك',
+                            'body' => $data['rejection_reason'],
+                            'related_id' => $record->id,
                             'related_type' => Ad::class,
                         ]);
+                        Cache::forget("dashboard_stats_{$record->user_id}");
+                        Cache::forget('admin_stats');
+                        CacheVersion::bump('ads', 'dashboard', 'home', 'search', 'admin_notifications');
                         FilamentNotification::make()->title('تم الرفض')->danger()->send();
                     }),
 
@@ -168,7 +175,7 @@ class AdsTable
                     ->label('تمييز')
                     ->icon('heroicon-o-star')
                     ->color('warning')
-                    ->visible(fn(Ad $r) => $r->status === 'active' && (!$r->is_featured || ($r->featured_until !== null && $r->featured_until <= now())))
+                    ->visible(fn (Ad $r) => $r->status === 'active' && (! $r->is_featured || ($r->featured_until !== null && $r->featured_until <= now())))
                     ->form([
                         \Filament\Forms\Components\Select::make('duration')
                             ->label('المدة')
@@ -178,28 +185,34 @@ class AdsTable
                     ])
                     ->action(function (Ad $record, array $data) {
                         $record->update([
-                            'is_featured'    => true,
+                            'is_featured' => true,
                             'featured_until' => now()->addDays($data['duration']),
                         ]);
+                        Cache::forget("dashboard_stats_{$record->user_id}");
+                        Cache::forget('admin_stats');
+                        CacheVersion::bump('ads', 'dashboard', 'home', 'search');
                         FilamentNotification::make()->title('تم تمييز الإعلان بنجاح')->warning()->send();
                     }),
 
-                // ⛔ إلغاء التمييز
+                // إلغاء التمييز
                 Action::make('unfeature')
                     ->label('إلغاء التمييز')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
-                    ->visible(fn(Ad $r) => $r->is_featured && ($r->featured_until === null || $r->featured_until > now()))
+                    ->visible(fn (Ad $r) => $r->is_featured && ($r->featured_until === null || $r->featured_until > now()))
                     ->action(function (Ad $record) {
                         $record->update([
-                            'is_featured'    => false,
+                            'is_featured' => false,
                             'featured_until' => null,
                         ]);
+                        Cache::forget("dashboard_stats_{$record->user_id}");
+                        Cache::forget('admin_stats');
+                        CacheVersion::bump('ads', 'dashboard', 'home', 'search');
                         FilamentNotification::make()->title('تم إلغاء تمييز الإعلان')->success()->send();
                     }),
 
-                EditAction::make(),
+                EditAction::make()->label('تعديل'),
             ])
 
             ->toolbarActions([
@@ -213,20 +226,24 @@ class AdsTable
                             $records->each(function (Ad $record) {
                                 $record->update(['status' => 'active']);
                                 Notification::send([
-                                    'user_id'      => $record->user_id,
-                                    'type'         => 'ad_approved',
-                                    'title'        => 'تم قبول إعلانك ✅',
-                                    'body'         => "إعلانك \"{$record->title}\" أصبح نشطاً",
-                                    'related_id'   => $record->id,
+                                    'user_id' => $record->user_id,
+                                    'type' => 'ad_approved',
+                                    'title' => 'تم قبول إعلانك بنجاح',
+                                    'body' => "إعلانك \"{$record->title}\" أصبح نشطاً",
+                                    'related_id' => $record->id,
                                     'related_type' => Ad::class,
                                 ]);
+                                Cache::forget("similar_ads_{$record->id}");
+                                Cache::forget("dashboard_stats_{$record->user_id}");
                             });
+                            Cache::forget('admin_stats');
+                            CacheVersion::bump('ads', 'dashboard', 'home', 'search', 'admin_notifications');
                             FilamentNotification::make()->title('تم قبول الإعلانات')->success()->send();
                         }),
 
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    DeleteBulkAction::make()->label('حذف المحدد'),
+                    ForceDeleteBulkAction::make()->label('حذف نهائي للمحدد'),
+                    RestoreBulkAction::make()->label('استعادة المحدد'),
                 ]),
             ]);
     }

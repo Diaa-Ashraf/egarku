@@ -17,36 +17,40 @@ class DashboardRepository implements DashboardRepositoryInterface
     // إحصائيات رئيسية — query واحدة بـ selectRaw
     public function getStats(int $userId, int $vendorId): array
     {
+        $monthStart = now()->startOfMonth()->toDateTimeString();
+        $nowStr = now()->toDateTimeString();
+
         $adStats = DB::table('ads')
             ->where('user_id', $userId)
             ->whereNull('deleted_at')
-            ->selectRaw('
-                COUNT(*) as total,
-                SUM(CASE WHEN status = "active"   THEN 1 ELSE 0 END) as active,
-                SUM(CASE WHEN status = "pending"  THEN 1 ELSE 0 END) as pending,
-                SUM(CASE WHEN status = "rejected" THEN 1 ELSE 0 END) as rejected,
-                SUM(CASE WHEN status = "expired"  THEN 1 ELSE 0 END) as expired,
-                COALESCE(SUM(views_count), 0)    as total_views,
-                COALESCE(SUM(contacts_count), 0) as total_contacts
-            ')
+            ->selectRaw(
+                "COUNT(*) as total,
+                 SUM(CASE WHEN status = 'active'   THEN 1 ELSE 0 END) as active,
+                 SUM(CASE WHEN status = 'pending'  THEN 1 ELSE 0 END) as pending,
+                 SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
+                 SUM(CASE WHEN status = 'expired'  THEN 1 ELSE 0 END) as expired,
+                 COALESCE(SUM(views_count), 0)    as total_views,
+                 COALESCE(SUM(contacts_count), 0) as total_contacts,
+                 COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as ads_count,
+                 COALESCE(SUM(CASE WHEN is_featured = 1 AND status = 'active' AND (featured_until IS NULL OR featured_until > ?) THEN 1 ELSE 0 END), 0) as featured_count",
+                [$monthStart, $nowStr]
+            )
             ->first();
 
-        $usage = DB::table('vendor_usages')
-            ->where('vendor_profile_id', $vendorId)
-            ->where('month', now()->month)
-            ->where('year', now()->year)
-            ->select(['ads_count', 'featured_count'])
-            ->first();
+        $usage = (object) [
+            'ads_count' => (int) ($adStats?->ads_count ?? 0),
+            'featured_count' => (int) ($adStats?->featured_count ?? 0),
+        ];
 
         $clickStats = DB::table('contact_logs')
             ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
             ->where('ads.user_id', $userId)
             ->whereNull('ads.deleted_at')
-            ->selectRaw('
-                SUM(CASE WHEN contact_logs.contact_type = "whatsapp" THEN 1 ELSE 0 END) as whatsapp_clicks,
-                SUM(CASE WHEN contact_logs.contact_type = "phone"    THEN 1 ELSE 0 END) as phone_clicks,
-                SUM(CASE WHEN contact_logs.contact_type = "inquiry"  THEN 1 ELSE 0 END) as inquiries_count
-            ')
+            ->selectRaw("
+                SUM(CASE WHEN contact_logs.contact_type = 'whatsapp' THEN 1 ELSE 0 END) as whatsapp_clicks,
+                SUM(CASE WHEN contact_logs.contact_type = 'phone'    THEN 1 ELSE 0 END) as phone_clicks,
+                SUM(CASE WHEN contact_logs.contact_type = 'inquiry'  THEN 1 ELSE 0 END) as inquiries_count
+            ")
             ->first();
 
         return [
@@ -57,6 +61,27 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'phone_clicks' => (int) ($clickStats?->phone_clicks ?? 0),
                 'inquiries_count' => (int) ($clickStats?->inquiries_count ?? 0),
             ],
+        ];
+    }
+
+    public function getUsageStats(int $userId): object
+    {
+        $monthStart = now()->startOfMonth()->toDateTimeString();
+        $nowStr = now()->toDateTimeString();
+
+        $usage = DB::table('ads')
+            ->where('user_id', $userId)
+            ->whereNull('deleted_at')
+            ->selectRaw(
+                "COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) as ads_count,
+                 COALESCE(SUM(CASE WHEN is_featured = 1 AND status = 'active' AND (featured_until IS NULL OR featured_until > ?) THEN 1 ELSE 0 END), 0) as featured_count",
+                [$monthStart, $nowStr]
+            )
+            ->first();
+
+        return (object) [
+            'ads_count' => (int) ($usage?->ads_count ?? 0),
+            'featured_count' => (int) ($usage?->featured_count ?? 0),
         ];
     }
 

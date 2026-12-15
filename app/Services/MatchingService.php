@@ -223,41 +223,56 @@ class MatchingService
 
         $candidates = $query->limit(250)->get();
 
-        $scored = $candidates->map(function (Ad $ad) use ($profile): array {
-            $evaluation = $this->scoreAdAgainstProfile($ad, $profile);
-            $boost = (int) ($ad->vendorProfile?->activeSubscription?->plan?->priority_matching_boost ?? 0);
+        $scored = $candidates
+            ->filter(function (Ad $ad) use ($profile): bool {
+                if ($profile->budget_max === null || (float) $profile->budget_max <= 0) {
+                    return true;
+                }
 
-            return [
-                'ad' => [
-                    'id' => $ad->id,
-                    'title' => $ad->title,
-                    'share_slug' => $ad->share_slug,
-                    'price' => (float) $ad->price,
-                    'price_unit' => $ad->price_unit,
-                    'is_featured' => (bool) $ad->is_featured,
-                    'property_type' => $ad->property_type,
-                    'bedrooms_count' => $ad->bedrooms_count,
-                    'bathrooms_count' => $ad->bathrooms_count,
-                    'area_sqm' => $ad->area_sqm,
-                    'finishing_type' => $ad->finishing_type,
-                    'is_furnished' => (bool) $ad->is_furnished,
-                    'available_from' => $ad->available_from?->format('Y-m-d'),
-                    'pets_allowed' => (bool) $ad->pets_allowed,
-                    'has_parking' => (bool) $ad->has_parking,
-                    'ownership_verified' => (bool) ($ad->ownership_verified || $ad->vendorProfile?->is_direct_owner_verified),
-                    'area_name' => $ad->area?->name,
-                    'city_name' => $ad->area?->city?->name,
-                    'category_name' => $ad->category?->name,
-                    'main_image' => StorageUrlHelper::url($ad->mainImage?->path),
-                ],
-                'match_score' => $evaluation['score'],
-                'matched_reasons' => $evaluation['matched_reasons'],
-                'unmatched_reasons' => $evaluation['unmatched_reasons'],
-                '_sort_boost' => $boost,
-                '_sort_featured' => (int) $ad->is_featured,
-                '_sort_created' => $ad->created_at?->getTimestamp() ?? 0,
-            ];
-        })
+                $normalizedPrice = $this->normalizePriceToUnit(
+                    (float) $ad->price,
+                    $ad->price_unit,
+                    $profile->price_unit ?? 'monthly'
+                );
+
+                // Exclude units exceeding 2x the user's max budget (e.g. daily chalets normalized monthly)
+                return $normalizedPrice <= ((float) $profile->budget_max * 2.0);
+            })
+            ->map(function (Ad $ad) use ($profile): array {
+                $evaluation = $this->scoreAdAgainstProfile($ad, $profile);
+                $boost = (int) ($ad->vendorProfile?->activeSubscription?->plan?->priority_matching_boost ?? 0);
+
+                return [
+                    'ad' => [
+                        'id' => $ad->id,
+                        'title' => $ad->title,
+                        'share_slug' => $ad->share_slug,
+                        'price' => (float) $ad->price,
+                        'price_unit' => $ad->price_unit,
+                        'is_featured' => (bool) $ad->is_featured,
+                        'property_type' => $ad->property_type,
+                        'bedrooms_count' => $ad->bedrooms_count,
+                        'bathrooms_count' => $ad->bathrooms_count,
+                        'area_sqm' => $ad->area_sqm,
+                        'finishing_type' => $ad->finishing_type,
+                        'is_furnished' => (bool) $ad->is_furnished,
+                        'available_from' => $ad->available_from?->format('Y-m-d'),
+                        'pets_allowed' => (bool) $ad->pets_allowed,
+                        'has_parking' => (bool) $ad->has_parking,
+                        'ownership_verified' => (bool) ($ad->ownership_verified || $ad->vendorProfile?->is_direct_owner_verified),
+                        'area_name' => $ad->area?->name,
+                        'city_name' => $ad->area?->city?->name,
+                        'category_name' => $ad->category?->name,
+                        'main_image' => StorageUrlHelper::url($ad->mainImage?->path),
+                    ],
+                    'match_score' => $evaluation['score'],
+                    'matched_reasons' => $evaluation['matched_reasons'],
+                    'unmatched_reasons' => $evaluation['unmatched_reasons'],
+                    '_sort_boost' => $boost,
+                    '_sort_featured' => (int) $ad->is_featured,
+                    '_sort_created' => $ad->created_at?->getTimestamp() ?? 0,
+                ];
+            })
             ->sort(static function (array $a, array $b): int {
                 return [$b['match_score'], $b['_sort_boost'], $b['_sort_featured'], $b['_sort_created']]
                     <=> [$a['match_score'], $a['_sort_boost'], $a['_sort_featured'], $a['_sort_created']];

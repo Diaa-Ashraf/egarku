@@ -45,4 +45,11 @@ interface ChatRepositoryInterface
      * Fetch vendor performance stats for analytics.
      */
     public function getVendorStats(int $userId): array;
+
+    /**
+     * Fetch vendor ads alongside cached area/city market pricing benchmarks.
+     *
+     * @return array{vendor_ads: \Illuminate\Support\Collection, area_benchmarks: array<int, object>, city_benchmarks: array<int, object>}
+     */
+    public function getVendorPricingInsights(int $userId): array;
 }

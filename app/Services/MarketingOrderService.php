@@ -137,6 +137,8 @@ class MarketingOrderService
             $addonsTotal += (float) ($addonsMap[$addonCode]['price'] ?? 0);
         }
 
+        $this->paymentService->ensureGatewayConfigured((string) $data['method']);
+
         $baseAmount = (float) ($packageMeta['upfront_amount'] ?? 0);
         $totalAmount = round($baseAmount + $addonsTotal, 2);
 

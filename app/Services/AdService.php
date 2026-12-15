@@ -15,6 +15,7 @@ use App\Models\Ad;
 use App\Models\AdFieldValue;
 use App\Models\AdImage;
 use App\Models\ContactLog;
+use App\Models\MarketplaceField;
 use App\Models\RoomListing;
 use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
@@ -128,9 +129,10 @@ class AdService implements AdServiceInterface
                 'expires_at' => now()->addDays(90),
             ]);
 
-            if (! empty($data['fields'])) {
+            $normalizedFields = $this->normalizeDynamicFields($data['fields'] ?? [], (int) $data['marketplace_id']);
+            if ($normalizedFields !== []) {
                 AdFieldValue::insert(
-                    collect($data['fields'])->map(fn ($value, $fieldId) => [
+                    collect($normalizedFields)->map(fn (string $value, int $fieldId): array => [
                         'ad_id' => $ad->id,
                         'field_id' => $fieldId,
                         'value' => $value,
@@ -256,9 +258,10 @@ class AdService implements AdServiceInterface
                 'status' => 'pending', // يرجع للمراجعة بعد التعديل
             ]);
 
-            // تحديث الفيلدات
-            if (! empty($data['fields'])) {
-                foreach ($data['fields'] as $fieldId => $value) {
+            // Update dynamic marketplace fields.
+            $normalizedFields = $this->normalizeDynamicFields($data['fields'] ?? [], (int) $ad->marketplace_id);
+            if ($normalizedFields !== []) {
+                foreach ($normalizedFields as $fieldId => $value) {
                     AdFieldValue::updateOrCreate(
                         ['ad_id' => $ad->id, 'field_id' => $fieldId],
                         ['value' => $value]
@@ -524,5 +527,52 @@ class AdService implements AdServiceInterface
         collect($result->items())->transform(fn ($item) => $this->normalizeAdCardItem($item));
 
         return $result;
+    }
+
+    /**
+     * Resolve submitted dynamic field entries (by numeric field ID or string field key)
+     * into valid [field_id => string value] pairs belonging to the target marketplace.
+     *
+     * @param  array<mixed, mixed>  $rawFields
+     * @return array<int, string>
+     */
+    private function normalizeDynamicFields(array $rawFields, int $marketplaceId): array
+    {
+        if ($rawFields === [] || $marketplaceId <= 0) {
+            return [];
+        }
+
+        $marketplaceFields = MarketplaceField::query()
+            ->where('marketplace_id', $marketplaceId)
+            ->select(['id', 'key'])
+            ->get();
+
+        $validIds = $marketplaceFields->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+        $keyToId = $marketplaceFields
+            ->mapWithKeys(static fn (MarketplaceField $f): array => [(string) $f->key => (int) $f->id])
+            ->all();
+
+        $normalized = [];
+        foreach ($rawFields as $rawKey => $rawValue) {
+            if ($rawValue === null || (is_string($rawValue) && trim($rawValue) === '')) {
+                continue;
+            }
+
+            $resolvedId = null;
+            if (is_int($rawKey) || ctype_digit((string) $rawKey)) {
+                $candidateId = (int) $rawKey;
+                if (in_array($candidateId, $validIds, true)) {
+                    $resolvedId = $candidateId;
+                }
+            } elseif (isset($keyToId[(string) $rawKey])) {
+                $resolvedId = $keyToId[(string) $rawKey];
+            }
+
+            if ($resolvedId !== null) {
+                $normalized[$resolvedId] = is_array($rawValue) ? json_encode($rawValue, JSON_UNESCAPED_UNICODE) : (string) $rawValue;
+            }
+        }
+
+        return $normalized;
     }
 }

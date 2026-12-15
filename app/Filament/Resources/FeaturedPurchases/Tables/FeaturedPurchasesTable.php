@@ -39,7 +39,12 @@ class FeaturedPurchasesTable
 
                 TextColumn::make('duration')
                     ->label('المدة')
-                    ->formatStateUsing(fn ($state) => $state == 0 ? 'دائم' : "{$state} يوم"),
+                    ->formatStateUsing(fn ($state) => match ((string) $state) {
+                        'weekly' => 'أسبوعي (7 أيام)',
+                        'monthly' => 'شهري (30 يوماً)',
+                        '0' => 'دائم',
+                        default => is_numeric($state) ? "{$state} يوم" : (string) $state,
+                    }),
 
                 IconColumn::make('is_active')
                     ->label('الحالة الحالية')

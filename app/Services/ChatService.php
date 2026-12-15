@@ -98,7 +98,7 @@ class ChatService implements ChatServiceInterface
 
         if (! $aiEnabled) {
             return [
-                'reply' => $this->buildVendorAnalyticsFallback($stats, $message),
+                'reply' => $this->buildVendorAnalyticsFallback($stats, $message, $userId),
                 'stats' => $stats,
                 'fallback' => true,
             ];
@@ -118,7 +118,7 @@ class ChatService implements ChatServiceInterface
         $isFallback = $reply === null;
 
         return [
-            'reply' => $reply ?? $this->buildVendorAnalyticsFallback($stats, $message),
+            'reply' => $reply ?? $this->buildVendorAnalyticsFallback($stats, $message, $userId),
             'stats' => $stats,
             'fallback' => $isFallback,
         ];
@@ -338,8 +338,9 @@ class ChatService implements ChatServiceInterface
         if (! $exactMatch && $hasConstraints) {
             if ($count > 0 && $firstAd) {
                 $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);
+                $unitLabel = $this->formatPriceUnitLabel($firstAd->price_unit ?? null);
 
-                return "لم نجد وحدات مطابقة لكل شروطك بدقة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق). إليك أقرب {$count} بدائل متاحة حالياً، ومنها \"{$firstAd->title}\" بسعر {$samplePrice} ج.م في {$firstAd->city_name} - {$firstAd->area_name}.";
+                return "لم نجد وحدات مطابقة لكل شروطك بدقة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق). إليك أقرب {$count} بدائل متاحة حالياً، ومنها \"{$firstAd->title}\" بسعر {$samplePrice} {$unitLabel} في {$firstAd->city_name} - {$firstAd->area_name}.";
             }
 
             return "لم نجد وحدات مطابقة لكل شروطك بدقة حالياً ضمن {$totalAds} وحدة نشطة. جرّب توسيع الميزانية أو تعديل المحافظة.";
@@ -347,8 +348,9 @@ class ChatService implements ChatServiceInterface
 
         if ($count > 0 && $firstAd) {
             $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);
+            $unitLabel = $this->formatPriceUnitLabel($firstAd->price_unit ?? null);
 
-            return "وجدنا لك {$count} عروض متاحة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق، بمتوسط سعر {$avgPrice} ج.م). أقرب خيار هو \"{$firstAd->title}\" بسعر {$samplePrice} ج.م في {$firstAd->city_name} - {$firstAd->area_name}.";
+            return "وجدنا لك {$count} عروض متاحة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق، بمتوسط سعر {$avgPrice} ج.م شهرياً). أقرب خيار هو \"{$firstAd->title}\" بسعر {$samplePrice} {$unitLabel} في {$firstAd->city_name} - {$firstAd->area_name}.";
         }
 
         return "يوجد حالياً {$totalAds} وحدة نشطة في السوق بأسعار تبدأ من {$minPrice} ج.م. جرّب تعديل كلمات البحث أو تصفح صفحة البحث الشامل.";
@@ -359,7 +361,7 @@ class ChatService implements ChatServiceInterface
      *
      * @param  array<string, mixed>  $stats
      */
-    private function buildVendorAnalyticsFallback(array $stats, string $message = ''): string
+    private function buildVendorAnalyticsFallback(array $stats, string $message = '', ?int $userId = null): string
     {
         $totalAds = (int) ($stats['total_ads'] ?? 0);
         $activeAds = (int) ($stats['active_ads'] ?? 0);
@@ -379,6 +381,15 @@ class ChatService implements ChatServiceInterface
         $normalized = $this->normalizeArabicText($message);
         $topAd = $stats['top_performing_ads'][0] ?? null;
         $lowestAd = $stats['lowest_performing_ads'][0] ?? null;
+
+        $wantsPricing = str_contains($normalized, 'سعر') || str_contains($normalized, 'اسعار')
+            || str_contains($normalized, 'تسعير') || str_contains($normalized, 'مقارن')
+            || str_contains($normalized, 'السوق') || str_contains($normalized, 'متوسط')
+            || str_contains($normalized, 'غالي') || str_contains($normalized, 'رخيص');
+
+        if ($wantsPricing && $userId !== null) {
+            return $this->buildVendorPricingComparisonReply($userId, $totalAds, $activeAds);
+        }
 
         $wantsViews = str_contains($normalized, 'مشاهد') || str_contains($normalized, 'ظهور')
             || str_contains($normalized, 'زيار') || str_contains($normalized, 'انتشار')
@@ -517,12 +528,87 @@ class ChatService implements ChatServiceInterface
             $recommendations[] = "لديك {$pendingAds} إعلان بانتظار المراجعة وتفعيل الظهور.";
         }
         if (empty($recommendations)) {
-            $recommendations[] = 'أداؤك متوازن؛ حافظ على تأكيد توفر الوحدات أسبوعياً والرد السريع على الاستفسارات لرفع ترتيبك.';
+            if ($totalViews === 0 && $activeAds > 0) {
+                $recommendations[] = 'إعلاناتك لم تسجل مشاهدات بعد (0 مشاهدة). تأكد من وضوح الصور الأولى والعنوان، وأكّد التوفر، وشارك رابط الوحدة من "أدوات المشاركة" لجذب أولى الزيارات.';
+            } elseif ($totalViews < 15 && $activeAds > 0) {
+                $recommendations[] = "التفاعل في بدايته ({$totalViews} مشاهدة)؛ استمر في تأكيد التوفر أسبوعياً وأضف جولة 360° وتفاصيل المنطقة لرفع الظهور في البحث.";
+            } else {
+                $recommendations[] = 'أداؤك متوازن؛ حافظ على تأكيد توفر الوحدات أسبوعياً والرد السريع على الاستفسارات لرفع ترتيبك.';
+            }
         }
 
         $lines[] = 'التوصية: '.implode(' ', $recommendations);
 
         return implode("\n", $lines);
+    }
+
+    private function buildVendorPricingComparisonReply(int $userId, int $totalAds, int $activeAds): string
+    {
+        $insights = $this->chatRepository->getVendorPricingInsights($userId);
+        $vendorAds = $insights['vendor_ads'];
+
+        if ($vendorAds->isEmpty()) {
+            return 'لا توجد إعلانات مسجلة حالياً في حسابك لمقارنة أسعارها بالسوق.';
+        }
+
+        $areaBenchmarks = $insights['area_benchmarks'];
+        $cityBenchmarks = $insights['city_benchmarks'];
+        $lines = ["مقارنة أسعار وحداتك بمتوسط السوق الحقيقي ({$totalAds} إعلان، {$activeAds} نشط):"];
+
+        foreach ($vendorAds as $idx => $ad) {
+            $num = $idx + 1;
+            $rawPrice = number_format((float) $ad->price, 0);
+            $unitLabel = $this->formatPriceUnitLabel($ad->price_unit ?? null);
+            $monthlyEquivalent = $this->normalizePriceMonthly((float) $ad->price, $ad->price_unit ?? null);
+
+            $scopeLabel = $ad->area_name ?: ($ad->city_name ?: 'السوق العام');
+            $benchmark = $ad->area_id ? ($areaBenchmarks[$ad->area_id] ?? null) : null;
+
+            if (($benchmark?->total ?? 0) < 2 && $ad->city_id) {
+                $scopeLabel = $ad->city_name ?: $scopeLabel;
+                $benchmark = $cityBenchmarks[$ad->city_id] ?? $benchmark;
+            }
+
+            $marketAvg = (float) ($benchmark?->avg_price ?? 0);
+            $marketCount = (int) ($benchmark?->total ?? 0);
+
+            if ($marketAvg > 0 && $marketCount > 0) {
+                $diffPct = round((($monthlyEquivalent - $marketAvg) / $marketAvg) * 100);
+                $formattedAvg = number_format($marketAvg, 0);
+                $comparison = match (true) {
+                    $diffPct > 10 => "أعلى من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر) بنسبة {$diffPct}%",
+                    $diffPct < -10 => "أقل من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر) بنسبة ".abs($diffPct).'%',
+                    default => "قريب جداً من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر)",
+                };
+                $lines[] = "{$num}. \"{$ad->title}\" ({$rawPrice} {$unitLabel}) — {$comparison} (بناءً على {$marketCount} إعلان نشط).";
+            } else {
+                $lines[] = "{$num}. \"{$ad->title}\" ({$rawPrice} {$unitLabel}) — لا توجد وحدات كافية للمقارنة في {$scopeLabel} حالياً.";
+            }
+        }
+
+        $lines[] = 'التوصية: حافظ على تسعير قريب من متوسط المنطقة مع صور نهارية واضحة، أو أضف ميزة مجانية (مثل شمول المرافق أو مرونة العقد) إذا كان سعرك أعلى من المتوسط.';
+
+        return implode("\n", $lines);
+    }
+
+    private function formatPriceUnitLabel(?string $priceUnit): string
+    {
+        return match ($priceUnit) {
+            'daily' => 'ج.م / يوم',
+            'weekly' => 'ج.م / أسبوع',
+            'yearly' => 'ج.م / سنة',
+            default => 'ج.م / شهر',
+        };
+    }
+
+    private function normalizePriceMonthly(float $price, ?string $priceUnit): float
+    {
+        return match ($priceUnit) {
+            'daily' => $price * 30.0,
+            'weekly' => $price * 4.0,
+            'yearly' => $price / 12.0,
+            default => $price,
+        };
     }
 
     private function isMarketAnalysisIntent(string $message): bool

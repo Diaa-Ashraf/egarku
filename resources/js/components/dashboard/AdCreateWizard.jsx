@@ -394,17 +394,24 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                             </p>
                         </div>
 
-                        {dynamicFields.map((field) => (
-                            <div key={field.key}>
-                                <label className="mb-1 block text-xs font-bold text-zinc-700">{field.name || field.key}</label>
-                                <input
-                                    type="text"
-                                    value={fieldValues[field.key] || ''}
-                                    onChange={(e) => setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
-                                    className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs"
-                                />
-                            </div>
-                        ))}
+                        {dynamicFields.map((field) => {
+                            const fieldKey = String(field.id ?? field.key);
+
+                            return (
+                                <div key={fieldKey}>
+                                    <label htmlFor={`wizard-field-${fieldKey}`} className="mb-1 block text-xs font-bold text-zinc-700">
+                                        {field.name || field.key}
+                                    </label>
+                                    <input
+                                        id={`wizard-field-${fieldKey}`}
+                                        type="text"
+                                        value={fieldValues[fieldKey] || ''}
+                                        onChange={(e) => setFieldValues((prev) => ({ ...prev, [fieldKey]: e.target.value }))}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs"
+                                    />
+                                </div>
+                            );
+                        })}
 
                         <div className="flex flex-wrap gap-4 pt-2 text-xs font-bold">
                             <label className="flex items-center gap-1.5">
