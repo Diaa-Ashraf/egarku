@@ -15,8 +15,18 @@ function formatPaymentInstructions(res) {
     const parts = [];
     if (data.message) parts.push(data.message);
     if (data.reference_number) parts.push(`رقم المرجع (فوري): ${data.reference_number}`);
-    if (data.payment_details?.vodafone_cash) parts.push(`فودافون كاش: ${data.payment_details.vodafone_cash}`);
-    if (data.payment_details?.instapay) parts.push(`إنستا باي: ${data.payment_details.instapay}`);
+    if (
+        (!data.method || data.method === 'vodafone_cash') &&
+        data.payment_details?.vodafone_cash
+    ) {
+        parts.push(`فودافون كاش: ${data.payment_details.vodafone_cash}`);
+    }
+    if (
+        (!data.method || data.method === 'instapay') &&
+        data.payment_details?.instapay
+    ) {
+        parts.push(`إنستا باي: ${data.payment_details.instapay}`);
+    }
     return parts.join(' — ') || res?.message || 'تم إنشاء طلب خدمة التمييز بنجاح.';
 }
 

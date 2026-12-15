@@ -900,7 +900,12 @@ export default function VendorDashboardPage() {
                                             <div className="rounded-xl bg-[#F8F9FC] p-3">
                                                 <p className="text-[11px] font-bold text-zinc-500">الإعلانات المميزة</p>
                                                 <p className="mt-1 text-lg font-extrabold text-[#E68A2E] tabular-nums">
-                                                    {stats?.usage?.featured_count ?? 0} / {stats?.limits?.featured_limit ?? 0}
+                                                    {(() => {
+                                                        const count = Number(stats?.usage?.featured_count ?? 0);
+                                                        const limit = Number(stats?.limits?.featured_limit ?? 0);
+                                                        if (limit > 0) return `${count} / ${limit}`;
+                                                        return count > 0 ? `${count} نشط (شراء فردي)` : '0';
+                                                    })()}
                                                 </p>
                                             </div>
                                         </div>

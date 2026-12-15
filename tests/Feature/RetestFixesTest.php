@@ -561,7 +561,11 @@ class RetestFixesTest extends TestCase
             'proof_image' => UploadedFile::fake()->image('receipt.jpg'),
         ], ['Accept' => 'application/json']);
 
-        $res->assertOk();
+        $res->assertOk()
+            ->assertJsonPath('data.method', 'instapay')
+            ->assertJsonMissingPath('data.payment_details.vodafone_cash');
+        $this->assertArrayHasKey('instapay', (array) $res->json('data.payment_details'));
+
         $txId = (int) $res->json('data.transaction_id');
         $tx = Transaction::findOrFail($txId);
         $this->assertNotNull($tx->proof_image);

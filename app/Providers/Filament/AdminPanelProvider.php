@@ -60,6 +60,9 @@ class AdminPanelProvider extends PanelProvider
 
         // تطبيق اللوجو والفافيكون لو موجودين
         $panel
+            ->bootUsing(static function (): void {
+                app()->setLocale('ar');
+            })
             ->brandLogo(fn () => $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
             ->darkModeBrandLogo(fn () => $this->getSettingUrl('site_logo_dark') ?: $this->getSettingUrl('site_logo') ?: asset('images/logo.webp'))
             ->brandLogoHeight('2.5rem')

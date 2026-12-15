@@ -435,16 +435,23 @@ class PaymentService implements PaymentServiceInterface
             ? 'تم استلام طلبك وإيصال التحويل بنجاح، وسيتم تفعيل الخدمة فور مراجعة الإدارة.'
             : 'تم إنشاء طلب الدفع بنجاح. يرجى التحويل عبر القنوات الموضحة ليتم تأكيد الطلب وتفعيله من الإدارة.';
 
+        $paymentDetails = match ($transaction->method) {
+            'vodafone_cash' => [
+                'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
+            ],
+            'instapay' => [
+                'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
+            ],
+            default => [],
+        };
+
         return [
             'method' => $transaction->method,
             'transaction_id' => $transaction->id,
             'reference' => $transaction->reference,
             'amount' => $plan->price,
             'message' => $message,
-            'payment_details' => [
-                'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
-                'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
-            ],
+            'payment_details' => $paymentDetails,
         ];
     }
 

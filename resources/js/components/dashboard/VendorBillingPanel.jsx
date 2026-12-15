@@ -219,7 +219,12 @@ export default function VendorBillingPanel({ plans = [], onMsg }) {
                                 <div className="rounded-xl bg-[#F8F9FC] p-4">
                                     <p className="text-xs font-bold text-zinc-600">الإعلانات المميزة</p>
                                     <p className="mt-1 text-2xl font-extrabold text-[#E68A2E] tabular-nums">
-                                        {usage?.featured_count ?? 0} / {subscription.plan?.featured_limit ?? 0}
+                                        {(() => {
+                                            const count = Number(usage?.featured_count ?? 0);
+                                            const limit = Number(subscription.plan?.featured_limit ?? 0);
+                                            if (limit > 0) return `${count} / ${limit}`;
+                                            return count > 0 ? `${count} نشط (شراء فردي)` : '0';
+                                        })()}
                                     </p>
                                 </div>
                             </div>
