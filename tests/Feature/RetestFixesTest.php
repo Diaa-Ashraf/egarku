@@ -31,6 +31,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class RetestFixesTest extends TestCase
@@ -238,6 +239,10 @@ class RetestFixesTest extends TestCase
         $this->assertTrue((bool) $adTwo->fresh()->is_featured);
         $this->assertSame(MarketingOrderStatus::Paid, $marketingOrder->fresh()->status);
         $this->assertSame('completed', $marketingTx->fresh()->status);
+        $this->assertDatabaseHas('featured_purchases', [
+            'ad_id' => $adTwo->id,
+            'vendor_profile_id' => $vendor->id,
+        ]);
 
         // Confirming an already completed transaction must be rejected.
         $reconfirmFailed = false;
@@ -484,5 +489,148 @@ class RetestFixesTest extends TestCase
         $this->assertSame($expected, $resolvedSeedUrl);
 
         $this->assertSame('/storage/ads/non-existent-999.webp', StorageUrlHelper::url('ads/non-existent-999.webp'));
+    }
+
+    public function test_purchase_service_requires_and_stores_manual_proof_image(): void
+    {
+        Storage::fake('public');
+
+        $owner = User::create([
+            'name' => 'معلن الإيصال',
+            'email' => 'proof-owner@example.com',
+            'phone' => '01066778899',
+            'password' => Hash::make('password123'),
+        ]);
+        $city = City::create(['name' => 'القاهرة', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'المعادي']);
+        $marketplace = Marketplace::create([
+            'name' => 'عقارات',
+            'slug' => 'real-estate',
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+        $category = Category::create([
+            'marketplace_id' => $marketplace->id,
+            'name' => 'شقق',
+            'slug' => 'apartments',
+        ]);
+        $vendor = VendorProfile::create([
+            'user_id' => $owner->id,
+            'marketplace_id' => $marketplace->id,
+            'display_name' => 'مكتب الإيصال',
+            'vendor_type' => 'company',
+            'verification_status' => 'approved',
+            'is_verified' => true,
+        ]);
+        $ad = Ad::create([
+            'user_id' => $owner->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة لاختبار إيصال الدفع',
+            'description' => 'وصف تفصيلي لشقة مميزة في المعادي',
+            'price' => 12000,
+            'price_unit' => 'monthly',
+            'status' => 'active',
+            'availability_status' => AvailabilityStatus::Available,
+        ]);
+        $price = ServicePrice::create([
+            'service_type' => 'feature_ad',
+            'duration_days' => 7,
+            'price' => 50,
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        // Missing proof_image on instapay must fail validation (422)
+        $this->postJson('/api/services/purchase', [
+            'service_type' => 'feature_ad',
+            'service_price_id' => $price->id,
+            'ad_id' => $ad->id,
+            'method' => 'instapay',
+        ])->assertStatus(422)->assertJsonValidationErrors(['proof_image']);
+
+        // Uploading proof_image persists the file path on Transaction
+        $res = $this->post('/api/services/purchase', [
+            'service_type' => 'feature_ad',
+            'service_price_id' => $price->id,
+            'ad_id' => $ad->id,
+            'method' => 'instapay',
+            'proof_image' => UploadedFile::fake()->image('receipt.jpg'),
+        ], ['Accept' => 'application/json']);
+
+        $res->assertOk();
+        $txId = (int) $res->json('data.transaction_id');
+        $tx = Transaction::findOrFail($txId);
+        $this->assertNotNull($tx->proof_image);
+        Storage::disk('public')->assertExists((string) $tx->proof_image);
+    }
+
+    public function test_smart_search_excludes_over_budget_daily_chalet_from_monthly_budget_fallback(): void
+    {
+        Setting::set('ai_enabled', false, 'ai');
+
+        $owner = User::create([
+            'name' => 'مالك الإسكندرية',
+            'email' => 'alex-owner@example.com',
+            'phone' => '01044556677',
+            'password' => Hash::make('password123'),
+        ]);
+        $city = City::create(['name' => 'الإسكندرية', 'country' => 'EG']);
+        $area = Area::create(['city_id' => $city->id, 'name' => 'سان ستيفانو']);
+        $marketplace = Marketplace::create([
+            'name' => 'عقارات',
+            'slug' => 'real-estate',
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+        $category = Category::create([
+            'marketplace_id' => $marketplace->id,
+            'name' => 'شاليهات',
+            'slug' => 'chalets',
+        ]);
+
+        // 3,800/day = 114,000/month — exceeds 10,000/month budget by >11x
+        Ad::create([
+            'user_id' => $owner->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شاليه يومي بسعر 3800',
+            'description' => 'شاليه بحري فاخر بالإيجار اليومي',
+            'price' => 3800,
+            'price_unit' => 'daily',
+            'property_type' => 'chalet',
+            'status' => 'active',
+            'availability_status' => AvailabilityStatus::Available,
+        ]);
+
+        // 9,500/month — genuine match inside 10,000/month budget
+        $monthlyAd = Ad::create([
+            'user_id' => $owner->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة شهرية 9500',
+            'description' => 'شقة ثلاث غرف قريبة من البحر',
+            'price' => 9500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'status' => 'active',
+            'availability_status' => AvailabilityStatus::Available,
+        ]);
+
+        $res = app(ChatService::class)->smartSearch(
+            'عايز شقة في الإسكندرية بميزانية 10000 في الشهر',
+            $marketplace->id,
+            $city->id
+        );
+
+        $returnedIds = collect($res['ads'])->pluck('id')->all();
+        $this->assertContains($monthlyAd->id, $returnedIds);
+        $this->assertCount(1, $returnedIds);
+        $this->assertStringContainsString('ج.م / شهر', (string) $res['reply']);
     }
 }

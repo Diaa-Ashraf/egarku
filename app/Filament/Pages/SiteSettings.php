@@ -285,10 +285,12 @@ class SiteSettings extends Page
                     ->columns(2)
                     ->components([
                         Toggle::make('paymob_enabled')
-                            ->label('تفعيل بوابة PayMob (فيزا / ماستركارد)'),
+                            ->label('تفعيل بوابة PayMob (فيزا / ماستركارد)')
+                            ->helperText('يظهر في الواجهة عند تفعيل الخيار وإضافة مفاتيح PAYMOB_API_KEY وPAYMOB_INTEGRATION_ID وPAYMOB_IFRAME_ID في ملف .env'),
 
                         Toggle::make('fawry_enabled')
-                            ->label('تفعيل بوابة Fawry (فوري باي)'),
+                            ->label('تفعيل بوابة Fawry (فوري باي)')
+                            ->helperText('يظهر في الواجهة عند تفعيل الخيار وإضافة مفاتيح FAWRY_MERCHANT_CODE وFAWRY_SECURE_KEY وFAWRY_BASE_URL في ملف .env'),
                     ]),
 
                 Section::make('إعدادات الذكاء الاصطناعي (AI Assistant)')

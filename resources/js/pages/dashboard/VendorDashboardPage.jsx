@@ -127,6 +127,9 @@ export default function VendorDashboardPage() {
         setSearchParams(nextTab === 'overview' ? {} : { tab: nextTab }, { replace: true });
     };
     const [stats, setStats] = useState(null);
+    const [statsLoading, setStatsLoading] = useState(true);
+    const [paymentChannels, setPaymentChannels] = useState({});
+    const [marketingProofFile, setMarketingProofFile] = useState(null);
     const [myAds, setMyAds] = useState([]);
     const [interactions, setInteractions] = useState([]);
     const [verifications, setVerifications] = useState([]);
@@ -183,8 +186,16 @@ export default function VendorDashboardPage() {
     }, [defaultVerifyType]);
 
     useEffect(() => {
-        if (!user || !isVendor) return;
-        dashboardApi.getStats().then((r) => setStats(r?.data || null)).catch(() => {});
+        if (!user || !isVendor) {
+            setStatsLoading(false);
+            return;
+        }
+        setStatsLoading(true);
+        dashboardApi
+            .getStats()
+            .then((r) => setStats(r?.data || null))
+            .catch(() => {})
+            .finally(() => setStatsLoading(false));
         dashboardApi.getWeeklyDigest().then((r) => setWeeklyDigest(r?.data || null)).catch(() => {});
         dashboardApi
             .getMyAds()
@@ -225,6 +236,14 @@ export default function VendorDashboardPage() {
                     setMarketingAddons([]);
                 });
             dashboardApi.getMarketingOrders().then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : [])).catch(() => {});
+            dashboardApi
+                .getSubscription()
+                .then((r) => {
+                    if (r?.data?.payment_channels) {
+                        setPaymentChannels(r.data.payment_channels);
+                    }
+                })
+                .catch(() => {});
         } else if (tab === 'plans') {
             const audience = isCompanyOrDev
                 ? 'company'
@@ -384,6 +403,7 @@ export default function VendorDashboardPage() {
         setMarketingModalPkg(pkg);
         setSelectedMarketingAddons([]);
         setMarketingMethod('instapay');
+        setMarketingProofFile(null);
         setMarketingNotes('');
         setMarketingModalError('');
     };
@@ -394,21 +414,40 @@ export default function VendorDashboardPage() {
         );
     };
 
+    const marketingBasePrice = Number(marketingModalPkg?.upfront_amount ?? marketingModalPkg?.price ?? 0);
+    const marketingAddonsTotal = marketingAddons
+        .filter((a) => selectedMarketingAddons.includes(a.code))
+        .reduce((sum, a) => sum + Number(a.price || 0), 0);
+    const marketingGrandTotal = marketingBasePrice + marketingAddonsTotal;
+    const isMarketingManualMethod =
+        marketingGrandTotal > 0 && (marketingMethod === 'instapay' || marketingMethod === 'vodafone_cash');
+    const activeMarketingTransferTarget =
+        marketingMethod === 'vodafone_cash' ? paymentChannels?.vodafone_cash : paymentChannels?.instapay;
+
     const handleSubmitMarketingOrder = async (e) => {
         e.preventDefault();
         if (!selectedAdId || !marketingModalPkg) {
             return;
         }
+        if (isMarketingManualMethod && !marketingProofFile) {
+            setMarketingModalError('يرجى إرفاق صورة إيصال التحويل لتأكيد طلب باقة التسويق.');
+            return;
+        }
         setMarketingModalError('');
         setMarketingSubmitting(true);
         try {
-            const res = await dashboardApi.createMarketingOrder({
-                ad_id: Number(selectedAdId),
-                package_code: marketingModalPkg.code,
-                addons: selectedMarketingAddons,
-                method: marketingMethod,
-                ...(marketingNotes.trim() ? { notes: marketingNotes.trim() } : {}),
-            });
+            const fd = new FormData();
+            fd.append('ad_id', String(selectedAdId));
+            fd.append('package_code', marketingModalPkg.code);
+            selectedMarketingAddons.forEach((code) => fd.append('addons[]', code));
+            fd.append('method', marketingGrandTotal <= 0 ? 'cash' : marketingMethod);
+            if (marketingNotes.trim()) {
+                fd.append('notes', marketingNotes.trim());
+            }
+            if (isMarketingManualMethod && marketingProofFile) {
+                fd.append('proof_image', marketingProofFile);
+            }
+            const res = await dashboardApi.createMarketingOrder(fd);
             const paymentUrl = res?.data?.payment?.payment_url || res?.data?.payment_url;
             if (paymentUrl) {
                 window.open(paymentUrl, '_blank', 'noopener');
@@ -416,6 +455,7 @@ export default function VendorDashboardPage() {
             const paymentMsg = res?.data?.payment?.message;
             setMsg(paymentMsg || res?.message || 'تم إنشاء طلب باقة تسويق الوحدة الفاضية بنجاح.');
             setMarketingModalPkg(null);
+            setMarketingProofFile(null);
             dashboardApi
                 .getMarketingOrders()
                 .then((r) => setMarketingOrders(Array.isArray(r?.data) ? r.data : []))
@@ -725,7 +765,11 @@ export default function VendorDashboardPage() {
                                             <Megaphone className="h-4 w-4" />
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
+                                    {statsLoading ? (
+                                        <div className="mt-3 h-7 w-14 animate-pulse rounded-lg bg-zinc-200" />
+                                    ) : (
+                                        <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.ads?.total ?? stats?.total_ads ?? myAds.length}</p>
+                                    )}
                                 </div>
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
                                     <div className="flex items-center justify-between gap-2">
@@ -734,7 +778,11 @@ export default function VendorDashboardPage() {
                                             <Eye className="h-4 w-4" />
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.ads?.total_views ?? stats?.total_views ?? 0}</p>
+                                    {statsLoading ? (
+                                        <div className="mt-3 h-7 w-14 animate-pulse rounded-lg bg-zinc-200" />
+                                    ) : (
+                                        <p className="mt-2 text-3xl font-extrabold text-[#E68A2E] tabular-nums">{stats?.ads?.total_views ?? stats?.total_views ?? 0}</p>
+                                    )}
                                 </div>
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
                                     <div className="flex items-center justify-between gap-2">
@@ -743,7 +791,11 @@ export default function VendorDashboardPage() {
                                             <MessageSquare className="h-4 w-4" />
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.ads?.total_contacts ?? stats?.total_contacts ?? 0}</p>
+                                    {statsLoading ? (
+                                        <div className="mt-3 h-7 w-14 animate-pulse rounded-lg bg-zinc-200" />
+                                    ) : (
+                                        <p className="mt-2 text-3xl font-extrabold text-[#18181B] tabular-nums">{stats?.ads?.total_contacts ?? stats?.total_contacts ?? 0}</p>
+                                    )}
                                 </div>
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
                                     <div className="flex items-center justify-between gap-2">
@@ -752,7 +804,11 @@ export default function VendorDashboardPage() {
                                             <MessageCircle className="h-4 w-4" />
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">{stats?.clicks?.whatsapp_clicks ?? 0}</p>
+                                    {statsLoading ? (
+                                        <div className="mt-3 h-7 w-14 animate-pulse rounded-lg bg-zinc-200" />
+                                    ) : (
+                                        <p className="mt-2 text-3xl font-extrabold text-emerald-700 tabular-nums">{stats?.clicks?.whatsapp_clicks ?? 0}</p>
+                                    )}
                                 </div>
                                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 xl:p-4">
                                     <div className="flex items-center justify-between gap-2">
@@ -761,7 +817,11 @@ export default function VendorDashboardPage() {
                                             <Phone className="h-4 w-4" />
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.clicks?.phone_clicks ?? 0}</p>
+                                    {statsLoading ? (
+                                        <div className="mt-3 h-7 w-14 animate-pulse rounded-lg bg-zinc-200" />
+                                    ) : (
+                                        <p className="mt-2 text-3xl font-extrabold text-[#19326A] tabular-nums">{stats?.clicks?.phone_clicks ?? 0}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -1946,19 +2006,56 @@ export default function VendorDashboardPage() {
                                             </div>
                                         )}
 
-                                        <div className="mt-4">
-                                            <label className="mb-1.5 block text-xs font-extrabold text-[#18181B]">وسيلة الدفع</label>
-                                            <select
-                                                value={marketingMethod}
-                                                onChange={(e) => setMarketingMethod(e.target.value)}
-                                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] focus:border-[#19326A] focus:outline-none"
-                                            >
-                                                <option value="instapay">إنستا باي (InstaPay)</option>
-                                                <option value="vodafone_cash">فودافون كاش</option>
-                                                {paymobEnabled && <option value="paymob">بطاقة بنكية (Paymob)</option>}
-                                                {fawryEnabled && <option value="fawry">فوري</option>}
-                                            </select>
-                                        </div>
+                                        {grandTotal > 0 ? (
+                                            <div className="mt-4">
+                                                <label className="mb-1.5 block text-xs font-extrabold text-[#18181B]">وسيلة الدفع</label>
+                                                <select
+                                                    value={marketingMethod}
+                                                    onChange={(e) => {
+                                                        setMarketingMethod(e.target.value);
+                                                        setMarketingModalError('');
+                                                    }}
+                                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold text-[#18181B] focus:border-[#19326A] focus:outline-none"
+                                                >
+                                                    <option value="instapay">إنستا باي (InstaPay)</option>
+                                                    <option value="vodafone_cash">فودافون كاش</option>
+                                                    {paymobEnabled && <option value="paymob">بطاقة بنكية (Paymob)</option>}
+                                                    {fawryEnabled && <option value="fawry">فوري</option>}
+                                                </select>
+                                            </div>
+                                        ) : (
+                                            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800">
+                                                لا توجد رسوم مقدمة — التفعيل بنظام عمولة النجاح عند إتمام التأجير فقط.
+                                            </div>
+                                        )}
+
+                                        {isMarketingManualMethod && (
+                                            <div className="mt-3 space-y-2.5 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5">
+                                                <div>
+                                                    <p className="text-[11px] font-bold text-zinc-500">
+                                                        {marketingMethod === 'vodafone_cash' ? 'رقم التحويل (فودافون كاش)' : 'حساب التحويل (إنستا باي)'}
+                                                    </p>
+                                                    <p dir="ltr" className="text-sm font-black text-[#19326A] tabular-nums">
+                                                        {activeMarketingTransferTarget || 'راجع أرقام التحويل في صفحة الباقات والمدفوعات'}
+                                                    </p>
+                                                </div>
+                                                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-white px-3 py-2.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
+                                                    <Upload className="h-4 w-4 shrink-0" />
+                                                    <span className="min-w-0 truncate">
+                                                        {marketingProofFile ? `تم اختيار: ${marketingProofFile.name}` : 'إرفاق صورة إيصال التحويل (إجباري)'}
+                                                    </span>
+                                                    <input
+                                                        type="file"
+                                                        accept="image/jpeg,image/png,image/webp"
+                                                        className="sr-only"
+                                                        onChange={(e) => {
+                                                            setMarketingProofFile(e.target.files?.[0] || null);
+                                                            setMarketingModalError('');
+                                                        }}
+                                                    />
+                                                </label>
+                                            </div>
+                                        )}
 
                                         <div className="mt-3">
                                             <label className="mb-1.5 block text-xs font-extrabold text-[#18181B]">ملاحظات التنفيذ (اختياري)</label>

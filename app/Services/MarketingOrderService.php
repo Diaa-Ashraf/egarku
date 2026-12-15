@@ -15,6 +15,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserNotification;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class MarketingOrderService
@@ -141,8 +142,11 @@ class MarketingOrderService
 
         $baseAmount = (float) ($packageMeta['upfront_amount'] ?? 0);
         $totalAmount = round($baseAmount + $addonsTotal, 2);
+        $proofPath = isset($data['proof_image']) && $data['proof_image'] instanceof UploadedFile
+            ? $data['proof_image']->store('payment_proofs', 'public')
+            : null;
 
-        [$order, $transaction] = DB::transaction(static function () use ($ad, $user, $userId, $packageCode, $packageMeta, $selectedAddons, $totalAmount, $data): array {
+        [$order, $transaction] = DB::transaction(static function () use ($ad, $user, $userId, $packageCode, $packageMeta, $selectedAddons, $totalAmount, $proofPath, $data): array {
             $order = MarketingPackageOrder::create([
                 'ad_id' => $ad->id,
                 'vendor_profile_id' => $user->vendorProfile?->id,
@@ -166,6 +170,7 @@ class MarketingOrderService
                 'type' => 'vacant_marketing',
                 'method' => $data['method'],
                 'status' => 'pending',
+                'proof_image' => $proofPath,
                 'notes' => json_encode([
                     'order_number' => $order->order_number,
                     'package_code' => $packageCode->value,

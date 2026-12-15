@@ -113,18 +113,20 @@ class VacantMarketingPackageTest extends TestCase
         $this->postJson('/api/marketing-orders', [
             'ad_id' => $ctx['ad']->id,
             'package_code' => MarketingPackageCode::RentIn7Days->value,
-            'method' => 'instapay',
+            'method' => 'cash',
         ])->assertStatus(403)
             ->assertJsonPath('message', 'باقة شقتك بتتأجر في 7 أيام غير مفعّلة حالياً');
 
         // Create VacantBoostPro (1199) + photography (350) + social_push (250) = 1799
-        $createResponse = $this->postJson('/api/marketing-orders', [
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $createResponse = $this->post('/api/marketing-orders', [
             'ad_id' => $ctx['ad']->id,
             'package_code' => MarketingPackageCode::VacantBoostPro->value,
             'addons' => ['photography', 'social_push'],
             'method' => 'instapay',
+            'proof_image' => \Illuminate\Http\UploadedFile::fake()->image('marketing-proof.jpg'),
             'notes' => 'يفضل التصوير صباحاً',
-        ]);
+        ], ['Accept' => 'application/json']);
 
         $createResponse->assertStatus(201)
             ->assertJsonPath('status', true)
@@ -154,6 +156,7 @@ class VacantMarketingPackageTest extends TestCase
         $order->refresh();
         $ad = $ctx['ad']->fresh();
 
+        $this->assertNotNull($transaction->proof_image);
         $this->assertSame(MarketingOrderStatus::Paid, $order->status);
         $this->assertTrue($ad->is_featured);
         $this->assertNotNull($ad->featured_until);

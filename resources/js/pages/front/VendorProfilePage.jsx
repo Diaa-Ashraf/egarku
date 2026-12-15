@@ -255,7 +255,7 @@ export default function VendorProfilePage() {
                                         ) : Boolean(rev.is_verified_interaction) ? (
                                             <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF2FA] px-2.5 py-0.5 text-[10px] font-bold text-[#19326A]">
                                                 <BadgeCheck className="h-3 w-3" />
-                                                تواصل موثّق عبر المنصة
+                                                تواصل عبر المنصة (بدون عقد)
                                             </span>
                                         ) : null}
                                     </div>

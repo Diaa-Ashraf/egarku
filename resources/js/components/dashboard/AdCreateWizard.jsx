@@ -129,10 +129,13 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         return '';
     };
 
+    const errorBannerRef = React.useRef(null);
+
     const handleNextStep = () => {
         const validationError = validateStep(step);
         if (validationError) {
             setError(validationError);
+            errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
         setError('');
@@ -147,6 +150,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         }
         if (!allQualityPassed) {
             setError('يرجى استكمال قائمة فحص جودة الإعلان (السعر، المنطقة، الوصف 30 حرفاً، 3 صور، ورقم التواصل) قبل النشر.');
+            errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
         }
         setError('');
@@ -171,6 +175,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                 ? Object.values(err.response.data.errors).flat()[0]
                 : null;
             setError(firstErr || err?.response?.data?.message || 'تأكد من استكمال كافة البيانات المطلوبة.');
+            errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } finally {
             setSubmitting(false);
         }
@@ -190,9 +195,11 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                 </div>
             </div>
 
-            {error && <div role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">{error}</div>}
+            <div ref={errorBannerRef}>
+                {error && <div role="alert" className="mb-4 rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">{error}</div>}
+            </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {step === 1 && (
                     <div className="space-y-3">
                         <select

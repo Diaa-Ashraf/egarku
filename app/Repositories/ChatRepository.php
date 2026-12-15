@@ -310,8 +310,12 @@ class ChatRepository implements ChatRepositoryInterface
         );
 
         if ($results->isEmpty()) {
+            $maxMonthlyBudget = isset($applied['budget_max'])
+                ? $this->toMonthlyAmount((float) $applied['budget_max'], (string) ($applied['price_unit'] ?? 'monthly'))
+                : null;
+
             return [
-                'ads' => $this->cachedFallbackAds($marketplaceId, $effectiveCityId, $limit),
+                'ads' => $this->cachedFallbackAds($marketplaceId, $effectiveCityId, $limit, $maxMonthlyBudget),
                 'exact_match' => false,
             ];
         }
@@ -568,14 +572,46 @@ class ChatRepository implements ChatRepositoryInterface
         );
     }
 
-    private function cachedFallbackAds(?int $marketplaceId, ?int $cityId, int $limit): Collection
+    private function cachedFallbackAds(?int $marketplaceId, ?int $cityId, int $limit, ?float $maxMonthlyBudget = null): Collection
     {
         return CacheVersion::remember(
             'ads',
             'chat_fallback_ads',
-            ['marketplace_id' => $marketplaceId, 'city_id' => $cityId, 'limit' => $limit],
+            [
+                'marketplace_id' => $marketplaceId,
+                'city_id' => $cityId,
+                'limit' => $limit,
+                'max_monthly' => $maxMonthlyBudget,
+            ],
             300,
-            function () use ($marketplaceId, $cityId, $limit): Collection {
+            function () use ($marketplaceId, $cityId, $limit, $maxMonthlyBudget): Collection {
+                $monthlyPriceSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
+
+                if ($maxMonthlyBudget !== null && $maxMonthlyBudget > 0) {
+                    $bounded = $this->activeAdsCardQuery($marketplaceId, $cityId)
+                        ->whereRaw("({$monthlyPriceSql}) <= (? + 0.0)", [$maxMonthlyBudget * 2.0])
+                        ->orderByRaw("ABS(({$monthlyPriceSql}) - ?)", [$maxMonthlyBudget])
+                        ->orderByDesc('ads.is_featured')
+                        ->limit($limit)
+                        ->get();
+
+                    if ($bounded->isNotEmpty()) {
+                        StorageUrlHelper::transformCollection($bounded, 'main_image');
+
+                        return $bounded;
+                    }
+
+                    $closest = $this->activeAdsCardQuery($marketplaceId, $cityId)
+                        ->orderByRaw("({$monthlyPriceSql}) ASC")
+                        ->orderByDesc('ads.is_featured')
+                        ->limit($limit)
+                        ->get();
+
+                    StorageUrlHelper::transformCollection($closest, 'main_image');
+
+                    return $closest;
+                }
+
                 $results = $this->activeAdsCardQuery($marketplaceId, $cityId)
                     ->orderByDesc('ads.is_featured')
                     ->orderByDesc('ads.created_at')

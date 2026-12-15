@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Upload } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
@@ -25,6 +25,9 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
     const [prices, setPrices] = useState([]);
     const [selectedAdId, setSelectedAdId] = useState('');
     const [method, setMethod] = useState(() => (paymobEnabled ? 'paymob' : 'instapay'));
+    const [paymentChannels, setPaymentChannels] = useState({});
+    const [proofFile, setProofFile] = useState(null);
+    const [submittingId, setSubmittingId] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [paymentInfo, setPaymentInfo] = useState('');
@@ -39,10 +42,12 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
         let active = true;
         setLoading(true);
         setError('');
-        publicApi
-            .getPricing()
-            .then((res) => {
+        Promise.all([publicApi.getPricing(), dashboardApi.getSubscription().catch(() => null)])
+            .then(([res, subRes]) => {
                 if (!active) return;
+                if (subRes?.data?.payment_channels) {
+                    setPaymentChannels(subRes.data.payment_channels);
+                }
                 const payload = res?.data;
                 let flat = [];
                 if (Array.isArray(payload)) {
@@ -74,34 +79,52 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
         };
     }, []);
 
+    const isManualMethod = method === 'instapay' || method === 'vodafone_cash';
+    const activeTransferTarget =
+        method === 'vodafone_cash' ? paymentChannels?.vodafone_cash : paymentChannels?.instapay;
+
     const handlePurchase = async (priceItem) => {
         if (priceItem.service_type === 'feature_ad' && !selectedAdId) {
             onMsg?.('يرجى اختيار الإعلان المراد تمييزه أولاً.');
             return;
         }
+        if (isManualMethod && !proofFile) {
+            setError('يرجى إرفاق صورة إيصال التحويل أولاً لتأكيد طلب التمييز.');
+            onMsg?.('يرجى إرفاق صورة إيصال التحويل أولاً لتأكيد طلب التمييز.');
+            return;
+        }
+        setError('');
         setPaymentInfo('');
+        setSubmittingId(`${priceItem.service_type}-${priceItem.id}`);
         try {
-            const payload = {
-                service_type: priceItem.service_type,
-                service_price_id: priceItem.id,
-                method,
-            };
+            const fd = new FormData();
+            fd.append('service_type', priceItem.service_type);
+            fd.append('service_price_id', String(priceItem.id));
+            fd.append('method', method);
             if (priceItem.service_type === 'feature_ad') {
-                payload.ad_id = Number(selectedAdId);
+                fd.append('ad_id', String(selectedAdId));
             }
-            const res = await dashboardApi.purchaseService(payload);
+            if (isManualMethod && proofFile) {
+                fd.append('proof_image', proofFile);
+            }
+            const res = await dashboardApi.purchaseService(fd);
             const paymentUrl = res?.data?.payment_url || res?.data?.checkout_url || res?.data?.checkout?.checkout_url;
             if (paymentUrl) {
                 window.open(paymentUrl, '_blank', 'noopener');
             }
             const infoMsg = formatPaymentInstructions(res);
             setPaymentInfo(infoMsg);
+            setProofFile(null);
             onMsg?.(infoMsg);
         } catch (err) {
             const firstErr = err?.response?.data?.errors
                 ? Object.values(err.response.data.errors).flat()[0]
                 : null;
-            onMsg?.(firstErr || err?.response?.data?.message || 'تعذر تنفيذ طلب الخدمة.');
+            const errMsg = firstErr || err?.response?.data?.message || 'تعذر تنفيذ طلب الخدمة.';
+            setError(errMsg);
+            onMsg?.(errMsg);
+        } finally {
+            setSubmittingId(null);
         }
     };
 
@@ -140,7 +163,10 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
                     <select
                         aria-label="وسيلة الدفع للتمييز"
                         value={method}
-                        onChange={(e) => setMethod(e.target.value)}
+                        onChange={(e) => {
+                            setMethod(e.target.value);
+                            setError('');
+                        }}
                         className="h-11 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-bold"
                     >
                         {paymobEnabled && <option value="paymob">بطاقة بنكية / Paymob</option>}
@@ -150,6 +176,40 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
                     </select>
                 </div>
             </div>
+
+            {isManualMethod && (
+                <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <p className="text-[11px] font-bold text-zinc-500">
+                                {method === 'vodafone_cash' ? 'رقم التحويل (فودافون كاش)' : 'حساب التحويل (إنستا باي)'}
+                            </p>
+                            <p dir="ltr" className="text-sm font-black text-[#19326A] tabular-nums">
+                                {activeTransferTarget || 'راجع أرقام التحويل في صفحة الباقات والمدفوعات'}
+                            </p>
+                        </div>
+                        <span className="text-[11px] font-semibold text-zinc-500">
+                            {paymentChannels?.manual_payment_note || 'يرجى إرفاق صورة إشعار التحويل لتأكيد الطلب وتفعيله فوراً'}
+                        </span>
+                    </div>
+
+                    <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#19326A]/40 bg-white px-4 py-3 text-xs font-bold text-[#19326A] transition hover:border-[#19326A] focus-within:ring-2 focus-within:ring-[#19326A]">
+                        <Upload className="h-4 w-4 shrink-0" />
+                        <span className="min-w-0 truncate">
+                            {proofFile ? `تم اختيار: ${proofFile.name}` : 'إرفاق صورة إيصال التحويل (إجباري للتحويل اليدوي)'}
+                        </span>
+                        <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="sr-only"
+                            onChange={(e) => {
+                                setProofFile(e.target.files?.[0] || null);
+                                setError('');
+                            }}
+                        />
+                    </label>
+                </div>
+            )}
 
             {paymentInfo && (
                 <div role="status" className="mt-4 rounded-xl bg-emerald-50 p-3.5 text-xs font-bold text-emerald-800">
@@ -184,10 +244,11 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
                             </div>
                             <button
                                 type="button"
+                                disabled={submittingId === `${item.service_type}-${item.id}`}
                                 onClick={() => handlePurchase(item)}
-                                className="mt-4 h-11 rounded-xl bg-[#19326A] text-xs font-bold text-white transition hover:bg-[#122550]"
+                                className="mt-4 h-11 rounded-xl bg-[#19326A] text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
                             >
-                                تفعيل الخدمة الآن
+                                {submittingId === `${item.service_type}-${item.id}` ? 'جاري إرسال الطلب...' : 'تفعيل الخدمة الآن'}
                             </button>
                         </div>
                     ))}

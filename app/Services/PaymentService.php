@@ -216,8 +216,13 @@ class PaymentService implements PaymentServiceInterface
             'add_banner' => 'banner',
         };
 
+        $proofPath = isset($data['proof_image']) && $data['proof_image'] instanceof UploadedFile
+            ? $data['proof_image']->store('payment_proofs', 'public')
+            : null;
+
         // إنشاء الـ Transaction
         $transaction = $this->paymentRepository->createTransaction([
+            'user_id' => $userId,
             'vendor_profile_id' => $vendor->id,
             'ad_id' => $extraData['ad_id'] ?? null,
             'banner_id' => $extraData['banner_id'] ?? null,
@@ -226,8 +231,20 @@ class PaymentService implements PaymentServiceInterface
             'type' => $transactionType,
             'method' => $method,
             'status' => 'pending',
+            'proof_image' => $proofPath,
             'notes' => json_encode(['duration_days' => $servicePrice->duration_days]),
         ]);
+
+        try {
+            NotificationService::notifyNewPayment(
+                (string) ($vendor->display_name ?: $user->name ?: 'معلن'),
+                (float) $servicePrice->price,
+                (string) $method,
+                (int) $transaction->id
+            );
+        } catch (\Throwable) {
+            // Ignore admin bell notification failure
+        }
 
         // ← نمرر الـ $servicePrice بدل الـ $plan عشان الـ name والـ price
         $fakePlan = (object) [
@@ -259,14 +276,16 @@ class PaymentService implements PaymentServiceInterface
 
     public function isPaymobConfigured(): bool
     {
-        return filled(config('services.paymob.api_key'))
+        return (bool) Setting::get('paymob_enabled', true)
+            && filled(config('services.paymob.api_key'))
             && filled(config('services.paymob.integration_id'))
             && filled(config('services.paymob.iframe_id'));
     }
 
     public function isFawryConfigured(): bool
     {
-        return filled(config('services.fawry.merchant_code'))
+        return (bool) Setting::get('fawry_enabled', true)
+            && filled(config('services.fawry.merchant_code'))
             && filled(config('services.fawry.secure_key'))
             && filled(config('services.fawry.base_url'));
     }
@@ -736,10 +755,27 @@ class PaymentService implements PaymentServiceInterface
         $featuredDays = $packageCode === MarketingPackageCode::VacantBoostPro ? 14 : 7;
         $ad = Ad::find($order->ad_id);
         if ($ad) {
+            $expiresAt = now()->addDays($featuredDays);
+
             $ad->update([
                 'is_featured' => true,
-                'featured_until' => now()->addDays($featuredDays),
+                'featured_until' => $expiresAt,
             ]);
+
+            $vendorProfileId = $transaction->vendor_profile_id
+                ?? $order->vendor_profile_id
+                ?? $ad->vendor_profile_id;
+
+            if ($vendorProfileId) {
+                FeaturedPurchase::create([
+                    'ad_id' => $ad->id,
+                    'vendor_profile_id' => $vendorProfileId,
+                    'price' => $transaction->amount,
+                    'duration' => $featuredDays >= 28 ? 'monthly' : 'weekly',
+                    'starts_at' => now(),
+                    'expires_at' => $expiresAt,
+                ]);
+            }
         }
     }
 

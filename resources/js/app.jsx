@@ -40,8 +40,16 @@ function ScrollToTop() {
 
 function PageFallback() {
     return (
-        <div className="w-full px-4 py-16 text-center text-sm font-bold text-zinc-500 sm:px-6 lg:px-8">
-            جاري تحميل الصفحة...
+        <div
+            aria-label="جاري تحميل الصفحة"
+            className="w-full space-y-6 px-4 py-10 sm:px-6 lg:px-8 2xl:px-10"
+        >
+            <div className="h-28 w-full animate-pulse rounded-3xl bg-zinc-200/80" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[1, 2, 3, 4].map((idx) => (
+                    <div key={idx} className="h-44 animate-pulse rounded-2xl bg-zinc-200/70" />
+                ))}
+            </div>
         </div>
     );
 }

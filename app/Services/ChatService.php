@@ -55,7 +55,7 @@ class ChatService implements ChatServiceInterface
             ];
         }
 
-        $contextAds = $exactMatch && $ads->isNotEmpty()
+        $contextAds = $ads->isNotEmpty()
             ? $ads
             : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20);
         $adsContextText = $this->formatAdsContext($contextAds);
@@ -71,6 +71,7 @@ class ChatService implements ChatServiceInterface
             ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق.\n"
             ."3. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح.\n"
             ."4. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
+            ."5. يجب دائماً ذكر وحدة السعر كاملة مع أي رقم (مثل: ج.م / يوم أو ج.م / شهر)، ويُمنع تماماً حذف كلمة (/ يوم) أو مقارنة سعر يومي بميزانية شهرية على أنه أقل منها.\n"
             .$matchNote."\n"
             ."ملخص السوق الحقيقي من قاعدة البيانات:\n".$marketContextText."\n"
             ."قائمة الإعلانات المتاحة حالياً في السياق:\n".$adsContextText;
@@ -653,15 +654,14 @@ class ChatService implements ChatServiceInterface
         $text = '';
         foreach ($ads as $index => $ad) {
             $num = $index + 1;
-            $priceUnit = match ($ad->price_unit) {
-                'daily' => 'يومياً',
-                'weekly' => 'أسبوعياً',
-                'monthly' => 'شهرياً',
-                'yearly' => 'سنوياً',
-                default => '',
-            };
+            $unitLabel = $this->formatPriceUnitLabel($ad->price_unit ?? null);
+            $monthlyNote = '';
+            if (($ad->price_unit ?? 'monthly') !== 'monthly') {
+                $monthlyEq = number_format($this->normalizePriceMonthly((float) ($ad->price ?? 0), $ad->price_unit ?? null), 0);
+                $monthlyNote = " (يعادل {$monthlyEq} ج.م / شهر)";
+            }
 
-            $text .= "{$num}. [إعلان #{$ad->id}] العنوان: {$ad->title} | السعر: {$ad->price} {$priceUnit} | الموقع: {$ad->city_name} - {$ad->area_name} | القسم: {$ad->category_name} ({$ad->marketplace_name})\n";
+            $text .= "{$num}. [إعلان #{$ad->id}] العنوان: {$ad->title} | السعر: {$ad->price} {$unitLabel}{$monthlyNote} | الموقع: {$ad->city_name} - {$ad->area_name} | القسم: {$ad->category_name} ({$ad->marketplace_name})\n";
         }
 
         return $text;

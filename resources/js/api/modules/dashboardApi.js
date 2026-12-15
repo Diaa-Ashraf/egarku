@@ -38,11 +38,25 @@ export const dashboardApi = {
                 payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
             )
             .then((r) => r.data),
-    purchaseService: (payload) => apiClient.post('/services/purchase', payload).then((r) => r.data),
+    purchaseService: (payload) =>
+        apiClient
+            .post(
+                '/services/purchase',
+                payload,
+                payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+            )
+            .then((r) => r.data),
     getMatchingTenants: (adId) => apiClient.get(`/dashboard/ads/${adId}/matching-tenants`).then((r) => r.data),
     inviteTenant: (adId, payload) => apiClient.post(`/dashboard/ads/${adId}/invite-tenant`, payload).then((r) => r.data),
     getMarketingCatalog: () => apiClient.get('/marketing-orders/catalog').then((r) => r.data),
-    createMarketingOrder: (payload) => apiClient.post('/marketing-orders', payload).then((r) => r.data),
+    createMarketingOrder: (payload) =>
+        apiClient
+            .post(
+                '/marketing-orders',
+                payload,
+                payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined
+            )
+            .then((r) => r.data),
     getMarketingOrders: (params = {}) => apiClient.get('/dashboard/marketing-orders', { params }).then((r) => r.data),
     chatVendor: (message) => apiClient.post('/chat/vendor', { message }).then((r) => r.data),
 };
