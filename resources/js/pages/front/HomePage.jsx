@@ -3,15 +3,18 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
     Building2,
+    Camera,
     MapPin,
     PlusCircle,
     Search,
+    ShieldCheck,
     Sparkles,
 } from 'lucide-react';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import AdCard from '../../components/ui/AdCard';
+import OnboardingGuideStrip from '../../components/ui/OnboardingGuideStrip';
 import PartnerMarquee from '../../components/ui/PartnerMarquee';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 import {
@@ -332,6 +335,36 @@ export default function HomePage() {
                     </div>
                 </div>
             </section>
+
+            {/* ONE-TIME NON-INTRUSIVE VISITOR ONBOARDING STRIP */}
+            <OnboardingGuideStrip
+                storageKey="ejarku_visitor_guide_dismissed_v1"
+                badge="دليل سريع لأهم مزايا إيجاركو"
+                title="اكتشف أدوات إيجاركو في ثوانٍ"
+                items={[
+                    {
+                        id: 'matching',
+                        icon: Sparkles,
+                        label: 'التطابق الذكي بالعربي',
+                        hint: 'اكتب مواصفاتك وتوصلك تنبيهات فورية بأقرب الوحدات',
+                        to: '/matching',
+                    },
+                    {
+                        id: 'inspections',
+                        icon: Camera,
+                        label: 'محضر الاستلام بالفيديو',
+                        hint: 'وثّق حالة الشقة قبل الاستلام لحماية التأمين للطرفين',
+                        to: '/inspections',
+                    },
+                    {
+                        id: 'direct-owner',
+                        icon: ShieldCheck,
+                        label: 'مالك مباشر بدون سمسرة',
+                        hint: 'تواصل مباشرة مع المالك الموثق ووفّر عمولة السمسار',
+                        to: '/search?direct_owner_only=1',
+                    },
+                ]}
+            />
 
             {/* 2. FEATURED & LATEST LISTINGS */}
             <section className="w-full px-4 py-10 sm:px-6 lg:px-8 2xl:px-10">

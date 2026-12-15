@@ -38,6 +38,7 @@ import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
+import OnboardingGuideStrip from '../../components/ui/OnboardingGuideStrip';
 import EditAdModal from '../../components/dashboard/EditAdModal';
 import TenantTrustModal from '../../components/dashboard/TenantTrustModal';
 import VendorAnalyticsPanel from '../../components/dashboard/VendorAnalyticsPanel';
@@ -748,6 +749,36 @@ export default function VendorDashboardPage() {
 
                     {tab === 'overview' && (
                         <div className="space-y-4">
+                            <OnboardingGuideStrip
+                                storageKey="ejarku_vendor_guide_dismissed_v1"
+                                badge="دليل المعلن السريع"
+                                title="3 أدوات تساعدك تأجّر وحدتك أسرع"
+                                containerClassName="w-full"
+                                onAction={(nextTab) => selectTab(nextTab)}
+                                items={[
+                                    {
+                                        id: 'verification',
+                                        icon: ShieldCheck,
+                                        label: 'توثيق المالك المباشر',
+                                        hint: 'فعّل شارة مالك مباشر لزيادة ثقة المستأجرين في وحدتك',
+                                        actionValue: 'verification',
+                                    },
+                                    {
+                                        id: 'share',
+                                        icon: Share2,
+                                        label: 'رابط مشاركة مستقل',
+                                        hint: 'شارك وحدتك على واتساب وفيسبوك بدون ظهور إعلانات منافسين',
+                                        actionValue: 'ads',
+                                    },
+                                    {
+                                        id: 'matching',
+                                        icon: Sparkles,
+                                        label: 'المستأجرين المطابقين',
+                                        hint: 'شوف طلبات المستأجرين الجادين وابعتلهم دعوة معاينة',
+                                        actionValue: 'matching',
+                                    },
+                                ]}
+                            />
                             <div className="rounded-2xl border border-[#E5E7EB] bg-[#EEF2FA]/60 p-4 text-xs">
                                 <p className="font-extrabold text-[#19326A]">
                                     {advertiserRole === 'owner'

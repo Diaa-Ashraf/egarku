@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Component, Suspense, lazy, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
@@ -6,27 +6,128 @@ import { AppProvider } from './contexts/AppContext';
 import MainLayout from './layouts/MainLayout';
 import HomePage from './pages/front/HomePage';
 
-const MarketplacePage = lazy(() => import('./pages/front/MarketplacePage'));
-const SearchPage = lazy(() => import('./pages/front/SearchPage'));
-const StaticInfoPage = lazy(() => import('./pages/front/StaticInfoPage'));
-const AdDetailsPage = lazy(() => import('./pages/front/AdDetailsPage'));
-const PublicUnitSharePage = lazy(() => import('./pages/front/PublicUnitSharePage'));
-const VendorProfilePage = lazy(() => import('./pages/front/VendorProfilePage'));
-const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
-const RegisterPage = lazy(() => import('./pages/auth/RegisterPage'));
-const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
-const GoogleCallbackPage = lazy(() => import('./pages/auth/GoogleCallbackPage'));
-const RoomsPage = lazy(() => import('./pages/features/RoomsPage'));
-const SmartMatchingPage = lazy(() => import('./pages/features/SmartMatchingPage'));
-const CreditScorePage = lazy(() => import('./pages/features/CreditScorePage'));
-const OldRentHubPage = lazy(() => import('./pages/features/OldRentHubPage'));
-const HandoverInspectionsPage = lazy(() => import('./pages/features/HandoverInspectionsPage'));
-const HandoverReportViewPage = lazy(() => import('./pages/features/HandoverReportViewPage'));
-const B2bPortalPage = lazy(() => import('./pages/features/B2bPortalPage'));
-const ContractsPage = lazy(() => import('./pages/features/ContractsPage'));
-const Phase2WaitlistPage = lazy(() => import('./pages/features/Phase2WaitlistPage'));
-const ClientProfilePage = lazy(() => import('./pages/profile/ClientProfilePage'));
-const VendorDashboardPage = lazy(() => import('./pages/dashboard/VendorDashboardPage'));
+const CHUNK_RELOAD_KEY = 'ejarku_chunk_reload_at';
+
+function shouldAutoReloadOnChunkError() {
+    if (typeof window === 'undefined') {
+        return false;
+    }
+    try {
+        const last = Number(window.sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+        return !last || Date.now() - last > 15000;
+    } catch {
+        return false;
+    }
+}
+
+function triggerChunkReload() {
+    if (!shouldAutoReloadOnChunkError()) {
+        return false;
+    }
+    try {
+        window.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+    } catch {
+        // Ignore storage restriction errors
+    }
+    window.location.reload();
+    return true;
+}
+
+if (typeof window !== 'undefined') {
+    window.addEventListener('vite:preloadError', (event) => {
+        if (triggerChunkReload()) {
+            event.preventDefault();
+        }
+    });
+}
+
+function lazyWithRetry(importer) {
+    return lazy(() =>
+        importer().catch((err) => {
+            if (triggerChunkReload()) {
+                return new Promise(() => {});
+            }
+            throw err;
+        })
+    );
+}
+
+const MarketplacePage = lazyWithRetry(() => import('./pages/front/MarketplacePage'));
+const SearchPage = lazyWithRetry(() => import('./pages/front/SearchPage'));
+const StaticInfoPage = lazyWithRetry(() => import('./pages/front/StaticInfoPage'));
+const AdDetailsPage = lazyWithRetry(() => import('./pages/front/AdDetailsPage'));
+const PublicUnitSharePage = lazyWithRetry(() => import('./pages/front/PublicUnitSharePage'));
+const VendorProfilePage = lazyWithRetry(() => import('./pages/front/VendorProfilePage'));
+const LoginPage = lazyWithRetry(() => import('./pages/auth/LoginPage'));
+const RegisterPage = lazyWithRetry(() => import('./pages/auth/RegisterPage'));
+const ResetPasswordPage = lazyWithRetry(() => import('./pages/auth/ResetPasswordPage'));
+const GoogleCallbackPage = lazyWithRetry(() => import('./pages/auth/GoogleCallbackPage'));
+const RoomsPage = lazyWithRetry(() => import('./pages/features/RoomsPage'));
+const SmartMatchingPage = lazyWithRetry(() => import('./pages/features/SmartMatchingPage'));
+const CreditScorePage = lazyWithRetry(() => import('./pages/features/CreditScorePage'));
+const OldRentHubPage = lazyWithRetry(() => import('./pages/features/OldRentHubPage'));
+const HandoverInspectionsPage = lazyWithRetry(() => import('./pages/features/HandoverInspectionsPage'));
+const HandoverReportViewPage = lazyWithRetry(() => import('./pages/features/HandoverReportViewPage'));
+const B2bPortalPage = lazyWithRetry(() => import('./pages/features/B2bPortalPage'));
+const ContractsPage = lazyWithRetry(() => import('./pages/features/ContractsPage'));
+const Phase2WaitlistPage = lazyWithRetry(() => import('./pages/features/Phase2WaitlistPage'));
+const ClientProfilePage = lazyWithRetry(() => import('./pages/profile/ClientProfilePage'));
+const VendorDashboardPage = lazyWithRetry(() => import('./pages/dashboard/VendorDashboardPage'));
+
+class RouteErrorBoundary extends Component {
+    constructor(props) {
+        super(props);
+        this.state = { hasError: false };
+    }
+
+    static getDerivedStateFromError() {
+        return { hasError: true };
+    }
+
+    componentDidUpdate(prevProps) {
+        if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+            this.setState({ hasError: false });
+        }
+    }
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="mx-auto max-w-xl px-4 py-16 text-center">
+                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-xs">
+                        <p className="text-xs font-extrabold text-[#C9731C]">تم تحديث المنصة أو تعذر الاتصال</p>
+                        <h1 className="mt-2 text-xl font-black text-[#19326A]">تعذر تحميل الصفحة المطلوبة</h1>
+                        <p className="mt-2 text-xs font-semibold leading-relaxed text-zinc-600">
+                            حدث الصفحة لتحميل أحدث نسخة من المنصة ومتابعة التصفح بدون مشاكل.
+                        </p>
+                        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => window.location.reload()}
+                                className="min-h-11 rounded-xl bg-[#19326A] px-6 text-xs font-extrabold text-white transition hover:bg-[#122550]"
+                            >
+                                تحديث الصفحة
+                            </button>
+                            <a
+                                href="/"
+                                className="inline-flex min-h-11 items-center rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-6 text-xs font-bold text-[#19326A] transition hover:border-[#19326A]"
+                            >
+                                العودة للرئيسية
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        return this.props.children;
+    }
+}
+
+function RouteErrorBoundaryWithLocation({ children }) {
+    const { pathname } = useLocation();
+    return <RouteErrorBoundary resetKey={pathname}>{children}</RouteErrorBoundary>;
+}
 
 function ScrollToTop() {
     const { pathname, search } = useLocation();
@@ -87,8 +188,9 @@ function App() {
             <ScrollToTop />
             <AuthProvider>
                 <AppProvider>
-                    <Suspense fallback={<PageFallback />}>
-                        <Routes>
+                    <RouteErrorBoundaryWithLocation>
+                        <Suspense fallback={<PageFallback />}>
+                            <Routes>
                             <Route path="/ar" element={<StripLocalePrefix />} />
                             <Route path="/ar/*" element={<StripLocalePrefix />} />
                             <Route element={<MainLayout />}>
@@ -121,8 +223,9 @@ function App() {
                                 <Route path="/auth/callback" element={<GoogleCallbackPage />} />
                                 <Route path="*" element={<NotFoundFallback />} />
                             </Route>
-                        </Routes>
-                    </Suspense>
+                            </Routes>
+                        </Suspense>
+                    </RouteErrorBoundaryWithLocation>
                 </AppProvider>
             </AuthProvider>
         </BrowserRouter>
