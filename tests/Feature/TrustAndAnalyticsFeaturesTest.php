@@ -32,6 +32,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
@@ -1051,6 +1052,10 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
 
         $appId = (int) $applyResp->json('data.id');
 
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
+
         Sanctum::actingAs($vendorUser);
         $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")
             ->assertOk()
@@ -1222,6 +1227,10 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
 
         $appId = (int) $applyResp->json('data.id');
 
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
+
         Sanctum::actingAs($vendorUser);
         $acceptResp = $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")->assertOk();
         $this->assertSame($moveInDate, $acceptResp->json('data.contract.start_date'));
@@ -1258,5 +1267,109 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $this->getJson('/api/dashboard/rooms/applications')
             ->assertOk()
             ->assertJsonPath('data.0.ad.title', 'غرفة اختبار الدفع والتاريخ الدقيق');
+    }
+
+    public function test_qa8_phase1_room_acceptance_without_contract_and_legacy_furnished_sync(): void
+    {
+        $this->seed(FeatureFlagSeeder::class);
+
+        [$vendorUser, $clientUser, , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+        $vendorUser->update(['phone' => '01055551111']);
+        $clientUser->update(['phone' => '01066662222']);
+
+        // Confirm default Phase 1 state has electronic_contracts gated off (waitlist)
+        $this->assertDatabaseHas('feature_flags', [
+            'key' => 'electronic_contracts',
+            'status' => 'waitlist',
+        ]);
+
+        // 1) Legacy ad row with finishing_type=furnished and is_furnished=0 exposes is_furnished=true publicly
+        $legacyAdId = DB::table('ads')->insertGetId([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة قديمة مفروش بالكامل',
+            'share_slug' => 'legacy-furnished-qa8',
+            'description' => 'شقة مفروشة بالكامل لاختبار إظهار الصفة المتوافقة على صفحة التفاصيل.',
+            'price' => 11000,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'finishing_type' => 'furnished',
+            'is_furnished' => 0,
+            'availability_status' => 'available',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->getJson("/api/ads/{$legacyAdId}")
+            ->assertOk()
+            ->assertJsonPath('data.ad.is_furnished', true);
+
+        // 2) Phase 1 room acceptance opens direct contact without issuing RentalContract or ContractPayment
+        $roomAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة المرحلة الأولى للتواصل المباشر',
+            'description' => 'غرفة هادئة للمعاينة المباشرة قبل التعاقد بدون أي خطوات دفع.',
+            'price' => 3200,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'status' => 'active',
+        ]);
+
+        $roomListing = RoomListing::create([
+            'ad_id' => $roomAd->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'monthly_rent' => 3200,
+            'deposit_amount' => 1000,
+            'min_stay_months' => 1,
+            'gender_preference' => 'any',
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($clientUser);
+        $applyResp = $this->postJson("/api/rooms/{$roomListing->id}/apply", [
+            'move_in_date' => now()->addDays(2)->toDateString(),
+            'stay_months' => 3,
+            'occupation' => 'محاسب',
+            'smoker' => false,
+            'has_pets' => false,
+            'gender' => 'male',
+        ])->assertCreated();
+
+        $appId = (int) $applyResp->json('data.id');
+
+        // Before acceptance: host phone is hidden from applicant, and applicant phone is hidden from host
+        $myBefore = $this->getJson('/api/rooms/applications/my')->assertOk();
+        $this->assertNull($myBefore->json('data.0.room_listing.host.phone'));
+
+        Sanctum::actingAs($vendorUser);
+        $hostBefore = $this->getJson('/api/dashboard/rooms/applications')->assertOk();
+        $this->assertNull($hostBefore->json('data.0.applicant.phone'));
+
+        // Accept in Phase 1 -> accepted without contract/payments
+        $acceptResp = $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")
+            ->assertOk()
+            ->assertJsonPath('data.application.status', 'accepted');
+
+        $this->assertNull($acceptResp->json('data.contract'));
+        $this->assertSame(0, DB::table('rental_contracts')->count());
+        $this->assertSame(0, DB::table('contract_payments')->count());
+
+        // After acceptance: host sees applicant phone and tenant sees host phone
+        $hostAfter = $this->getJson('/api/dashboard/rooms/applications')->assertOk();
+        $this->assertSame('01066662222', $hostAfter->json('data.0.applicant.phone'));
+
+        Sanctum::actingAs($clientUser);
+        $myAfter = $this->getJson('/api/rooms/applications/my')->assertOk();
+        $this->assertSame('01055551111', $myAfter->json('data.0.room_listing.host.phone'));
     }
 }

@@ -307,11 +307,12 @@ export default function AiChatWidget() {
             <button
                 type="button"
                 aria-expanded={open}
+                aria-label="اسأل مساعد إيجاركو"
                 onClick={() => setOpen((v) => !v)}
-                className="flex min-h-[44px] items-center gap-2 rounded-full border border-[#E5E7EB] bg-[#18181B] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg transition hover:bg-[#27272A] sm:text-sm"
+                className="flex h-12 w-12 items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-[#18181B] p-0 text-xs font-extrabold text-white shadow-lg transition hover:bg-[#27272A] sm:h-auto sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
             >
-                <MessageSquareText className="h-4 w-4 text-[#E68A2E]" />
-                <span>اسأل مساعد إيجاركو</span>
+                <MessageSquareText className="h-5 w-5 text-[#E68A2E] sm:h-4 sm:w-4" />
+                <span className="hidden sm:inline">اسأل مساعد إيجاركو</span>
             </button>
         </div>
     );

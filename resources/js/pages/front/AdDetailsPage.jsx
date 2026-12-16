@@ -498,10 +498,16 @@ export default function AdDetailsPage() {
                                     <span>{ad.area_sqm} م²</span>
                                 </div>
                             )}
-                            {ad.is_furnished !== null && ad.is_furnished !== undefined && (
+                            {(ad.is_furnished !== null && ad.is_furnished !== undefined ||
+                                ['furnished', 'furnished_modern', 'furnished_classic'].includes(ad.finishing_type)) && (
                                 <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FC] p-3 text-xs font-bold">
                                     <Armchair className="h-4 w-4 text-[#E68A2E]" />
-                                    <span>{ad.is_furnished ? 'مفروش' : 'غير مفروش'}</span>
+                                    <span>
+                                        {Boolean(ad.is_furnished) ||
+                                        ['furnished', 'furnished_modern', 'furnished_classic'].includes(ad.finishing_type)
+                                            ? 'مفروش'
+                                            : 'غير مفروش'}
+                                    </span>
                                 </div>
                             )}
                             {ad.finishing_type && (

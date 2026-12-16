@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Services\CreditScoreService;
 use Database\Seeders\FeatureFlagSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -110,6 +111,10 @@ class RoomRentalAndContractsTest extends TestCase
     {
         ['host' => $host, 'applicant' => $applicant, 'ad' => $ad] = $this->seedRoomScenario();
 
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
+
         Sanctum::actingAs($host);
         $roomId = (int) $this->postJson('/api/rooms', [
             'ad_id' => $ad->id,
@@ -151,6 +156,10 @@ class RoomRentalAndContractsTest extends TestCase
     public function test_platinum_applicant_receives_fee_discount_and_deposit_installments_on_acceptance(): void
     {
         ['host' => $host, 'applicant' => $applicant, 'ad' => $ad] = $this->seedRoomScenario();
+
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
 
         // Simulate Phase 2 activation of 5% room platform fee
         FeatureFlag::where('key', 'room_rental')->firstOrFail()->update([
@@ -227,6 +236,10 @@ class RoomRentalAndContractsTest extends TestCase
     public function test_marking_contract_payment_paid_updates_status_and_credit_score(): void
     {
         ['host' => $host, 'applicant' => $applicant, 'ad' => $ad] = $this->seedRoomScenario();
+
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
 
         Sanctum::actingAs($host);
         $roomId = (int) $this->postJson('/api/rooms', [

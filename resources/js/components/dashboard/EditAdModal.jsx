@@ -294,7 +294,7 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
 
                     <div className="grid grid-cols-2 gap-2 text-xs font-bold text-zinc-700">
                         {[
-                            ['is_furnished', 'مفروش بالكامل'],
+                            ['is_furnished', 'الوحدة مفروشة'],
                             ['is_for_students', 'مناسب للطلبة'],
                             ['is_for_expats', 'مناسب للمغتربين'],
                             ['is_b2b_ready', 'جاهز للشركات B2B'],

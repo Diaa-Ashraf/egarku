@@ -376,7 +376,7 @@ export default function MainLayout() {
                 <Outlet />
             </main>
 
-            <footer className="mt-16 bg-[#122550] text-slate-300">
+            <footer className="mt-16 bg-[#122550] pb-20 text-slate-300 sm:pb-0">
                 <div className="grid w-full grid-cols-1 gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-4 lg:px-8 2xl:px-10">
                     <div>
                         <Link to="/" className="inline-flex items-center rounded-xl bg-white px-3 py-1.5 shadow-xs">

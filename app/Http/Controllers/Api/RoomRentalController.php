@@ -114,7 +114,11 @@ class RoomRentalController extends Controller
             $request->validated('host_notes')
         );
 
-        return $this->success($result, 'تم قبول الطلب وإصدار عقد الإيجار وجدول الدفعات.');
+        $message = ($result['contract'] ?? null) !== null
+            ? 'تم قبول الطلب وإصدار عقد الإيجار وجدول الدفعات.'
+            : 'تم قبول الطلب بنجاح ويمكنك الآن التواصل مع المستأجر لتحديد المعاينة.';
+
+        return $this->success($result, $message);
     }
 
     public function reject(RespondRoomApplicationRequest $request, int $id): JsonResponse

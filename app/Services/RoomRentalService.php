@@ -254,10 +254,12 @@ class RoomRentalService
 
     public function myApplications(int $userId, int $perPage = 15): LengthAwarePaginator
     {
-        return RoomApplication::query()
+        $paginator = RoomApplication::query()
             ->where('applicant_id', $userId)
             ->with([
-                'roomListing:id,ad_id,room_type,monthly_rent,deposit_amount',
+                'roomListing:id,ad_id,host_user_id,room_type,monthly_rent,deposit_amount',
+                'roomListing.host:id,name,phone',
+                'roomListing.host.vendorProfile:id,user_id,display_name,work_phone,whatsapp',
                 'ad' => static fn ($q) => $q->withTrashed()->select(['id', 'title', 'share_slug']),
                 'contract:id,contract_number,status',
                 'contract.payments:id,contract_id,amount,due_date,status,transaction_id',
@@ -265,6 +267,26 @@ class RoomRentalService
             ])
             ->orderByDesc('id')
             ->paginate($perPage);
+
+        $paginator->getCollection()->each(static function (RoomApplication $app): void {
+            $isApproved = in_array($app->status, [RoomApplicationStatus::Accepted, RoomApplicationStatus::Contracted], true);
+            if (! $isApproved && $app->roomListing) {
+                $listingClone = clone $app->roomListing;
+                if ($listingClone->host) {
+                    $hostClone = clone $listingClone->host;
+                    $hostClone->makeHidden(['phone']);
+                    if ($hostClone->vendorProfile) {
+                        $vpClone = clone $hostClone->vendorProfile;
+                        $vpClone->makeHidden(['work_phone', 'whatsapp']);
+                        $hostClone->setRelation('vendorProfile', $vpClone);
+                    }
+                    $listingClone->setRelation('host', $hostClone);
+                }
+                $app->setRelation('roomListing', $listingClone);
+            }
+        });
+
+        return $paginator;
     }
 
     public function hostApplications(int $hostUserId, ?int $roomListingId = null, int $perPage = 15): LengthAwarePaginator
@@ -274,7 +296,7 @@ class RoomRentalService
             ->with([
                 'roomListing:id,ad_id,room_type,monthly_rent',
                 'ad' => static fn ($q) => $q->withTrashed()->select(['id', 'title', 'share_slug']),
-                'applicant:id,name,avatar',
+                'applicant:id,name,avatar,phone',
                 'applicant.creditProfile:id,user_id,score,tier,on_time_payments_count,late_payments_count',
                 'contract:id,contract_number,status',
             ]);
@@ -283,7 +305,18 @@ class RoomRentalService
             $query->where('room_listing_id', $roomListingId);
         }
 
-        return $query->orderByDesc('compatibility_score')->orderByDesc('id')->paginate($perPage);
+        $paginator = $query->orderByDesc('compatibility_score')->orderByDesc('id')->paginate($perPage);
+
+        $paginator->getCollection()->each(static function (RoomApplication $app): void {
+            $isApproved = in_array($app->status, [RoomApplicationStatus::Accepted, RoomApplicationStatus::Contracted], true);
+            if (! $isApproved && $app->applicant) {
+                $applicantClone = clone $app->applicant;
+                $applicantClone->makeHidden(['phone']);
+                $app->setRelation('applicant', $applicantClone);
+            }
+        });
+
+        return $paginator;
     }
 
     public function acceptApplication(int $hostUserId, int $applicationId, ?string $hostNotes = null): array
@@ -298,6 +331,34 @@ class RoomRentalService
 
             if ($application->status !== RoomApplicationStatus::Pending) {
                 throw new UnprocessableEntityHttpException('لا يمكن قبول هذا الطلب في حالته الحالية.');
+            }
+
+            if (! $this->featureFlags->isEnabled('electronic_contracts')) {
+                $application->update([
+                    'status' => RoomApplicationStatus::Accepted->value,
+                    'host_notes' => $hostNotes,
+                    'responded_at' => now(),
+                ]);
+
+                UserNotification::create([
+                    'user_id' => $application->applicant_id,
+                    'type' => UserNotification::TYPE_ROOM_APPLICATION,
+                    'title' => 'تم قبول طلب استئجار الغرفة',
+                    'body' => 'وافق المضيف على طلبك! يمكنك الآن التواصل معه مباشرة لتحديد موعد المعاينة.',
+                    'data' => [
+                        'room_listing_id' => $listing->id,
+                        'application_id' => $application->id,
+                    ],
+                ]);
+
+                return [
+                    'application' => $application->fresh([
+                        'roomListing:id,ad_id,host_user_id,room_type,monthly_rent',
+                        'roomListing.host:id,name,phone',
+                        'roomListing.host.vendorProfile:id,user_id,display_name,work_phone,whatsapp',
+                    ]),
+                    'contract' => null,
+                ];
             }
 
             $creditProfile = $this->creditScoreService->getOrCreateProfile((int) $application->applicant_id);

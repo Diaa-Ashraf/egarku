@@ -72,6 +72,7 @@ const B2bPortalPage = lazyWithRetry(() => import('./pages/features/B2bPortalPage
 const ContractsPage = lazyWithRetry(() => import('./pages/features/ContractsPage'));
 const Phase2WaitlistPage = lazyWithRetry(() => import('./pages/features/Phase2WaitlistPage'));
 const ClientProfilePage = lazyWithRetry(() => import('./pages/profile/ClientProfilePage'));
+const NotificationsPage = lazyWithRetry(() => import('./pages/profile/NotificationsPage'));
 const VendorDashboardPage = lazyWithRetry(() => import('./pages/dashboard/VendorDashboardPage'));
 
 class RouteErrorBoundary extends Component {
@@ -215,6 +216,7 @@ function App() {
                                 <Route path="/privacy" element={<StaticInfoPage page="privacy" />} />
                                 <Route path="/faq" element={<StaticInfoPage page="faq" />} />
                                 <Route path="/profile" element={<ClientProfilePage />} />
+                                <Route path="/notifications" element={<NotificationsPage />} />
                                 <Route path="/saved" element={<ClientProfilePage defaultTab="saved" />} />
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />
                                 <Route path="/login" element={<LoginPage />} />

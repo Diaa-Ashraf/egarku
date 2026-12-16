@@ -121,7 +121,7 @@ const VERIFICATION_DOC_GUIDES = {
 
 export default function VendorDashboardPage() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const { paymobEnabled, fawryEnabled } = useAppConfig();
+    const { paymobEnabled, fawryEnabled, isFeatureLive } = useAppConfig();
     const { user, isVendor, advertiserRole, vendorMarketplace } = useAuth();
     const reduceMotion = useReducedMotion();
     const isCompanyOrDev = advertiserRole === 'company' || advertiserRole === 'developer';
@@ -571,8 +571,13 @@ export default function VendorDashboardPage() {
     const handleRoomDecision = async (appId, accept) => {
         try {
             if (accept) {
-                await featuresApi.acceptRoomApplication(appId);
-                setMsg('تم قبول طلب الغرفة وإصدار العقد تلقائياً.');
+                const res = await featuresApi.acceptRoomApplication(appId);
+                setMsg(
+                    res?.message ||
+                        (isFeatureLive('electronic_contracts')
+                            ? 'تم قبول طلب الغرفة وإصدار العقد تلقائياً.'
+                            : 'تم قبول الطلب بنجاح ويمكنك الآن التواصل مع المستأجر لتحديد المعاينة.')
+                );
             } else {
                 await featuresApi.rejectRoomApplication(appId);
                 setMsg('تم رفض الطلب.');
@@ -1440,6 +1445,16 @@ export default function VendorDashboardPage() {
                                                         <p className="text-xs text-zinc-500">
                                                             {app.ad?.title || `غرفة إعلان #${app.ad_id || app.id}`}
                                                         </p>
+                                                        {(app.status === 'accepted' || app.status === 'contracted') && app.applicant?.phone && (
+                                                            <a
+                                                                href={`tel:${app.applicant.phone}`}
+                                                                dir="ltr"
+                                                                className="mt-1.5 inline-flex items-center gap-1 rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-extrabold text-[#19326A] tabular-nums hover:underline"
+                                                            >
+                                                                <Phone className="h-3 w-3" />
+                                                                <span>{app.applicant.phone}</span>
+                                                            </a>
+                                                        )}
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         {applicantUserId && (
@@ -1454,7 +1469,7 @@ export default function VendorDashboardPage() {
                                                         {app.status === 'pending' ? (
                                                             <>
                                                                 <button type="button" onClick={() => handleRoomDecision(app.id, true)} className="inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-3.5 py-2 text-xs font-bold text-white">
-                                                                    قبول وإصدار عقد
+                                                                    {isFeatureLive('electronic_contracts') ? 'قبول وإصدار عقد' : 'قبول الطلب'}
                                                                 </button>
                                                                 <button type="button" onClick={() => handleRoomDecision(app.id, false)} className="inline-flex min-h-[40px] items-center rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white">
                                                                     رفض
@@ -1464,7 +1479,7 @@ export default function VendorDashboardPage() {
                                                             <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
                                                                 {{
                                                                     pending: 'قيد المراجعة',
-                                                                    accepted: 'مقبول',
+                                                                    accepted: 'مقبول — جاهز للمعاينة',
                                                                     rejected: 'مرفوض',
                                                                     withdrawn: 'ملغي من المتقدم',
                                                                     contracted: 'تم إصدار العقد',

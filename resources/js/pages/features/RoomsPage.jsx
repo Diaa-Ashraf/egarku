@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { BedDouble, Check, CheckCircle2, Copy, CreditCard, MapPin, ShieldCheck, Upload, Users, X } from 'lucide-react';
+import { BedDouble, Check, CheckCircle2, Copy, CreditCard, MapPin, MessageCircle, Phone, ShieldCheck, Upload, Users, X } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -16,7 +16,7 @@ const ROOM_TYPE_LABELS = {
 
 const APP_STATUS_LABELS = {
     pending: 'قيد المراجعة',
-    accepted: 'مقبول',
+    accepted: 'مقبول — جاهز للتواصل والمعاينة',
     rejected: 'مرفوض',
     withdrawn: 'ملغي من المتقدم',
     contracted: 'تم إصدار العقد',
@@ -63,7 +63,7 @@ function formatArabicMonths(value) {
 
 export default function RoomsPage() {
     const { user, isVendor } = useAuth();
-    const { features, paymobEnabled, fawryEnabled } = useAppConfig();
+    const { features, paymobEnabled, fawryEnabled, isFeatureLive } = useAppConfig();
     const reduceMotion = useReducedMotion();
     const isRoomRentalFree = Number(features?.room_rental?.config?.platform_fee_pct ?? 0) === 0;
     const [view, setView] = useState('browse');
@@ -406,6 +406,10 @@ export default function RoomsPage() {
                             ) : (
                                 myApps.map((app) => {
                                     const payments = Array.isArray(app.contract?.payments) ? app.contract.payments : [];
+                                    const host = app.room_listing?.host;
+                                    const hostPhone = host?.vendor_profile?.work_phone || host?.phone || '';
+                                    const hostWhatsapp = host?.vendor_profile?.whatsapp || hostPhone;
+                                    const isApproved = app.status === 'accepted' || app.status === 'contracted';
                                     return (
                                         <div key={app.id} className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
                                             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -421,7 +425,37 @@ export default function RoomsPage() {
                                                     {APP_STATUS_LABELS[app.status] || app.status}
                                                 </span>
                                             </div>
-                                            {payments.length > 0 && (
+                                            {isApproved && (hostPhone || hostWhatsapp) && (
+                                                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0F766E]/20 bg-[#F8F9FC] px-3.5 py-2.5 text-xs">
+                                                    <span className="font-bold text-[#19326A]">
+                                                        بيانات المضيف ({host?.vendor_profile?.display_name || host?.name || 'المضيف'}) لتحديد المعاينة:
+                                                    </span>
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        {hostPhone && (
+                                                            <a
+                                                                href={`tel:${hostPhone}`}
+                                                                dir="ltr"
+                                                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#19326A] px-3 py-1.5 font-bold text-white tabular-nums transition hover:bg-[#122550]"
+                                                            >
+                                                                <Phone className="h-3.5 w-3.5" />
+                                                                <span>{hostPhone}</span>
+                                                            </a>
+                                                        )}
+                                                        {hostWhatsapp && (
+                                                            <a
+                                                                href={`https://wa.me/${String(hostWhatsapp).replace(/[^\d]/g, '').replace(/^00/, '').replace(/^0/, '20')}`}
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0F766E] px-3 py-1.5 font-bold text-white transition hover:opacity-90"
+                                                            >
+                                                                <MessageCircle className="h-3.5 w-3.5" />
+                                                                <span>واتساب</span>
+                                                            </a>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            {isFeatureLive('electronic_contracts') && payments.length > 0 && (
                                                 <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
                                                     {payments.map((pmt) => {
                                                         const hasPendingProof = pmt.status !== 'paid' && pmt.transaction?.status === 'pending';

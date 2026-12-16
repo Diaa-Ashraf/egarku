@@ -425,17 +425,19 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                                         <span>الدخول لبوابة سكن الشركات</span>
                                         <ArrowLeft className="h-3.5 w-3.5" />
                                     </Link>
-                                    <Link
-                                        to="/contracts"
-                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
-                                    >
-                                        <span>عقودي</span>
-                                        {contractsCount > 0 && (
-                                            <span className="rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[11px] font-extrabold text-[#19326A] tabular-nums">
-                                                {contractsCount}
-                                            </span>
-                                        )}
-                                    </Link>
+                                    {isFeatureLive('electronic_contracts') && (
+                                        <Link
+                                            to="/contracts"
+                                            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
+                                        >
+                                            <span>عقودي</span>
+                                            {contractsCount > 0 && (
+                                                <span className="rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[11px] font-extrabold text-[#19326A] tabular-nums">
+                                                    {contractsCount}
+                                                </span>
+                                            )}
+                                        </Link>
+                                    )}
                                 </div>
                             </div>
                         </div>

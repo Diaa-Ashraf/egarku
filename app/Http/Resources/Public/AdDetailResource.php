@@ -23,6 +23,12 @@ class AdDetailResource extends JsonResource
         $vendor = $ad->relationLoaded('vendorProfile') && $ad->vendorProfile
             ? (new VendorProfileResource($ad->vendorProfile, includeWorkContact: false))->toArray($request)
             : null;
+        $finishingValue = $ad->finishing_type instanceof BackedEnum
+            ? $ad->finishing_type->value
+            : $ad->finishing_type;
+        $isFurnished = in_array($finishingValue, ['furnished', 'furnished_modern', 'furnished_classic'], true)
+            ? true
+            : ($ad->is_furnished !== null ? (bool) $ad->is_furnished : null);
 
         return [
             'id' => $ad->id,
@@ -55,10 +61,8 @@ class AdDetailResource extends JsonResource
             'bedrooms_count' => $ad->bedrooms_count,
             'bathrooms_count' => $ad->bathrooms_count,
             'area_sqm' => $ad->area_sqm,
-            'finishing_type' => $ad->finishing_type instanceof BackedEnum
-                ? $ad->finishing_type->value
-                : $ad->finishing_type,
-            'is_furnished' => $ad->is_furnished !== null ? (bool) $ad->is_furnished : null,
+            'finishing_type' => $finishingValue,
+            'is_furnished' => $isFurnished,
             'available_from' => $ad->available_from,
             'min_rental_months' => $ad->min_rental_months,
             'pets_allowed' => (bool) $ad->pets_allowed,
