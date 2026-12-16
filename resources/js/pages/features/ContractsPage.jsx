@@ -1,6 +1,10 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, FileSignature, Star } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { CheckCircle2, FileSignature, Star, X } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
+import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 
 const CONTRACT_STATUS_LABELS = {
@@ -36,15 +40,21 @@ function formatCalendarDate(value) {
 
 export default function ContractsPage() {
     const { user } = useAuth();
+    const { isFeatureLive } = useAppConfig();
+    const contractsLive = isFeatureLive('electronic_contracts');
+    const reduceMotion = useReducedMotion();
     const [contracts, setContracts] = useState([]);
     const [loading, setLoading] = useState(true);
     const [reviewModal, setReviewModal] = useState(null);
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState('');
     const [msg, setMsg] = useState('');
+    const [pendingCompleteContract, setPendingCompleteContract] = useState(null);
+    const [completing, setCompleting] = useState(false);
+    const completeDialogRef = useRef(null);
 
-    const loadContracts = () => {
-        if (!user) {
+    const loadContracts = useCallback(() => {
+        if (!user || !contractsLive) {
             setLoading(false);
             return;
         }
@@ -54,11 +64,23 @@ export default function ContractsPage() {
             .then((res) => setContracts(res?.data || []))
             .catch(() => setContracts([]))
             .finally(() => setLoading(false));
-    };
+    }, [user, contractsLive]);
 
     useEffect(() => {
         loadContracts();
-    }, [user]);
+    }, [loadContracts]);
+
+    useEffect(() => {
+        if (!pendingCompleteContract) return undefined;
+        completeDialogRef.current?.focus();
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !completing) {
+                setPendingCompleteContract(null);
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [pendingCompleteContract, completing]);
 
     const handleSign = async (id) => {
         try {
@@ -70,13 +92,19 @@ export default function ContractsPage() {
         }
     };
 
-    const handleComplete = async (id) => {
+    const confirmComplete = async () => {
+        if (!pendingCompleteContract || completing) return;
+        setCompleting(true);
         try {
-            await featuresApi.completeContract(id);
+            await featuresApi.completeContract(pendingCompleteContract.id);
             setMsg('تم إتمام العقد بنجاح وتحديث سجل النقاط.');
+            setPendingCompleteContract(null);
             loadContracts();
         } catch (err) {
             setMsg(err?.response?.data?.message || 'تعذر إتمام العقد.');
+            setPendingCompleteContract(null);
+        } finally {
+            setCompleting(false);
         }
     };
 
@@ -92,6 +120,38 @@ export default function ContractsPage() {
             setMsg(err?.response?.data?.message || 'تعذر إرسال التقييم.');
         }
     };
+
+    if (!contractsLive) {
+        return (
+            <div className="mx-auto max-w-2xl px-4 py-16 text-center">
+                <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-xs sm:p-10">
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EEF2FA] text-[#E68A2E]">
+                        <FileSignature className="h-7 w-7" />
+                    </div>
+                    <h1 className="mt-4 text-xl font-extrabold text-[#19326A]">
+                        العقود الإلكترونية قادمة في المرحلة الثانية
+                    </h1>
+                    <p className="mt-2 text-xs font-semibold leading-relaxed text-zinc-600 sm:text-sm">
+                        في المرحلة الحالية يتم التواصل والاتفاق مباشرة بين المعلن والمستأجر بعد قبول الطلب أو الاستفسار بدون أي عقود إلزامية عبر المنصة.
+                    </p>
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                        <Link
+                            to="/coming-soon"
+                            className="inline-flex min-h-[40px] items-center rounded-xl bg-[#19326A] px-5 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
+                        >
+                            الاطلاع على المرحلة الثانية
+                        </Link>
+                        <Link
+                            to="/rooms"
+                            className="inline-flex min-h-[40px] items-center rounded-xl border border-[#E5E7EB] px-5 py-2.5 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
+                        >
+                            العودة لسوق الغرف
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     if (!user) {
         return <div className="mx-auto max-w-4xl px-4 py-16 text-center font-bold">سجل الدخول لعرض عقودك.</div>;
@@ -153,7 +213,7 @@ export default function ContractsPage() {
                                     {c.status === 'active' && (
                                         <button
                                             type="button"
-                                            onClick={() => handleComplete(c.id)}
+                                            onClick={() => setPendingCompleteContract(c)}
                                             className="rounded-xl border border-[#19326A] px-3.5 py-1.5 text-xs font-bold text-[#19326A]"
                                         >
                                             إتمام العقد
@@ -222,6 +282,83 @@ export default function ContractsPage() {
                     </form>
                 </div>
             )}
+            {typeof document !== 'undefined' &&
+                createPortal(
+                    <AnimatePresence>
+                        {pendingCompleteContract && (
+                            <motion.div
+                                initial={reduceMotion ? false : { opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={reduceMotion ? undefined : { opacity: 0 }}
+                                transition={reduceMotion ? { duration: 0 } : { duration: 0.16 }}
+                                onClick={() => !completing && setPendingCompleteContract(null)}
+                                className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+                            >
+                                <motion.div
+                                    ref={completeDialogRef}
+                                    tabIndex={-1}
+                                    role="alertdialog"
+                                    aria-modal="true"
+                                    aria-labelledby="complete-contract-modal-title"
+                                    aria-describedby="complete-contract-modal-desc"
+                                    onClick={(e) => e.stopPropagation()}
+                                    initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
+                                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                                    exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 6 }}
+                                    transition={reduceMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                    className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl outline-none"
+                                >
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF2FA] text-[#19326A]">
+                                                <FileSignature className="h-5 w-5" />
+                                            </div>
+                                            <div>
+                                                <h3 id="complete-contract-modal-title" className="text-base font-extrabold text-[#18181B]">
+                                                    تأكيد إتمام العقد
+                                                </h3>
+                                                <p id="complete-contract-modal-desc" className="text-xs text-zinc-500">
+                                                    سيتم إغلاق العقد كمكتمل وتحديث سجل النقاط للطرفين.
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={completing}
+                                            aria-label="إغلاق"
+                                            onClick={() => setPendingCompleteContract(null)}
+                                            className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </button>
+                                    </div>
+                                    <p className="mt-4 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs font-bold text-[#19326A] tabular-nums">
+                                        {pendingCompleteContract.contract_number} — {pendingCompleteContract.ad?.title || 'عقد إيجار'}
+                                    </p>
+                                    <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                        <button
+                                            type="button"
+                                            disabled={completing}
+                                            onClick={() => setPendingCompleteContract(null)}
+                                            className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                        >
+                                            إلغاء
+                                        </button>
+                                        <button
+                                            type="button"
+                                            disabled={completing}
+                                            onClick={confirmComplete}
+                                            className="min-h-[42px] rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                        >
+                                            {completing ? 'جاري الإتمام...' : 'تأكيد إتمام العقد'}
+                                        </button>
+                                    </div>
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>,
+                    document.body
+                )}
         </div>
     );
 }
