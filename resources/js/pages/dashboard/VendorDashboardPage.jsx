@@ -1,4 +1,5 @@
-import React, { Component, useEffect, useState } from 'react';
+import React, { Component, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -190,6 +191,28 @@ export default function VendorDashboardPage() {
     const [invitePreferredAt, setInvitePreferredAt] = useState('');
     const [inviteCustomMessage, setInviteCustomMessage] = useState('');
     const [inviteModalError, setInviteModalError] = useState('');
+    const deleteDialogRef = useRef(null);
+    const inviteDialogRef = useRef(null);
+
+    useEffect(() => {
+        if (!pendingDeleteAd) return undefined;
+        deleteDialogRef.current?.focus();
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !deletingAdId) setPendingDeleteAd(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [pendingDeleteAd, deletingAdId]);
+
+    useEffect(() => {
+        if (!inviteModalTarget) return undefined;
+        inviteDialogRef.current?.focus();
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape' && !invitingProfileId) setInviteModalTarget(null);
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [inviteModalTarget, invitingProfileId]);
 
     const defaultVerifyType = isCompanyOrDev
         ? 'commercial_register'
@@ -698,26 +721,54 @@ export default function VendorDashboardPage() {
                         </div>
                     </div>
 
-                    <nav aria-label="أقسام لوحة المعلن" className="mt-3 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => selectTab(item.id)}
-                                    className={`inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
-                                        tab === item.id
-                                            ? 'bg-[#19326A] text-white'
-                                            : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
-                                    }`}
-                                >
-                                    <Icon className="h-4 w-4 shrink-0" />
-                                    <span>{item.label}</span>
-                                </button>
-                            );
-                        })}
-                    </nav>
+                    <div className="mt-3 space-y-2.5 lg:hidden">
+                        <label htmlFor="vendor-mobile-tab-select" className="sr-only">
+                            اختر قسم لوحة المعلن
+                        </label>
+                        <select
+                            id="vendor-mobile-tab-select"
+                            aria-label="اختر قسم لوحة المعلن"
+                            value={tab}
+                            onChange={(e) => selectTab(e.target.value)}
+                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-extrabold text-[#19326A] outline-none focus:border-[#19326A]"
+                        >
+                            {navGroups.map((grp) => {
+                                const groupItems = navItems.filter((item) => item.group === grp.key);
+                                if (groupItems.length === 0) return null;
+                                return (
+                                    <optgroup key={grp.key} label={grp.title}>
+                                        {groupItems.map((item) => (
+                                            <option key={item.id} value={item.id}>
+                                                {item.label}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                );
+                            })}
+                        </select>
+                        <nav aria-label="اختصارات لوحة المعلن" className="flex flex-wrap gap-1.5">
+                            {navItems
+                                .filter((item) => ['overview', 'create', 'ads', 'crm'].includes(item.id))
+                                .map((item) => {
+                                    const Icon = item.icon;
+                                    return (
+                                        <button
+                                            key={item.id}
+                                            type="button"
+                                            onClick={() => selectTab(item.id)}
+                                            className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                                                tab === item.id
+                                                    ? 'bg-[#19326A] text-white'
+                                                    : 'border border-[#E5E7EB] bg-[#F8F9FC] text-zinc-700'
+                                            }`}
+                                        >
+                                            <Icon className="h-3.5 w-3.5 shrink-0" />
+                                            <span>{item.id === 'ads' ? 'إعلاناتي' : item.id === 'crm' ? 'العملاء' : item.label}</span>
+                                        </button>
+                                    );
+                                })}
+                        </nav>
+                    </div>
 
                     <nav aria-label="قائمة لوحة المعلن" className="hidden space-y-4 lg:block">
                         {navGroups.map((grp) => {
@@ -1409,7 +1460,14 @@ export default function VendorDashboardPage() {
                                                             </>
                                                         ) : (
                                                             <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
-                                                                {{ pending: 'قيد المراجعة', accepted: 'مقبول', rejected: 'مرفوض', cancelled: 'ملغي' }[app.status] || app.status}
+                                                                {{
+                                                                    pending: 'قيد المراجعة',
+                                                                    accepted: 'مقبول',
+                                                                    rejected: 'مرفوض',
+                                                                    withdrawn: 'ملغي من المتقدم',
+                                                                    contracted: 'تم إصدار العقد',
+                                                                    cancelled: 'ملغي',
+                                                                }[app.status] || app.status}
                                                             </span>
                                                         )}
                                                     </div>
@@ -2178,172 +2236,185 @@ export default function VendorDashboardPage() {
                 )}
             </AnimatePresence>
 
-            <AnimatePresence>
-                {pendingDeleteAd && (
-                    <motion.div
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={reduceMotion ? undefined : { opacity: 0 }}
-                        onClick={() => !deletingAdId && setPendingDeleteAd(null)}
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
-                    >
-                        <motion.div
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="delete-ad-modal-title"
-                            onClick={(e) => e.stopPropagation()}
-                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl"
-                        >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex items-center gap-2.5">
-                                    <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-                                        <Trash2 className="h-5 w-5" />
-                                    </div>
-                                    <div>
-                                        <h3 id="delete-ad-modal-title" className="text-base font-extrabold text-[#18181B]">
-                                            تأكيد حذف الإعلان
-                                        </h3>
-                                        <p className="text-xs text-zinc-500">لا يمكن التراجع عن هذا الإجراء بعد التنفيذ.</p>
-                                    </div>
-                                </div>
-                                <button
-                                    type="button"
-                                    disabled={Boolean(deletingAdId)}
-                                    aria-label="إغلاق"
-                                    onClick={() => setPendingDeleteAd(null)}
-                                    className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+            {typeof document !== 'undefined' &&
+                createPortal(
+                    <>
+                        <AnimatePresence>
+                            {pendingDeleteAd && (
+                                <motion.div
+                                    initial={reduceMotion ? false : { opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={reduceMotion ? undefined : { opacity: 0 }}
+                                    onClick={() => !deletingAdId && setPendingDeleteAd(null)}
+                                    className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
                                 >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-                            <p className="mt-4 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs font-bold text-[#19326A]">
-                                {pendingDeleteAd.title}
-                            </p>
-                            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                                <button
-                                    type="button"
-                                    disabled={Boolean(deletingAdId)}
-                                    onClick={() => setPendingDeleteAd(null)}
-                                    className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
-                                >
-                                    إلغاء
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={Boolean(deletingAdId)}
-                                    onClick={confirmDeleteAd}
-                                    className="min-h-[42px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
-                                >
-                                    {deletingAdId ? 'جاري الحذف...' : 'تأكيد الحذف'}
-                                </button>
-                            </div>
-                        </motion.div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-
-            <AnimatePresence>
-                {inviteModalTarget && (
-                    <motion.div
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={reduceMotion ? undefined : { opacity: 0 }}
-                        onClick={() => !invitingProfileId && setInviteModalTarget(null)}
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
-                    >
-                        <motion.form
-                            role="dialog"
-                            aria-modal="true"
-                            aria-labelledby="invite-tenant-modal-title"
-                            onSubmit={handleInviteTenant}
-                            onClick={(e) => e.stopPropagation()}
-                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                            className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl"
-                        >
-                            <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3.5">
-                                <div className="min-w-0">
-                                    <p className="text-xs font-bold text-[#E68A2E]">دعوة معاينة مباشرة</p>
-                                    <h3 id="invite-tenant-modal-title" className="mt-0.5 text-base font-extrabold text-[#19326A]">
-                                        دعوة {inviteModalTarget.tenantName}
-                                    </h3>
-                                    {inviteModalTarget.requestTitle && (
-                                        <p className="mt-0.5 truncate text-xs text-zinc-500">
-                                            الطلب: {inviteModalTarget.requestTitle}
+                                    <motion.div
+                                        ref={deleteDialogRef}
+                                        tabIndex={-1}
+                                        role="alertdialog"
+                                        aria-modal="true"
+                                        aria-labelledby="delete-ad-modal-title"
+                                        aria-describedby="delete-ad-modal-desc"
+                                        onClick={(e) => e.stopPropagation()}
+                                        initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+                                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                                        exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+                                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                        className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl outline-none"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex items-center gap-2.5">
+                                                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                                                    <Trash2 className="h-5 w-5" />
+                                                </div>
+                                                <div>
+                                                    <h3 id="delete-ad-modal-title" className="text-base font-extrabold text-[#18181B]">
+                                                        تأكيد حذف الإعلان
+                                                    </h3>
+                                                    <p id="delete-ad-modal-desc" className="text-xs text-zinc-500">
+                                                        لا يمكن التراجع عن هذا الإجراء بعد التنفيذ.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(deletingAdId)}
+                                                aria-label="إغلاق"
+                                                onClick={() => setPendingDeleteAd(null)}
+                                                className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                        <p className="mt-4 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs font-bold text-[#19326A]">
+                                            {pendingDeleteAd.title}
                                         </p>
-                                    )}
-                                </div>
-                                <button
-                                    type="button"
-                                    disabled={Boolean(invitingProfileId)}
-                                    aria-label="إغلاق"
-                                    onClick={() => setInviteModalTarget(null)}
-                                    className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            </div>
-
-                            {inviteModalError && (
-                                <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                                    {inviteModalError}
-                                </div>
+                                        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(deletingAdId)}
+                                                onClick={() => setPendingDeleteAd(null)}
+                                                className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                            >
+                                                إلغاء
+                                            </button>
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(deletingAdId)}
+                                                onClick={confirmDeleteAd}
+                                                className="min-h-[42px] rounded-xl bg-rose-600 px-5 text-xs font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                                            >
+                                                {deletingAdId ? 'جاري الحذف...' : 'تأكيد الحذف'}
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                </motion.div>
                             )}
+                        </AnimatePresence>
 
-                            <div className="mt-4">
-                                <label htmlFor="invite-preferred-at" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
-                                    موعد مقترح للمعاينة (اختياري)
-                                </label>
-                                <input
-                                    id="invite-preferred-at"
-                                    type="datetime-local"
-                                    value={invitePreferredAt}
-                                    onChange={(e) => setInvitePreferredAt(e.target.value)}
-                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
-                                />
-                            </div>
-
-                            <div className="mt-3">
-                                <label htmlFor="invite-message" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
-                                    رسالة للمستأجر (اختياري)
-                                </label>
-                                <textarea
-                                    id="invite-message"
-                                    rows={3}
-                                    value={inviteCustomMessage}
-                                    onChange={(e) => setInviteCustomMessage(e.target.value)}
-                                    placeholder="اكتب تفاصيل العنوان أو الموعد المتاح للمعاينة..."
-                                    className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs outline-none focus:border-[#19326A]"
-                                />
-                            </div>
-
-                            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                                <button
-                                    type="button"
-                                    disabled={Boolean(invitingProfileId)}
-                                    onClick={() => setInviteModalTarget(null)}
-                                    className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                        <AnimatePresence>
+                            {inviteModalTarget && (
+                                <motion.div
+                                    initial={reduceMotion ? false : { opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={reduceMotion ? undefined : { opacity: 0 }}
+                                    onClick={() => !invitingProfileId && setInviteModalTarget(null)}
+                                    className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
                                 >
-                                    إلغاء
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={Boolean(invitingProfileId)}
-                                    className="min-h-[42px] rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
-                                >
-                                    {invitingProfileId ? 'جاري إرسال الدعوة...' : 'إرسال دعوة المعاينة'}
-                                </button>
-                            </div>
-                        </motion.form>
-                    </motion.div>
+                                    <motion.form
+                                        ref={inviteDialogRef}
+                                        tabIndex={-1}
+                                        role="dialog"
+                                        aria-modal="true"
+                                        aria-labelledby="invite-tenant-modal-title"
+                                        onSubmit={handleInviteTenant}
+                                        onClick={(e) => e.stopPropagation()}
+                                        initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 10 }}
+                                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                                        exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
+                                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                        className="w-full max-w-md rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl outline-none"
+                                    >
+                                        <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-3.5">
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-[#E68A2E]">دعوة معاينة مباشرة</p>
+                                                <h3 id="invite-tenant-modal-title" className="mt-0.5 text-base font-extrabold text-[#19326A]">
+                                                    دعوة {inviteModalTarget.tenantName}
+                                                </h3>
+                                                {inviteModalTarget.requestTitle && (
+                                                    <p className="mt-0.5 truncate text-xs text-zinc-500">
+                                                        الطلب: {inviteModalTarget.requestTitle}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(invitingProfileId)}
+                                                aria-label="إغلاق"
+                                                onClick={() => setInviteModalTarget(null)}
+                                                className="rounded-xl p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                            >
+                                                <X className="h-4 w-4" />
+                                            </button>
+                                        </div>
+
+                                        {inviteModalError && (
+                                            <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                                                {inviteModalError}
+                                            </div>
+                                        )}
+
+                                        <div className="mt-4">
+                                            <label htmlFor="invite-preferred-at" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
+                                                موعد مقترح للمعاينة (اختياري)
+                                            </label>
+                                            <input
+                                                id="invite-preferred-at"
+                                                type="datetime-local"
+                                                value={invitePreferredAt}
+                                                onChange={(e) => setInvitePreferredAt(e.target.value)}
+                                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
+                                            />
+                                        </div>
+
+                                        <div className="mt-3">
+                                            <label htmlFor="invite-message" className="mb-1.5 block text-xs font-extrabold text-[#18181B]">
+                                                رسالة للمستأجر (اختياري)
+                                            </label>
+                                            <textarea
+                                                id="invite-message"
+                                                rows={3}
+                                                value={inviteCustomMessage}
+                                                onChange={(e) => setInviteCustomMessage(e.target.value)}
+                                                placeholder="اكتب تفاصيل العنوان أو الموعد المتاح للمعاينة..."
+                                                className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs outline-none focus:border-[#19326A]"
+                                            />
+                                        </div>
+
+                                        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                                            <button
+                                                type="button"
+                                                disabled={Boolean(invitingProfileId)}
+                                                onClick={() => setInviteModalTarget(null)}
+                                                className="min-h-[42px] rounded-xl border border-[#E5E7EB] px-4 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+                                            >
+                                                إلغاء
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={Boolean(invitingProfileId)}
+                                                className="min-h-[42px] rounded-xl bg-[#19326A] px-5 text-xs font-bold text-white transition hover:bg-[#122550] disabled:opacity-60"
+                                            >
+                                                {invitingProfileId ? 'جاري إرسال الدعوة...' : 'إرسال دعوة المعاينة'}
+                                            </button>
+                                        </div>
+                                    </motion.form>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </>,
+                    document.body
                 )}
-            </AnimatePresence>
         </div>
     );
 }

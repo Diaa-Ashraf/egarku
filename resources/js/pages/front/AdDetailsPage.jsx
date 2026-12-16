@@ -35,6 +35,7 @@ const FINISHING_LABELS = {
     lux: 'لوكس',
     semi_finished: 'نصف تشطيب',
     core_shell: 'على الطوب الأحمر',
+    furnished: 'مفروش بالكامل',
     furnished_modern: 'مفروش مودرن',
     furnished_classic: 'مفروش كلاسيك',
 };

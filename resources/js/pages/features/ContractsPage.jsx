@@ -3,6 +3,14 @@ import { CheckCircle2, FileSignature, Star } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAuth } from '../../contexts/AuthContext';
 
+const CONTRACT_STATUS_LABELS = {
+    draft: 'مسودة',
+    pending_signatures: 'بانتظار التوقيع',
+    active: 'نشط',
+    completed: 'مكتمل',
+    terminated: 'منتهي',
+};
+
 export default function ContractsPage() {
     const { user } = useAuth();
     const [contracts, setContracts] = useState([]);
@@ -107,7 +115,7 @@ export default function ContractsPage() {
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="rounded-xl bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
-                                        {c.status}
+                                        {CONTRACT_STATUS_LABELS[c.status] || c.status}
                                     </span>
                                     {c.status === 'pending_signatures' && (
                                         <button
@@ -146,8 +154,16 @@ export default function ContractsPage() {
 
             {reviewModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <form onSubmit={handleReviewSubmit} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-extrabold">تقييم العقد {reviewModal.contract_number}</h3>
+                    <form
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="contract-review-modal-title"
+                        onSubmit={handleReviewSubmit}
+                        className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+                    >
+                        <h3 id="contract-review-modal-title" className="text-lg font-extrabold">
+                            تقييم العقد {reviewModal.contract_number}
+                        </h3>
                         <p className="text-xs text-zinc-500">ينشر التقييمان معاً بعد تقييم الطرفين أو تلقائياً بعد 14 يوماً.</p>
                         <div className="flex gap-2">
                             {[1, 2, 3, 4, 5].map((n) => (

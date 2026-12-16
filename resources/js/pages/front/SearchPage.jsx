@@ -386,6 +386,7 @@ export default function SearchPage() {
                         <option value="lux">لوكس</option>
                         <option value="semi_finished">نصف تشطيب</option>
                         <option value="core_shell">على الطوب الأحمر</option>
+                        <option value="furnished">مفروش بالكامل</option>
                         <option value="furnished_modern">مفروش مودرن</option>
                         <option value="furnished_classic">مفروش كلاسيك</option>
                     </select>

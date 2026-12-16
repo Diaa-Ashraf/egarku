@@ -18,8 +18,22 @@ const APP_STATUS_LABELS = {
     pending: 'قيد المراجعة',
     accepted: 'مقبول',
     rejected: 'مرفوض',
+    withdrawn: 'ملغي من المتقدم',
+    contracted: 'تم إصدار العقد',
     cancelled: 'ملغي',
 };
+
+function formatCairoDate(value) {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+    return new Intl.DateTimeFormat('ar-EG', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        timeZone: 'Africa/Cairo',
+    }).format(date);
+}
 
 export default function RoomsPage() {
     const { user, isVendor } = useAuth();
@@ -84,6 +98,17 @@ export default function RoomsPage() {
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [selectedRoom]);
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+
+    const openApplyModal = (room) => {
+        setApplyForm((prev) => ({
+            ...prev,
+            move_in_date: prev.move_in_date && prev.move_in_date >= todayIso ? prev.move_in_date : todayIso,
+            stay_months: Math.max(1, Number(room?.min_stay_months || 1)),
+        }));
+        setSelectedRoom(room);
+    };
 
     const handleApply = async (e) => {
         e.preventDefault();
@@ -256,7 +281,7 @@ export default function RoomsPage() {
                                         </div>
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedRoom(room)}
+                                            onClick={() => openApplyModal(room)}
                                             className="mt-5 h-10 rounded-xl bg-[#19326A] text-sm font-bold text-white transition hover:bg-[#122550]"
                                         >
                                             تقديم طلب سكن
@@ -286,7 +311,7 @@ export default function RoomsPage() {
                                                         {app.room_listing?.ad?.title || app.ad?.title || `طلب غرفة #${app.id}`}
                                                     </h3>
                                                     <p className="mt-1 text-xs text-zinc-500 tabular-nums">
-                                                        تاريخ الدخول: {String(app.move_in_date || '').slice(0, 10)} • المدة: {app.stay_months} أشهر • التوافق: {app.compatibility_score ?? 100}%
+                                                        تاريخ الدخول: {formatCairoDate(app.move_in_date)} • المدة: {app.stay_months} أشهر • التوافق: {app.compatibility_score ?? 100}%
                                                     </p>
                                                 </div>
                                                 <span className="rounded-full bg-[#EEF2FA] px-3 py-1 text-xs font-bold text-[#19326A]">
@@ -298,7 +323,8 @@ export default function RoomsPage() {
                                                     {payments.map((pmt) => (
                                                         <div key={pmt.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] px-3 py-2 text-xs">
                                                             <span className="font-bold tabular-nums">
-                                                                دفعة: {pmt.amount} ج.م ({pmt.due_date || ''})
+                                                                دفعة: {Number(pmt.amount || 0).toLocaleString('ar-EG')} ج.م
+                                                                {pmt.due_date ? ` (استحقاق: ${formatCairoDate(pmt.due_date)})` : ''}
                                                             </span>
                                                             {pmt.status === 'paid' ? (
                                                                 <span className="font-bold text-emerald-700">مدفوعة</span>
@@ -347,32 +373,48 @@ export default function RoomsPage() {
                             className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
                         >
                             <h3 className="text-lg font-extrabold text-[#18181B]">طلب استئجار غرفة</h3>
-                            <input
-                                type="date"
-                                required
-                                aria-label="تاريخ الانتقال"
-                                value={applyForm.move_in_date}
-                                onChange={(e) => setApplyForm({ ...applyForm, move_in_date: e.target.value })}
-                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                            />
-                            <input
-                                type="number"
-                                min={1}
-                                required
-                                aria-label="مدة الإقامة بالأشهر"
-                                placeholder="مدة الإقامة بالأشهر"
-                                value={applyForm.stay_months}
-                                onChange={(e) => setApplyForm({ ...applyForm, stay_months: Number(e.target.value) })}
-                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                            />
-                            <input
-                                type="text"
-                                aria-label="المهنة أو الدراسة"
-                                placeholder="المهنة / الدراسة"
-                                value={applyForm.occupation}
-                                onChange={(e) => setApplyForm({ ...applyForm, occupation: e.target.value })}
-                                className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                            />
+                            <div>
+                                <label htmlFor="room-apply-move-in" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                    تاريخ الدخول المتوقع
+                                </label>
+                                <input
+                                    id="room-apply-move-in"
+                                    type="date"
+                                    required
+                                    min={todayIso}
+                                    value={applyForm.move_in_date}
+                                    onChange={(e) => setApplyForm({ ...applyForm, move_in_date: e.target.value })}
+                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="room-apply-stay-months" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                    مدة الإقامة (بالأشهر) — الحد الأدنى {Math.max(1, Number(selectedRoom.min_stay_months || 1))} شهر
+                                </label>
+                                <input
+                                    id="room-apply-stay-months"
+                                    type="number"
+                                    min={Math.max(1, Number(selectedRoom.min_stay_months || 1))}
+                                    required
+                                    placeholder="مدة الإقامة بالأشهر"
+                                    value={applyForm.stay_months}
+                                    onChange={(e) => setApplyForm({ ...applyForm, stay_months: Number(e.target.value) })}
+                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="room-apply-occupation" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                    المهنة أو الدراسة
+                                </label>
+                                <input
+                                    id="room-apply-occupation"
+                                    type="text"
+                                    placeholder="مثال: مهندس / طالب جامعي"
+                                    value={applyForm.occupation}
+                                    onChange={(e) => setApplyForm({ ...applyForm, occupation: e.target.value })}
+                                    className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
                             <div className="flex gap-4 text-xs font-bold">
                                 <label className="flex items-center gap-1.5">
                                     <input
@@ -391,14 +433,19 @@ export default function RoomsPage() {
                                     لدي حيوان أليف
                                 </label>
                             </div>
-                            <textarea
-                                rows={2}
-                                aria-label="رسالة للمضيف"
-                                placeholder="رسالة قصيرة للمضيف..."
-                                value={applyForm.message}
-                                onChange={(e) => setApplyForm({ ...applyForm, message: e.target.value })}
-                                className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
-                            />
+                            <div>
+                                <label htmlFor="room-apply-message" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                    رسالة قصيرة للمضيف (اختياري)
+                                </label>
+                                <textarea
+                                    id="room-apply-message"
+                                    rows={2}
+                                    placeholder="عرّف المضيف بنفسك أو بموعد المعاينة المناسب..."
+                                    value={applyForm.message}
+                                    onChange={(e) => setApplyForm({ ...applyForm, message: e.target.value })}
+                                    className="w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm outline-none focus:border-[#19326A]"
+                                />
+                            </div>
                             <div className="flex gap-2 pt-2">
                                 <button
                                     type="submit"

@@ -57,11 +57,13 @@ class ChatService implements ChatServiceInterface
 
         $contextAds = $ads->isNotEmpty()
             ? $ads
-            : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20);
+            : ($hasConstraints ? collect() : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20));
         $adsContextText = $this->formatAdsContext($contextAds);
         $marketContextText = $this->formatMarketSummaryContext($marketSummary);
         $matchNote = (! $exactMatch && $hasConstraints)
-            ? "\nتنبيه: لم تتطابق أي وحدة مع كل شروط البحث حرفياً، فاذكر ذلك بوضوح واعرض البدائل المتاحة فقط.\n"
+            ? ($ads->isEmpty()
+                ? "\nتنبيه: لم تتطابق أي وحدة أو بديل قريب مع الميزانية والمنطقة ونوع الوحدة المطلوبة، فأبلغ المستخدم بذلك بوضوح واقترح توسيع الميزانية أو تعديل المنطقة دون عرض وحدات بعيدة أو أغلى بكثير.\n"
+                : "\nتنبيه: لم تتطابق أي وحدة مع كل شروط البحث حرفياً، فاذكر ذلك بوضوح واعرض البدائل القريبة المتاحة أدناه فقط.\n")
             : '';
 
         $systemPrompt = "أنت مساعد ذكي ومستشار عقاري في منصة 'إيجاركو' (منصة إيجارات متخصصة في مصر للعقارات والسيارات والفنادق والخدمات).\n"
@@ -411,6 +413,12 @@ class ChatService implements ChatServiceInterface
         $wantsStatus = str_contains($normalized, 'معلق') || str_contains($normalized, 'مراجع')
             || str_contains($normalized, 'منتهي') || str_contains($normalized, 'حاله');
 
+        $wantsAdCount = str_contains($normalized, 'كام') || str_contains($normalized, 'كم')
+            || str_contains($normalized, 'عدد') || str_contains($normalized, 'اجمالي')
+            || str_contains($normalized, 'عندي');
+
+        $adCountSummaryLine = "- إعلاناتك الحالية: {$totalAds} إعلان ({$activeAds} نشط، {$pendingAds} قيد المراجعة، {$expiredAds} منتهي).";
+
         if ($wantsWeakest && ! empty($stats['lowest_performing_ads'])) {
             $lines = ["أقل إعلاناتك النشطة من حيث المشاهدات حالياً ({$activeAds} إعلان نشط):"];
             foreach ($stats['lowest_performing_ads'] as $idx => $ad) {
@@ -459,12 +467,15 @@ class ChatService implements ChatServiceInterface
 
             $lines = [
                 "تحليل تحويل المشاهدات إلى تواصل (الحالي: {$totalContacts} تواصل من {$totalViews} مشاهدة = {$conversionRate}%):",
-                "- توزيع التواصل: واتساب ({$wa}) | كشف رقم الهاتف ({$phone}) | استفسار داخلي ({$inquiry}).",
-                '- خطوات رفع التواصل:',
-                '1. أضف صورة رئيسية حقيقية ومشرقة للوحدة ووضح السعر وموعد التوفر والتشطيب بدقة.',
-                '2. فعّل الرد السريع على الواتساب وأضف رابط جولة افتراضية 360° إن توفر لزيادة ثقة المستأجر الجاد.',
-                '3. راجع طلبات "المستأجرون المطابقون" وأرسل دعوات معاينة مباشرة بدلاً من انتظار التواصل فقط.',
             ];
+            if ($wantsAdCount) {
+                $lines[] = $adCountSummaryLine;
+            }
+            $lines[] = "- توزيع التواصل: واتساب ({$wa}) | كشف رقم الهاتف ({$phone}) | استفسار داخلي ({$inquiry}).";
+            $lines[] = '- خطوات رفع التواصل:';
+            $lines[] = '1. أضف صورة رئيسية حقيقية ومشرقة للوحدة ووضح السعر وموعد التوفر والتشطيب بدقة.';
+            $lines[] = '2. فعّل الرد السريع على الواتساب وأضف رابط جولة افتراضية 360° إن توفر لزيادة ثقة المستأجر الجاد.';
+            $lines[] = '3. راجع طلبات "المستأجرون المطابقون" وأرسل دعوات معاينة مباشرة بدلاً من انتظار التواصل فقط.';
 
             return implode("\n", $lines);
         }
@@ -474,6 +485,9 @@ class ChatService implements ChatServiceInterface
             $lines = [
                 "خطة تحسين وزيادة مشاهدات إعلاناتك (الإجمالي الحالي: {$totalViews} مشاهدة بمتوسط {$avgViews} مشاهدة للإعلان):",
             ];
+            if ($wantsAdCount) {
+                $lines[] = $adCountSummaryLine;
+            }
             if ($lowestAd) {
                 $lines[] = "- إعلان يحتاج دفعة فورية: \"{$lowestAd->title}\" ({$lowestAd->views_count} مشاهدة فقط).";
             }

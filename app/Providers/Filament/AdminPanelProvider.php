@@ -36,6 +36,10 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::USER_MENU_BEFORE,
                 fn (): string => Blade::render('@livewire(\'admin-header-notifications\')')
             )
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                static fn (): string => '<style>[data-empty-filters-badge="true"] .fi-icon-btn-badge-ctn{display:none!important;}</style>'
+            )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([

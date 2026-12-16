@@ -373,7 +373,10 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 <option value="super_lux">سوبر لوكس</option>
                                 <option value="lux">لوكس</option>
                                 <option value="semi_finished">نصف تشطيب</option>
+                                <option value="core_shell">على الطوب الأحمر</option>
                                 <option value="furnished">مفروش بالكامل</option>
+                                <option value="furnished_modern">مفروش مودرن</option>
+                                <option value="furnished_classic">مفروش كلاسيك</option>
                             </select>
                             <input
                                 type="date"

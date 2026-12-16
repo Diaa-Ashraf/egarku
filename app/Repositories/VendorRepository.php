@@ -98,8 +98,18 @@ class VendorRepository implements VendorRepositoryInterface
     // إعلانات المعلن مع الفلاتر بنفس صيغة بطاقة العرض الموحدة
     public function getAds(int $vendorId, array $filters = []): object
     {
+        $vendorUserId = VendorProfile::where('id', $vendorId)->value('user_id');
+
         $query = $this->baseAdCardQuery()
-            ->where('ads.vendor_profile_id', $vendorId);
+            ->where(static function ($q) use ($vendorId, $vendorUserId): void {
+                $q->where('ads.vendor_profile_id', $vendorId);
+                if ($vendorUserId !== null) {
+                    $q->orWhere(static function ($sub) use ($vendorUserId): void {
+                        $sub->whereNull('ads.vendor_profile_id')
+                            ->where('ads.user_id', (int) $vendorUserId);
+                    });
+                }
+            });
 
         if (! empty($filters['city_id'])) {
             $query->where('cities.id', (int) $filters['city_id']);

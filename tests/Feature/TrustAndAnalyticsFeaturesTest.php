@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\VerificationType;
 use App\Filament\Resources\Ads\Pages\CreateAd;
 use App\Filament\Resources\Ads\Pages\EditAd;
+use App\Filament\Resources\Ads\Pages\ListAds;
 use App\Models\Ad;
 use App\Models\AdminUser;
 use App\Models\Area;
@@ -946,5 +947,170 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
                     ],
                 ],
             ]);
+    }
+
+    public function test_qa6_fixes_finishing_vendor_profile_contracts_ai_and_filament_table(): void
+    {
+        Storage::fake('public');
+        $this->seed(FeatureFlagSeeder::class);
+        $this->seed(RoleSeeder::class);
+
+        [$vendorUser, $clientUser, , $alexCity, $smouhaArea, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+        $alexCity->update(['name' => 'الإسكندرية']);
+        $smouhaArea->update(['name' => 'سموحة']);
+
+        // 1) Critical #1: publishing ad with finishing_type=furnished succeeds (no 422)
+        Sanctum::actingAs($vendorUser);
+        $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $smouhaArea->id,
+            'title' => 'شقة مفروش بالكامل في سموحة',
+            'description' => 'شقة مفروشة بالكامل قريبة من جميع الخدمات والمواصلات ومجهزة للسكن الفوري.',
+            'price' => 17500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'finishing_type' => 'furnished',
+            'is_furnished' => true,
+            'images' => [
+                UploadedFile::fake()->image('f1.jpg', 800, 600),
+                UploadedFile::fake()->image('f2.jpg', 800, 600),
+                UploadedFile::fake()->image('f3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.ad.finishing_type', 'furnished');
+
+        // Make that ad active and add a legacy row with null vendor_profile_id + same user_id
+        Ad::query()->where('title', 'شقة مفروش بالكامل في سموحة')->update([
+            'status' => 'active',
+            'views_count' => 15,
+            'contacts_count' => 4,
+        ]);
+
+        $nullProfileAdId = DB::table('ads')->insertGetId([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => null,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $smouhaArea->id,
+            'title' => 'شقة تابعة للمعلن بدون ربط مباشر',
+            'share_slug' => 'legacy-null-vp',
+            'description' => 'إعلان نشط مملوك لنفس المستخدم ومرتبط عبر user_id فقط.',
+            'price' => 9500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'availability_status' => 'available',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->assertGreaterThan(0, $nullProfileAdId);
+
+        // 2) High #2: public vendor profile returns both active ads
+        $vendorResp = $this->getJson("/api/vendors/{$vendor->id}");
+        $vendorResp->assertOk()
+            ->assertJsonPath('data.ads.total', 2);
+
+        // 3) High #4: accepting room application exposes contract on GET /api/contracts (no ads.slug SQL error)
+        $roomAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $smouhaArea->id,
+            'title' => 'غرفة قريبة من جامعة الإسكندرية',
+            'description' => 'غرفة نظيفة مجهزة بالكامل للطالبات والمغتربين.',
+            'price' => 3500,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'status' => 'active',
+        ]);
+
+        $roomListing = RoomListing::create([
+            'ad_id' => $roomAd->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'monthly_rent' => 3500,
+            'deposit_amount' => 1500,
+            'min_stay_months' => 3,
+            'gender_preference' => 'any',
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($clientUser);
+        $applyResp = $this->postJson("/api/rooms/{$roomListing->id}/apply", [
+            'move_in_date' => now()->addDays(5)->toDateString(),
+            'stay_months' => 6,
+            'occupation' => 'مهندس',
+            'smoker' => false,
+            'has_pets' => false,
+            'gender' => 'male',
+        ])->assertCreated();
+
+        $appId = (int) $applyResp->json('data.id');
+
+        Sanctum::actingAs($vendorUser);
+        $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")
+            ->assertOk()
+            ->assertJsonPath('data.application.status', 'contracted');
+
+        Sanctum::actingAs($clientUser);
+        $this->getJson('/api/contracts')
+            ->assertOk()
+            ->assertJsonPath('data.0.ad.share_slug', $roomAd->share_slug);
+
+        // 4) Medium #7 & #8: customer AI avoids illogical out-of-budget/out-of-city chalet alternatives & vendor AI answers compound questions
+        $northCoastCity = City::create(['name' => 'الساحل الشمالي', 'country' => 'EG']);
+        $marassiArea = Area::create(['city_id' => $northCoastCity->id, 'name' => 'مراسي']);
+        Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $marassiArea->id,
+            'title' => 'شاليه صيفي فاخر في الساحل',
+            'description' => 'شاليه فاخر بإطلالة مباشرة على البحر في مراسي.',
+            'price' => 4500,
+            'price_unit' => 'daily',
+            'property_type' => 'chalet',
+            'status' => 'active',
+        ]);
+
+        Setting::set('ai_enabled', '0');
+
+        $customerChat = $this->postJson('/api/chat', [
+            'message' => 'عايز شقة في سموحة بميزانية 8000',
+            'marketplace_id' => $marketplace->id,
+        ])->assertOk();
+
+        // Only Smouha apartment within budget range would be valid; 17,500 (> 1.5x 8000) and North Coast chalet must NOT be suggested
+        $returnedTitles = collect($customerChat->json('data.ads'))->pluck('title')->all();
+        $this->assertNotContains('شاليه صيفي فاخر في الساحل', $returnedTitles);
+        $this->assertNotContains('شقة مفروش بالكامل في سموحة', $returnedTitles);
+
+        Sanctum::actingAs($vendorUser);
+        $vendorCompoundChat = $this->postJson('/api/chat/vendor', [
+            'message' => 'كام إعلان عندي وإجمالي المشاهدات والتواصل؟',
+        ])->assertOk();
+
+        $vendorReply = (string) $vendorCompoundChat->json('data.reply');
+        $this->assertStringContainsString('إعلاناتك الحالية', $vendorReply);
+        $this->assertStringContainsString('مشاهدة', $vendorReply);
+        $this->assertStringContainsString('تواصل', $vendorReply);
+
+        // 5) Minor #9: Filament table renders cleanly with data-empty-filters-badge attribute when 0 filters are active
+        $admin = AdminUser::create([
+            'name' => 'أدمن الاختبار',
+            'email' => 'qa6-admin@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $admin->assignRole('super_admin');
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(ListAds::class)
+            ->assertOk()
+            ->assertSee('data-empty-filters-badge="true"', false);
     }
 }

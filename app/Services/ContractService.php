@@ -29,7 +29,7 @@ class ContractService
                     ->orWhere('tenant_id', $userId);
             })
             ->with([
-                'ad:id,title,slug,area_id',
+                'ad:id,title,share_slug,area_id',
                 'landlord:id,name,phone',
                 'tenant:id,name,phone',
                 'payments:id,contract_id,payment_type,due_date,amount,paid_amount,status,paid_at,days_late',
@@ -60,7 +60,7 @@ class ContractService
     {
         $contract = RentalContract::query()
             ->with([
-                'ad:id,title,slug,area_id',
+                'ad:id,title,share_slug,area_id',
                 'landlord:id,name,phone',
                 'tenant:id,name,phone',
                 'payments',
@@ -99,7 +99,7 @@ class ContractService
                 $contract->update(['status' => ContractStatus::Active->value]);
             }
 
-            return $contract->fresh(['payments', 'ad:id,title,slug']);
+            return $contract->fresh(['payments', 'ad:id,title,share_slug']);
         });
     }
 

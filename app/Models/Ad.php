@@ -270,6 +270,12 @@ class Ad extends Model
     protected static function booted(): void
     {
         static::creating(static function (Ad $ad): void {
+            if ($ad->vendor_profile_id === null && $ad->user_id !== null) {
+                $ad->vendor_profile_id = VendorProfile::query()
+                    ->where('user_id', $ad->user_id)
+                    ->value('id');
+            }
+
             if (empty($ad->share_slug)) {
                 do {
                     $slug = Str::lower(Str::random(10));

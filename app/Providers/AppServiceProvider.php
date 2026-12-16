@@ -111,5 +111,16 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\Banner::observe(\App\Observers\BannerObserver::class);
         \App\Models\Notification::observe(\App\Observers\NotificationObserver::class);
         \App\Models\UserNotification::observe(\App\Observers\NotificationObserver::class);
+
+        \Filament\Tables\Table::configureUsing(static function (\Filament\Tables\Table $table): void {
+            $table->filtersTriggerAction(
+                static fn (\Filament\Actions\Action $action): \Filament\Actions\Action => $action->extraAttributes(
+                    static fn (): array => ($action->getTable()?->getActiveFiltersCount() ?? 0) === 0
+                        ? ['data-empty-filters-badge' => 'true']
+                        : [],
+                    merge: true
+                )
+            );
+        });
     }
 }

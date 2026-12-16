@@ -313,9 +313,25 @@ class ChatRepository implements ChatRepositoryInterface
             $maxMonthlyBudget = isset($applied['budget_max'])
                 ? $this->toMonthlyAmount((float) $applied['budget_max'], (string) ($applied['price_unit'] ?? 'monthly'))
                 : null;
+            $areaIds = $applied['preferred_area_ids'] ?? [];
+            $propertyTypes = $applied['property_types'] ?? [];
+
+            $fallbackCityId = $effectiveCityId;
+            if ($fallbackCityId === null && $areaIds !== []) {
+                $resolvedCityId = DB::table('areas')->whereIn('id', $areaIds)->value('city_id');
+                $fallbackCityId = $resolvedCityId ? (int) $resolvedCityId : null;
+            }
 
             return [
-                'ads' => $this->cachedFallbackAds($marketplaceId, $effectiveCityId, $limit, $maxMonthlyBudget),
+                'ads' => $this->cachedFallbackAds(
+                    $marketplaceId,
+                    $fallbackCityId,
+                    $limit,
+                    $maxMonthlyBudget,
+                    $propertyTypes,
+                    $hasConstraints,
+                    $areaIds
+                ),
                 'exact_match' => false,
             ];
         }
@@ -572,8 +588,23 @@ class ChatRepository implements ChatRepositoryInterface
         );
     }
 
-    private function cachedFallbackAds(?int $marketplaceId, ?int $cityId, int $limit, ?float $maxMonthlyBudget = null): Collection
-    {
+    /**
+     * @param  array<int, string>  $propertyTypes
+     * @param  array<int, int>  $areaIds
+     */
+    private function cachedFallbackAds(
+        ?int $marketplaceId,
+        ?int $cityId,
+        int $limit,
+        ?float $maxMonthlyBudget = null,
+        array $propertyTypes = [],
+        bool $hasConstraints = false,
+        array $areaIds = []
+    ): Collection {
+        sort($propertyTypes);
+        $sortedAreaIds = array_values(array_unique(array_map('intval', $areaIds)));
+        sort($sortedAreaIds);
+
         return CacheVersion::remember(
             'ads',
             'chat_fallback_ads',
@@ -582,14 +613,23 @@ class ChatRepository implements ChatRepositoryInterface
                 'city_id' => $cityId,
                 'limit' => $limit,
                 'max_monthly' => $maxMonthlyBudget,
+                'property_types' => $propertyTypes,
+                'has_constraints' => $hasConstraints,
+                'area_ids' => $sortedAreaIds,
             ],
             300,
-            function () use ($marketplaceId, $cityId, $limit, $maxMonthlyBudget): Collection {
+            function () use ($marketplaceId, $cityId, $limit, $maxMonthlyBudget, $propertyTypes, $hasConstraints): Collection {
                 $monthlyPriceSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
 
                 if ($maxMonthlyBudget !== null && $maxMonthlyBudget > 0) {
-                    $bounded = $this->activeAdsCardQuery($marketplaceId, $cityId)
-                        ->whereRaw("({$monthlyPriceSql}) <= (? + 0.0)", [$maxMonthlyBudget * 2.0])
+                    $boundedQuery = $this->activeAdsCardQuery($marketplaceId, $cityId)
+                        ->whereRaw("({$monthlyPriceSql}) <= (? + 0.0)", [$maxMonthlyBudget * 1.5]);
+
+                    if ($propertyTypes !== []) {
+                        $boundedQuery->whereIn('ads.property_type', $propertyTypes);
+                    }
+
+                    $bounded = $boundedQuery
                         ->orderByRaw("ABS(({$monthlyPriceSql}) - ?)", [$maxMonthlyBudget])
                         ->orderByDesc('ads.is_featured')
                         ->limit($limit)
@@ -601,15 +641,42 @@ class ChatRepository implements ChatRepositoryInterface
                         return $bounded;
                     }
 
-                    $closest = $this->activeAdsCardQuery($marketplaceId, $cityId)
-                        ->orderByRaw("({$monthlyPriceSql}) ASC")
+                    if ($propertyTypes !== []) {
+                        $anyTypeBounded = $this->activeAdsCardQuery($marketplaceId, $cityId)
+                            ->whereRaw("({$monthlyPriceSql}) <= (? + 0.0)", [$maxMonthlyBudget * 1.5])
+                            ->orderByRaw("ABS(({$monthlyPriceSql}) - ?)", [$maxMonthlyBudget])
+                            ->orderByDesc('ads.is_featured')
+                            ->limit($limit)
+                            ->get();
+
+                        if ($anyTypeBounded->isNotEmpty()) {
+                            StorageUrlHelper::transformCollection($anyTypeBounded, 'main_image');
+
+                            return $anyTypeBounded;
+                        }
+                    }
+
+                    if ($hasConstraints) {
+                        return collect();
+                    }
+                }
+
+                if ($hasConstraints && ($cityId !== null || $propertyTypes !== [])) {
+                    $scopedQuery = $this->activeAdsCardQuery($marketplaceId, $cityId);
+
+                    if ($propertyTypes !== []) {
+                        $scopedQuery->whereIn('ads.property_type', $propertyTypes);
+                    }
+
+                    $scoped = $scopedQuery
                         ->orderByDesc('ads.is_featured')
+                        ->orderByDesc('ads.created_at')
                         ->limit($limit)
                         ->get();
 
-                    StorageUrlHelper::transformCollection($closest, 'main_image');
+                    StorageUrlHelper::transformCollection($scoped, 'main_image');
 
-                    return $closest;
+                    return $scoped;
                 }
 
                 $results = $this->activeAdsCardQuery($marketplaceId, $cityId)

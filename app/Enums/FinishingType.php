@@ -10,6 +10,7 @@ enum FinishingType: string
     case Lux = 'lux';
     case SemiFinished = 'semi_finished';
     case CoreShell = 'core_shell';
+    case Furnished = 'furnished';
     case FurnishedModern = 'furnished_modern';
     case FurnishedClassic = 'furnished_classic';
 
@@ -20,6 +21,7 @@ enum FinishingType: string
             self::Lux => 'لوكس',
             self::SemiFinished => 'نصف تشطيب',
             self::CoreShell => 'على الطوب الأحمر',
+            self::Furnished => 'مفروش بالكامل',
             self::FurnishedModern => 'مفروش مودرن',
             self::FurnishedClassic => 'مفروش كلاسيك',
         };
@@ -32,6 +34,7 @@ enum FinishingType: string
             self::Lux => 'info',
             self::SemiFinished => 'warning',
             self::CoreShell => 'gray',
+            self::Furnished => 'primary',
             self::FurnishedModern => 'primary',
             self::FurnishedClassic => 'primary',
         };
