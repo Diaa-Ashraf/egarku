@@ -115,7 +115,8 @@ class AdService implements AdServiceInterface
                 'bathrooms_count' => $data['bathrooms_count'] ?? null,
                 'area_sqm' => $data['area_sqm'] ?? null,
                 'finishing_type' => $data['finishing_type'] ?? null,
-                'is_furnished' => $data['is_furnished'] ?? false,
+                'is_furnished' => (bool) ($data['is_furnished'] ?? false)
+                    || $this->isFurnishedFinishing($data['finishing_type'] ?? null),
                 'min_rental_months' => $data['min_rental_months'] ?? null,
                 'pets_allowed' => $data['pets_allowed'] ?? false,
                 'has_parking' => $data['has_parking'] ?? false,
@@ -227,8 +228,8 @@ class AdService implements AdServiceInterface
             throw new \Exception('غير مصرح', 403);
         }
 
-        DB::transaction(function () use ($ad, $data) {
-            $ad->update([
+        DB::transaction(function () use ($ad, $data): void {
+            $updatePayload = [
                 ...collect($data)->only([
                     'title',
                     'description',
@@ -256,7 +257,18 @@ class AdService implements AdServiceInterface
                     'virtual_tour_url',
                 ])->toArray(),
                 'status' => 'pending', // يرجع للمراجعة بعد التعديل
-            ]);
+            ];
+
+            if ($this->isFurnishedFinishing($updatePayload['finishing_type'] ?? null)) {
+                $updatePayload['is_furnished'] = true;
+            }
+
+            $hasRoomToggle = array_key_exists('is_room_rental', $data);
+            if ($hasRoomToggle && ! empty($data['is_room_rental']) && empty($updatePayload['property_type']) && empty($ad->property_type)) {
+                $updatePayload['property_type'] = PropertyType::Room->value;
+            }
+
+            $ad->update($updatePayload);
 
             // Update dynamic marketplace fields.
             $normalizedFields = $this->normalizeDynamicFields($data['fields'] ?? [], (int) $ad->marketplace_id);
@@ -273,9 +285,24 @@ class AdService implements AdServiceInterface
             if (isset($data['amenities'])) {
                 $ad->amenities()->sync($data['amenities']);
             }
+
+            if ($hasRoomToggle) {
+                app(RoomRentalService::class)->syncFromAdminForm($ad->fresh(), [
+                    'is_room_rental' => (bool) $data['is_room_rental'],
+                    'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
+                    'bed_count' => (int) ($data['bed_count'] ?? 1),
+                    'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
+                    'utilities_included' => (bool) ($data['utilities_included'] ?? true),
+                ]);
+            }
         });
 
-        return $ad->fresh();
+        return $ad->fresh(['roomListing:id,ad_id,room_type,bed_count,gender_preference,utilities_included,monthly_rent,is_active']);
+    }
+
+    private function isFurnishedFinishing(?string $finishingType): bool
+    {
+        return in_array($finishingType, ['furnished', 'furnished_modern', 'furnished_classic'], true);
     }
 
     // تأكيد توفر الإعلان الدوري وإعادة تفعيله إن كان مخفياً تلقائياً

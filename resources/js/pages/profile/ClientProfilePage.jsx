@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useAppConfig } from '../../contexts/AppContext';
 import { adsApi } from '../../api/modules/adsApi';
 import { authApi } from '../../api/modules/authApi';
+import { featuresApi } from '../../api/modules/featuresApi';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 import { ArrowLeft, Building2, Camera, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
@@ -40,6 +41,7 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
     const [pwError, setPwError] = useState('');
     const [deletePassword, setDeletePassword] = useState('');
     const [deleteError, setDeleteError] = useState('');
+    const [contractsCount, setContractsCount] = useState(0);
 
     useEffect(() => {
         const qTab = searchParams.get('tab');
@@ -56,8 +58,17 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
         if (user) {
             setName(user.name || '');
             setPhone(user.phone || '');
+            if (isFeatureLive('electronic_contracts')) {
+                featuresApi
+                    .getContracts({ per_page: 1 })
+                    .then((res) => {
+                        const total = res?.meta?.total ?? res?.total ?? (Array.isArray(res?.data) ? res.data.length : 0);
+                        setContractsCount(Number(total || 0));
+                    })
+                    .catch(() => setContractsCount(0));
+            }
         }
-    }, [user]);
+    }, [user, isFeatureLive]);
 
     useEffect(() => {
         if (tab !== 'saved' || !user) return;
@@ -416,9 +427,14 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                                     </Link>
                                     <Link
                                         to="/contracts"
-                                        className="inline-flex min-h-[40px] items-center rounded-xl border border-[#E5E7EB] px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
+                                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E5E7EB] px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A]"
                                     >
-                                        عقودي
+                                        <span>عقودي</span>
+                                        {contractsCount > 0 && (
+                                            <span className="rounded-full bg-[#EEF2FA] px-2 py-0.5 text-[11px] font-extrabold text-[#19326A] tabular-nums">
+                                                {contractsCount}
+                                            </span>
+                                        )}
                                     </Link>
                                 </div>
                             </div>

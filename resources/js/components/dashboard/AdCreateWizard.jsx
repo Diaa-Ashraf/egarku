@@ -366,7 +366,15 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <select
                                 value={form.finishing_type}
-                                onChange={(e) => setForm({ ...form, finishing_type: e.target.value })}
+                                onChange={(e) => {
+                                    const nextFinishing = e.target.value;
+                                    const impliesFurnished = ['furnished', 'furnished_modern', 'furnished_classic'].includes(nextFinishing);
+                                    setForm({
+                                        ...form,
+                                        finishing_type: nextFinishing,
+                                        ...(impliesFurnished ? { is_furnished: true } : {}),
+                                    });
+                                }}
                                 className="h-11 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             >
                                 <option value="">التشطيب (اختياري)</option>

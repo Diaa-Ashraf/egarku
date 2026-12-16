@@ -13,10 +13,18 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
         bedrooms_count: ad?.bedrooms_count ?? '',
         bathrooms_count: ad?.bathrooms_count ?? '',
         area_sqm: ad?.area_sqm ?? '',
+        finishing_type: ad?.finishing_type || '',
         is_furnished: Boolean(ad?.is_furnished),
         is_for_students: Boolean(ad?.is_for_students),
         is_for_expats: Boolean(ad?.is_for_expats),
         is_b2b_ready: Boolean(ad?.is_b2b_ready),
+        is_room_rental: ad?.room_listing !== undefined ? Boolean(ad.room_listing?.is_active) : Boolean(ad?.is_room_rental),
+        room_type: ad?.room_listing?.room_type || ad?.room_type || 'private_room',
+        bed_count: ad?.room_listing?.bed_count ?? ad?.bed_count ?? 1,
+        gender_preference: ad?.room_listing?.gender_preference || ad?.gender_preference || 'any',
+        utilities_included: ad?.room_listing !== undefined
+            ? Boolean(ad.room_listing?.utilities_included ?? true)
+            : Boolean(ad?.utilities_included ?? true),
         virtual_tour_url: ad?.virtual_tour_url || '',
     });
     const [saving, setSaving] = useState(false);
@@ -44,10 +52,21 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                 title: form.title.trim(),
                 price: Number(form.price),
                 price_unit: form.price_unit,
-                is_furnished: Boolean(form.is_furnished),
+                finishing_type: form.finishing_type || null,
+                is_furnished: Boolean(form.is_furnished)
+                    || ['furnished', 'furnished_modern', 'furnished_classic'].includes(form.finishing_type),
                 is_for_students: Boolean(form.is_for_students),
                 is_for_expats: Boolean(form.is_for_expats),
                 is_b2b_ready: Boolean(form.is_b2b_ready),
+                is_room_rental: Boolean(form.is_room_rental),
+                ...(form.is_room_rental
+                    ? {
+                          room_type: form.room_type,
+                          bed_count: Number(form.bed_count || 1),
+                          gender_preference: form.gender_preference,
+                          utilities_included: Boolean(form.utilities_included),
+                      }
+                    : {}),
             };
             if (form.description.trim()) payload.description = form.description.trim();
             if (form.bedrooms_count !== '') payload.bedrooms_count = Number(form.bedrooms_count);
@@ -56,7 +75,25 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
             payload.virtual_tour_url = form.virtual_tour_url.trim() || null;
 
             const res = await adsApi.update(ad.id, payload);
-            onSaved(res?.data || { ...ad, ...payload }, res?.message);
+            const serverAd = res?.data;
+            const merged = serverAd
+                ? {
+                      ...serverAd,
+                      is_room_rental:
+                          serverAd.room_listing !== undefined
+                              ? Boolean(serverAd.room_listing?.is_active)
+                              : payload.is_room_rental,
+                      room_type: serverAd.room_listing?.room_type || payload.room_type || ad?.room_type,
+                      bed_count: serverAd.room_listing?.bed_count ?? payload.bed_count ?? ad?.bed_count,
+                      gender_preference:
+                          serverAd.room_listing?.gender_preference || payload.gender_preference || ad?.gender_preference,
+                      utilities_included:
+                          serverAd.room_listing !== undefined
+                              ? Boolean(serverAd.room_listing?.utilities_included ?? true)
+                              : (payload.utilities_included ?? ad?.utilities_included),
+                  }
+                : { ...ad, ...payload };
+            onSaved(merged, res?.message);
         } catch (err) {
             const firstErr = err?.response?.data?.errors
                 ? Object.values(err.response.data.errors).flat()[0]
@@ -226,6 +263,35 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                         />
                     </div>
 
+                    <div>
+                        <label htmlFor="edit-ad-finishing" className="mb-1 block text-xs font-bold text-zinc-700">
+                            التشطيب (اختياري)
+                        </label>
+                        <select
+                            id="edit-ad-finishing"
+                            value={form.finishing_type}
+                            onChange={(e) => {
+                                const nextFinishing = e.target.value;
+                                const impliesFurnished = ['furnished', 'furnished_modern', 'furnished_classic'].includes(nextFinishing);
+                                setForm({
+                                    ...form,
+                                    finishing_type: nextFinishing,
+                                    ...(impliesFurnished ? { is_furnished: true } : {}),
+                                });
+                            }}
+                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-bold outline-none focus:border-[#19326A]"
+                        >
+                            <option value="">غير محدد</option>
+                            <option value="super_lux">سوبر لوكس</option>
+                            <option value="lux">لوكس</option>
+                            <option value="semi_finished">نصف تشطيب</option>
+                            <option value="core_shell">على الطوب الأحمر</option>
+                            <option value="furnished">مفروش بالكامل</option>
+                            <option value="furnished_modern">مفروش مودرن</option>
+                            <option value="furnished_classic">مفروش كلاسيك</option>
+                        </select>
+                    </div>
+
                     <div className="grid grid-cols-2 gap-2 text-xs font-bold text-zinc-700">
                         {[
                             ['is_furnished', 'مفروش بالكامل'],
@@ -243,6 +309,76 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                                 <span>{label}</span>
                             </label>
                         ))}
+                    </div>
+
+                    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3.5 space-y-3">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-extrabold text-[#19326A]">
+                            <input
+                                type="checkbox"
+                                checked={form.is_room_rental}
+                                onChange={(e) => setForm({ ...form, is_room_rental: e.target.checked })}
+                                className="h-4 w-4 accent-[#19326A]"
+                            />
+                            <span>نشر كإيجار بالغرفة (يظهر في سوق الغرف)</span>
+                        </label>
+                        {form.is_room_rental && (
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                <div>
+                                    <label htmlFor="edit-room-type" className="mb-1 block text-[11px] font-bold text-zinc-600">
+                                        نوع الغرفة
+                                    </label>
+                                    <select
+                                        id="edit-room-type"
+                                        value={form.room_type}
+                                        onChange={(e) => setForm({ ...form, room_type: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                    >
+                                        <option value="private_room">غرفة خاصة</option>
+                                        <option value="shared_room">غرفة مشتركة</option>
+                                        <option value="master_suite">غرفة ماستر بحمام خاص</option>
+                                        <option value="studio_partition">بارتشن / استوديو مقسم</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="edit-room-beds" className="mb-1 block text-[11px] font-bold text-zinc-600">
+                                        عدد الأسرّة
+                                    </label>
+                                    <input
+                                        id="edit-room-beds"
+                                        type="number"
+                                        min="1"
+                                        max="10"
+                                        value={form.bed_count}
+                                        onChange={(e) => setForm({ ...form, bed_count: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="edit-room-gender" className="mb-1 block text-[11px] font-bold text-zinc-600">
+                                        تفضيل السكن
+                                    </label>
+                                    <select
+                                        id="edit-room-gender"
+                                        value={form.gender_preference}
+                                        onChange={(e) => setForm({ ...form, gender_preference: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                    >
+                                        <option value="any">مناسب للجميع</option>
+                                        <option value="male_only">شباب فقط</option>
+                                        <option value="female_only">بنات فقط</option>
+                                    </select>
+                                </div>
+                                <label className="flex cursor-pointer items-center gap-2 self-end rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5 text-xs font-bold text-zinc-700">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.utilities_included}
+                                        onChange={(e) => setForm({ ...form, utilities_included: e.target.checked })}
+                                        className="h-4 w-4 accent-[#19326A]"
+                                    />
+                                    <span>شامل المرافق والإنترنت</span>
+                                </label>
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex items-center justify-end gap-2 pt-2">

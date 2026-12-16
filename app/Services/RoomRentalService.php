@@ -18,12 +18,14 @@ use App\Models\ContractPayment;
 use App\Models\RentalContract;
 use App\Models\RoomApplication;
 use App\Models\RoomListing;
+use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Support\CacheVersion;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
@@ -256,9 +258,10 @@ class RoomRentalService
             ->where('applicant_id', $userId)
             ->with([
                 'roomListing:id,ad_id,room_type,monthly_rent,deposit_amount',
-                'ad:id,title,share_slug',
+                'ad' => static fn ($q) => $q->withTrashed()->select(['id', 'title', 'share_slug']),
                 'contract:id,contract_number,status',
-                'contract.payments:id,contract_id,amount,due_date,status',
+                'contract.payments:id,contract_id,amount,due_date,status,transaction_id',
+                'contract.payments.transaction:id,status,method',
             ])
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -270,7 +273,7 @@ class RoomRentalService
             ->whereHas('roomListing', static fn ($q) => $q->where('host_user_id', $hostUserId))
             ->with([
                 'roomListing:id,ad_id,room_type,monthly_rent',
-                'ad:id,title,share_slug',
+                'ad' => static fn ($q) => $q->withTrashed()->select(['id', 'title', 'share_slug']),
                 'applicant:id,name,avatar',
                 'applicant.creditProfile:id,user_id,score,tier,on_time_payments_count,late_payments_count',
                 'contract:id,contract_number,status',
@@ -444,7 +447,10 @@ class RoomRentalService
         return $application->fresh();
     }
 
-    public function initiatePaymentCheckout(int $userId, int $contractPaymentId, string $method): array
+    /**
+     * @param  array{reference?: ?string, proof_image?: mixed, notes?: ?string}  $options
+     */
+    public function initiatePaymentCheckout(int $userId, int $contractPaymentId, string $method, array $options = []): array
     {
         $payment = ContractPayment::query()->with('contract')->findOrFail($contractPaymentId);
 
@@ -456,11 +462,36 @@ class RoomRentalService
             throw new UnprocessableEntityHttpException('تم سداد هذه الدفعة بالفعل.');
         }
 
-        $user = User::query()->findOrFail($userId);
+        $isManual = in_array($method, ['vodafone_cash', 'instapay'], true);
 
-        $transaction = DB::transaction(function () use ($payment, $userId, $method): Transaction {
+        if ($isManual) {
+            $hasPendingManual = Transaction::query()
+                ->where('payable_type', ContractPayment::class)
+                ->where('payable_id', $payment->id)
+                ->where('status', 'pending')
+                ->whereIn('method', ['vodafone_cash', 'instapay'])
+                ->exists();
+
+            if ($hasPendingManual) {
+                throw new UnprocessableEntityHttpException('يوجد طلب سداد يدوي قيد المراجعة بالفعل لهذه الدفعة.');
+            }
+        }
+
+        $user = User::query()->with('vendorProfile:id,user_id,display_name')->findOrFail($userId);
+
+        $proofPath = ($options['proof_image'] ?? null) instanceof UploadedFile
+            ? $options['proof_image']->store('payment_proofs', 'public')
+            : null;
+        $reference = isset($options['reference']) && trim((string) $options['reference']) !== ''
+            ? trim((string) $options['reference'])
+            : null;
+        $userNotes = isset($options['notes']) && trim((string) $options['notes']) !== ''
+            ? trim((string) $options['notes'])
+            : null;
+
+        $transaction = DB::transaction(function () use ($payment, $userId, $user, $method, $proofPath, $reference, $userNotes): Transaction {
             $transaction = Transaction::create([
-                'vendor_profile_id' => $userId ? User::find($userId)?->vendorProfile?->id : null,
+                'vendor_profile_id' => $user->vendorProfile?->id,
                 'user_id' => $userId,
                 'ad_id' => $payment->contract?->ad_id,
                 'payable_type' => ContractPayment::class,
@@ -469,16 +500,30 @@ class RoomRentalService
                 'type' => 'room_contract_payment',
                 'method' => $method,
                 'status' => 'pending',
-                'notes' => json_encode([
+                'reference' => $reference,
+                'proof_image' => $proofPath,
+                'notes' => json_encode(array_filter([
                     'contract_payment_id' => $payment->id,
                     'contract_id' => $payment->contract_id,
-                ]),
+                    'user_notes' => $userNotes,
+                ])),
             ]);
 
             $payment->update(['transaction_id' => $transaction->id]);
 
             return $transaction;
         });
+
+        try {
+            NotificationService::notifyNewPayment(
+                (string) ($user->name ?: 'مستأجر'),
+                (float) $payment->amount,
+                $method,
+                (int) $transaction->id
+            );
+        } catch (\Throwable) {
+            // Ignore admin bell notification failure
+        }
 
         $checkout = $this->paymentService->initiatePolymorphicCheckout(
             $transaction,
@@ -490,6 +535,20 @@ class RoomRentalService
             'payment' => $payment->fresh(),
             'transaction' => $transaction,
             'checkout' => $checkout,
+        ];
+    }
+
+    /**
+     * Manual transfer channel details for room contract payments.
+     *
+     * @return array{vodafone_cash: string, instapay: string, manual_payment_note: string}
+     */
+    public function getManualPaymentChannels(): array
+    {
+        return [
+            'vodafone_cash' => (string) Setting::get('vodafone_number', config('services.payment.vodafone_number') ?: ''),
+            'instapay' => (string) Setting::get('instapay_number', config('services.payment.instapay_number') ?: ''),
+            'manual_payment_note' => (string) Setting::get('manual_payment_note', ''),
         ];
     }
 

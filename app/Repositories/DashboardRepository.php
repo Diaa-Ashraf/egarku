@@ -107,6 +107,7 @@ class DashboardRepository implements DashboardRepositoryInterface
             ->leftJoinSub($clickStatsSub, 'click_stats', function ($join) {
                 $join->on('click_stats.ad_id', '=', 'ads.id');
             })
+            ->leftJoin('room_listings', 'room_listings.ad_id', '=', 'ads.id')
             ->where('ads.user_id', $userId)
             ->whereNull('ads.deleted_at')
             ->select([
@@ -115,6 +116,8 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'ads.description',
                 'ads.price',
                 'ads.price_unit',
+                'ads.property_type',
+                'ads.finishing_type',
                 'ads.bedrooms_count',
                 'ads.bathrooms_count',
                 'ads.area_sqm',
@@ -142,6 +145,11 @@ class DashboardRepository implements DashboardRepositoryInterface
                 'cities.name as city_name',
                 'categories.name as category_name',
                 'ad_images.path as main_image',
+                DB::raw('CASE WHEN room_listings.id IS NOT NULL AND room_listings.is_active = 1 THEN 1 ELSE 0 END as is_room_rental'),
+                'room_listings.room_type as room_type',
+                'room_listings.bed_count as bed_count',
+                'room_listings.gender_preference as gender_preference',
+                'room_listings.utilities_included as utilities_included',
                 DB::raw('COALESCE(click_stats.whatsapp_clicks, 0) as whatsapp_clicks'),
                 DB::raw('COALESCE(click_stats.phone_clicks, 0) as phone_clicks'),
             ])

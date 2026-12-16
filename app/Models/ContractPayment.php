@@ -28,7 +28,7 @@ class ContractPayment extends Model
     protected $casts = [
         'payment_type' => ContractPaymentType::class,
         'status' => ContractPaymentStatus::class,
-        'due_date' => 'date',
+        'due_date' => 'date:Y-m-d',
         'paid_at' => 'datetime',
         'amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',

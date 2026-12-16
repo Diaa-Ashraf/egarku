@@ -188,7 +188,7 @@ export default function VendorProfilePage() {
                     <div className="flex gap-3 text-center tabular-nums">
                         <div className="rounded-xl bg-[#F8F9FC] px-4 py-2.5">
                             <p className="text-lg font-extrabold text-[#19326A]">{totalAds}</p>
-                            <p className="text-xs text-zinc-500">إعلان نشط</p>
+                            <p className="text-xs text-zinc-500">إعلان متاح</p>
                         </div>
                         <div className="rounded-xl bg-[#F8F9FC] px-4 py-2.5">
                             <p className="flex items-center justify-center gap-1 text-lg font-extrabold text-[#E68A2E]">
@@ -206,7 +206,7 @@ export default function VendorProfilePage() {
             <h2 className="mt-8 text-xl font-extrabold text-[#18181B]">إعلانات المعلن</h2>
             {ads.length === 0 ? (
                 <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center text-sm font-bold text-zinc-500">
-                    لا توجد إعلانات نشطة حالياً لهذا المعلن.
+                    لا توجد إعلانات متاحة حالياً لهذا المعلن.
                 </div>
             ) : (
                 <>

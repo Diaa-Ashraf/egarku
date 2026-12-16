@@ -31,7 +31,7 @@ class RoomApplication extends Model
 
     protected $casts = [
         'status' => RoomApplicationStatus::class,
-        'move_in_date' => 'date',
+        'move_in_date' => 'date:Y-m-d',
         'monthly_income' => 'decimal:2',
         'smoker' => 'boolean',
         'has_pets' => 'boolean',

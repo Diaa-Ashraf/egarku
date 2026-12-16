@@ -1113,4 +1113,150 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
             ->assertOk()
             ->assertSee('data-empty-filters-badge="true"', false);
     }
+
+    public function test_qa7_room_manual_payment_dates_furnished_sync_room_edit_and_arabic_copy(): void
+    {
+        Storage::fake('public');
+        $this->seed(FeatureFlagSeeder::class);
+
+        [$vendorUser, $clientUser, , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        Setting::set('vodafone_number', '01099887766', 'payment');
+        Setting::set('instapay_number', 'qa7@instapay', 'payment');
+        Setting::set('ai_enabled', '0', 'ai');
+
+        // 1) Medium #3: creating an ad with finishing_type=furnished sets is_furnished=true automatically
+        Sanctum::actingAs($vendorUser);
+        $furnishedResp = $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة مفروش بالكامل لاختبار التزامن',
+            'description' => 'شقة مفروشة بالكامل قريبة من المترو والخدمات وجاهزة للسكن الفوري.',
+            'price' => 11000,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'finishing_type' => 'furnished',
+            'is_furnished' => false,
+            'images' => [
+                UploadedFile::fake()->image('u1.jpg', 800, 600),
+                UploadedFile::fake()->image('u2.jpg', 800, 600),
+                UploadedFile::fake()->image('u3.jpg', 800, 600),
+            ],
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $createdAdId = (int) $furnishedResp->json('data.ad.id');
+        $this->assertTrue((bool) $furnishedResp->json('data.ad.is_furnished'));
+
+        // 2) Medium #4: toggling is_room_rental via update endpoint creates & deactivates RoomListing
+        $this->putJson("/api/ads/{$createdAdId}", [
+            'is_room_rental' => true,
+            'room_type' => 'master_suite',
+            'bed_count' => 2,
+            'gender_preference' => 'any',
+            'utilities_included' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.room_listing.room_type', 'master_suite');
+
+        $this->assertDatabaseHas('room_listings', [
+            'ad_id' => $createdAdId,
+            'is_active' => 1,
+            'bed_count' => 2,
+        ]);
+
+        $this->putJson("/api/ads/{$createdAdId}", [
+            'is_room_rental' => false,
+        ])->assertOk();
+
+        $this->assertDatabaseHas('room_listings', [
+            'ad_id' => $createdAdId,
+            'is_active' => 0,
+        ]);
+
+        // Activate ad cleanly to also verify Minor #6 Arabic singular phrasing in ChatService
+        Ad::query()->where('id', $createdAdId)->update(['status' => 'active']);
+        $singularChat = $this->postJson('/api/chat', [
+            'message' => 'شقة في الدقي',
+            'marketplace_id' => $marketplace->id,
+        ])->assertOk();
+        $this->assertStringContainsString('عرضاً واحداً', (string) $singularChat->json('data.reply'));
+
+        // 3) Important #1, Medium #2, Minor #9: manual room payment + exact date:Y-m-d + withTrashed title in hostApplications
+        $roomAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة اختبار الدفع والتاريخ الدقيق',
+            'description' => 'غرفة مفروشة بالكامل قريبة من الجامعة ومتاحة فوراً.',
+            'price' => 3500,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'status' => 'active',
+        ]);
+
+        $roomListing = RoomListing::create([
+            'ad_id' => $roomAd->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'monthly_rent' => 3500,
+            'deposit_amount' => 1000,
+            'min_stay_months' => 1,
+            'gender_preference' => 'any',
+            'is_active' => true,
+        ]);
+
+        $moveInDate = '2026-12-19';
+        Sanctum::actingAs($clientUser);
+        $applyResp = $this->postJson("/api/rooms/{$roomListing->id}/apply", [
+            'move_in_date' => $moveInDate,
+            'stay_months' => 2,
+            'occupation' => 'مهندس',
+            'smoker' => false,
+            'has_pets' => false,
+            'gender' => 'male',
+        ])->assertCreated();
+
+        $appId = (int) $applyResp->json('data.id');
+
+        Sanctum::actingAs($vendorUser);
+        $acceptResp = $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")->assertOk();
+        $this->assertSame($moveInDate, $acceptResp->json('data.contract.start_date'));
+
+        $paymentId = (int) $acceptResp->json('data.contract.payments.0.id');
+        $this->assertGreaterThan(0, $paymentId);
+
+        // Tenant pays using Vodafone Cash + proof screenshot; duplicate pending submission is blocked (422)
+        Sanctum::actingAs($clientUser);
+        $payResp = $this->post("/api/rooms/payments/{$paymentId}/pay", [
+            'method' => 'vodafone_cash',
+            'reference' => '01012345678',
+            'proof_image' => UploadedFile::fake()->image('receipt.png', 600, 800),
+            'notes' => 'تم التحويل من محفظتي',
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $this->assertNotEmpty($payResp->json('data.transaction.proof_image'));
+        $this->assertSame('01099887766', $payResp->json('data.checkout.payment_details.vodafone_cash'));
+
+        $this->post("/api/rooms/payments/{$paymentId}/pay", [
+            'method' => 'instapay',
+            'reference' => 'user@instapay',
+            'proof_image' => UploadedFile::fake()->image('dup.png', 600, 800),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+
+        $this->getJson('/api/rooms/applications/my')
+            ->assertOk()
+            ->assertJsonPath('payment_channels.vodafone_cash', '01099887766')
+            ->assertJsonPath('data.0.contract.payments.0.transaction.status', 'pending');
+
+        // Soft-delete the room ad -> host applications still retains its title
+        $roomAd->delete();
+        Sanctum::actingAs($vendorUser);
+        $this->getJson('/api/dashboard/rooms/applications')
+            ->assertOk()
+            ->assertJsonPath('data.0.ad.title', 'غرفة اختبار الدفع والتاريخ الدقيق');
+    }
 }

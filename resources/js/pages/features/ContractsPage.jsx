@@ -11,6 +11,29 @@ const CONTRACT_STATUS_LABELS = {
     terminated: 'منتهي',
 };
 
+function formatCalendarDate(value) {
+    if (!value) return '';
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value).trim());
+    if (match) {
+        const [, y, m, d] = match;
+        return new Intl.DateTimeFormat('ar-EG', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            timeZone: 'UTC',
+        }).format(new Date(Date.UTC(Number(y), Number(m) - 1, Number(d))));
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime())
+        ? String(value).slice(0, 10)
+        : new Intl.DateTimeFormat('ar-EG', {
+              year: 'numeric',
+              month: 'short',
+              day: 'numeric',
+              timeZone: 'Africa/Cairo',
+          }).format(parsed);
+}
+
 export default function ContractsPage() {
     const { user } = useAuth();
     const [contracts, setContracts] = useState([]);
@@ -110,7 +133,8 @@ export default function ContractsPage() {
                                         {c.ad?.title || 'عقد إيجار'}
                                     </h3>
                                     <p className="text-xs text-zinc-500 tabular-nums">
-                                        الإيجار: {Number(c.rent_amount || 0).toLocaleString('ar-EG')} ج.م | من {c.start_date?.slice(0, 10)} إلى {c.end_date?.slice(0, 10)}
+                                        الإيجار: {Number(c.rent_amount || 0).toLocaleString('ar-EG')} ج.م | من{' '}
+                                        {formatCalendarDate(c.start_date)} إلى {formatCalendarDate(c.end_date)}
                                     </p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">

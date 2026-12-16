@@ -352,8 +352,9 @@ class ChatService implements ChatServiceInterface
         if ($count > 0 && $firstAd) {
             $samplePrice = number_format((float) ($firstAd->price ?? 0), 0);
             $unitLabel = $this->formatPriceUnitLabel($firstAd->price_unit ?? null);
+            $offersLabel = $this->formatArabicOffersPhrase($count);
 
-            return "وجدنا لك {$count} عروض متاحة حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق، بمتوسط سعر {$avgPrice} ج.م شهرياً). أقرب خيار هو \"{$firstAd->title}\" بسعر {$samplePrice} {$unitLabel} في {$firstAd->city_name} - {$firstAd->area_name}.";
+            return "وجدنا لك {$offersLabel} حالياً (من إجمالي {$totalAds} وحدة نشطة بالسوق، بمتوسط سعر {$avgPrice} ج.م شهرياً). أقرب خيار هو \"{$firstAd->title}\" بسعر {$samplePrice} {$unitLabel} في {$firstAd->city_name} - {$firstAd->area_name}.";
         }
 
         return "يوجد حالياً {$totalAds} وحدة نشطة في السوق بأسعار تبدأ من {$minPrice} ج.م. جرّب تعديل كلمات البحث أو تصفح صفحة البحث الشامل.";
@@ -765,5 +766,20 @@ class ChatService implements ChatServiceInterface
         $normalized = preg_replace('/[ى]/u', 'ي', $normalized) ?? $normalized;
 
         return preg_replace('/[ًٌٍَُِّْ]/u', '', $normalized) ?? $normalized;
+    }
+
+    private function formatArabicOffersPhrase(int $count): string
+    {
+        if ($count === 1) {
+            return 'عرضاً واحداً متاحاً';
+        }
+        if ($count === 2) {
+            return 'عرضين متاحين';
+        }
+        if ($count >= 3 && $count <= 10) {
+            return "{$count} عروض متاحة";
+        }
+
+        return "{$count} عرضاً متاحاً";
     }
 }

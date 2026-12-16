@@ -41,8 +41,8 @@ class RentalContract extends Model
     protected $casts = [
         'contract_type' => ContractType::class,
         'status' => ContractStatus::class,
-        'start_date' => 'date',
-        'end_date' => 'date',
+        'start_date' => 'date:Y-m-d',
+        'end_date' => 'date:Y-m-d',
         'landlord_signed_at' => 'datetime',
         'tenant_signed_at' => 'datetime',
         'terms_snapshot' => 'array',

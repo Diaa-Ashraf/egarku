@@ -76,7 +76,23 @@ class RoomRentalController extends Controller
             (int) $request->integer('per_page', 15)
         );
 
-        return $this->paginated($applications, 'تم جلب طلباتك بنجاح.');
+        return response()->json([
+            'status' => true,
+            'data' => $applications->items(),
+            'payment_channels' => $this->roomRentalService->getManualPaymentChannels(),
+            'meta' => [
+                'current_page' => $applications->currentPage(),
+                'per_page' => $applications->perPage(),
+                'total' => $applications->total(),
+                'last_page' => $applications->lastPage(),
+            ],
+            'links' => [
+                'first' => $applications->url(1),
+                'last' => $applications->url($applications->lastPage()),
+                'prev' => $applications->previousPageUrl(),
+                'next' => $applications->nextPageUrl(),
+            ],
+        ]);
     }
 
     public function hostApplications(Request $request): JsonResponse
@@ -117,7 +133,12 @@ class RoomRentalController extends Controller
         $result = $this->roomRentalService->initiatePaymentCheckout(
             (int) $request->user()->id,
             $paymentId,
-            $request->validated('method')
+            $request->validated('method'),
+            [
+                'reference' => $request->validated('reference'),
+                'proof_image' => $request->file('proof_image'),
+                'notes' => $request->validated('notes'),
+            ]
         );
 
         return $this->success($result, 'تم إنشاء طلب الدفع بنجاح.');

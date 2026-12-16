@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Requests\Ad;
 
 use App\Enums\FinishingType;
+use App\Enums\GenderPreference;
 use App\Enums\PropertyType;
+use App\Enums\RoomType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -39,6 +41,11 @@ class UpdateAdRequest extends FormRequest
             'pets_allowed' => 'boolean',
             'has_parking' => 'boolean',
             'is_b2b_ready' => 'boolean',
+            'is_room_rental' => 'boolean',
+            'room_type' => ['nullable', Rule::enum(RoomType::class)],
+            'bed_count' => 'nullable|integer|min:1|max:10',
+            'gender_preference' => ['nullable', Rule::enum(GenderPreference::class)],
+            'utilities_included' => 'boolean',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
             'address' => 'nullable|string|max:255',
@@ -62,6 +69,11 @@ class UpdateAdRequest extends FormRequest
             'min_rental_months.integer' => 'الحد الأدنى لمدة الإيجار يجب أن يكون رقماً صحيحاً',
             'virtual_tour_url.url' => 'رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً',
             'virtual_tour_url.max' => 'رابط الجولة الافتراضية يجب ألا يتجاوز 500 حرف',
+            'room_type.enum' => 'نوع الغرفة غير صالح',
+            'bed_count.integer' => 'عدد الأسرّة يجب أن يكون رقماً صحيحاً',
+            'bed_count.min' => 'عدد الأسرّة يجب ألا يقل عن 1',
+            'bed_count.max' => 'عدد الأسرّة يجب ألا يتجاوز 10',
+            'gender_preference.enum' => 'تفضيل النوع غير صالح',
         ];
     }
 

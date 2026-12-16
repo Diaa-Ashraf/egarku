@@ -1437,7 +1437,9 @@ export default function VendorDashboardPage() {
                                                 <div key={app.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#F8F9FC] p-4 text-sm">
                                                     <div>
                                                         <p className="font-bold">{app.applicant?.name || 'متقدم'} — توافق {app.compatibility_score}%</p>
-                                                        <p className="text-xs text-zinc-500">{app.ad?.title}</p>
+                                                        <p className="text-xs text-zinc-500">
+                                                            {app.ad?.title || `غرفة إعلان #${app.ad_id || app.id}`}
+                                                        </p>
                                                     </div>
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         {applicantUserId && (

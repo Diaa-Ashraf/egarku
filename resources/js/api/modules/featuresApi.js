@@ -12,8 +12,17 @@ export const featuresApi = {
         apiClient.post(`/dashboard/rooms/applications/${id}/accept`, { host_notes }).then((r) => r.data),
     rejectRoomApplication: (id, host_notes = '') =>
         apiClient.post(`/dashboard/rooms/applications/${id}/reject`, { host_notes }).then((r) => r.data),
-    payRoomPayment: (paymentId, method = 'paymob') =>
-        apiClient.post(`/rooms/payments/${paymentId}/pay`, { method }).then((r) => r.data),
+    payRoomPayment: (paymentId, payload = 'instapay') => {
+        if (typeof FormData !== 'undefined' && payload instanceof FormData) {
+            return apiClient
+                .post(`/rooms/payments/${paymentId}/pay`, payload, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                })
+                .then((r) => r.data);
+        }
+        const body = typeof payload === 'string' ? { method: payload } : payload;
+        return apiClient.post(`/rooms/payments/${paymentId}/pay`, body).then((r) => r.data);
+    },
 
     // Smart Matching
     getMatchProfiles: () => apiClient.get('/matching/profiles').then((r) => r.data),
