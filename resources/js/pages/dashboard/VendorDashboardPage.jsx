@@ -1476,16 +1476,41 @@ export default function VendorDashboardPage() {
                                                                 </button>
                                                             </>
                                                         ) : (
-                                                            <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
-                                                                {{
-                                                                    pending: 'قيد المراجعة',
-                                                                    accepted: 'مقبول — جاهز للمعاينة',
-                                                                    rejected: 'مرفوض',
-                                                                    withdrawn: 'ملغي من المتقدم',
-                                                                    contracted: 'تم إصدار العقد',
-                                                                    cancelled: 'ملغي',
-                                                                }[app.status] || app.status}
-                                                            </span>
+                                                            <>
+                                                                <span className="rounded-lg bg-[#EEF2FA] px-2.5 py-1 text-xs font-bold text-[#19326A]">
+                                                                    {{
+                                                                        pending: 'قيد المراجعة',
+                                                                        accepted: 'مقبول — جاهز للمعاينة',
+                                                                        rejected: 'مرفوض',
+                                                                        withdrawn: 'ملغي من المتقدم',
+                                                                        contracted: 'تم إصدار العقد',
+                                                                        cancelled: 'ملغي',
+                                                                    }[app.status] || app.status}
+                                                                </span>
+                                                                {Array.isArray(app.contract?.payments) && app.contract.payments.length > 0 && (() => {
+                                                                    const allPaid = app.contract.payments.every((p) => p.status === 'paid');
+                                                                    const hasPendingProof = app.contract.payments.some(
+                                                                        (p) => p.status !== 'paid' && p.transaction?.status === 'pending'
+                                                                    );
+                                                                    return (
+                                                                        <span
+                                                                            className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
+                                                                                allPaid
+                                                                                    ? 'bg-emerald-50 text-[#0F766E]'
+                                                                                    : hasPendingProof
+                                                                                      ? 'bg-[#FFF4E5] text-[#92400E]'
+                                                                                      : 'bg-zinc-200/70 text-zinc-700'
+                                                                            }`}
+                                                                        >
+                                                                            {allPaid
+                                                                                ? 'الدفعات مسددة'
+                                                                                : hasPendingProof
+                                                                                  ? 'إيصال قيد مراجعة الإدارة'
+                                                                                  : 'بانتظار سداد المستأجر'}
+                                                                        </span>
+                                                                    );
+                                                                })()}
+                                                            </>
                                                         )}
                                                     </div>
                                                 </div>

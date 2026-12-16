@@ -299,6 +299,8 @@ class RoomRentalService
                 'applicant:id,name,avatar,phone',
                 'applicant.creditProfile:id,user_id,score,tier,on_time_payments_count,late_payments_count',
                 'contract:id,contract_number,status',
+                'contract.payments:id,contract_id,amount,due_date,status,transaction_id',
+                'contract.payments.transaction:id,status,method',
             ]);
 
         if ($roomListingId !== null) {

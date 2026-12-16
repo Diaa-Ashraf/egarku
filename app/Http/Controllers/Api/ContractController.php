@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contract\RecordContractPaymentRequest;
 use App\Services\ContractService;
+use App\Services\RoomRentalService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,7 @@ class ContractController extends Controller
 
     public function __construct(
         private readonly ContractService $contractService,
+        private readonly RoomRentalService $roomRentalService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -26,7 +28,23 @@ class ContractController extends Controller
             (int) $request->integer('per_page', 15)
         );
 
-        return $this->paginated($contracts, 'تم جلب عقود الإيجار بنجاح.');
+        return response()->json([
+            'status' => true,
+            'data' => $contracts->items(),
+            'payment_channels' => $this->roomRentalService->getManualPaymentChannels(),
+            'meta' => [
+                'current_page' => $contracts->currentPage(),
+                'per_page' => $contracts->perPage(),
+                'total' => $contracts->total(),
+                'last_page' => $contracts->lastPage(),
+            ],
+            'links' => [
+                'first' => $contracts->url(1),
+                'last' => $contracts->url($contracts->lastPage()),
+                'prev' => $contracts->previousPageUrl(),
+                'next' => $contracts->nextPageUrl(),
+            ],
+        ]);
     }
 
     public function show(Request $request, int $id): JsonResponse

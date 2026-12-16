@@ -8,6 +8,7 @@ enum ContractStatus: string
 {
     case Draft = 'draft';
     case PendingSignatures = 'pending_signatures';
+    case PendingPayment = 'pending_payment';
     case Active = 'active';
     case Completed = 'completed';
     case Disputed = 'disputed';
@@ -19,6 +20,7 @@ enum ContractStatus: string
         return match ($this) {
             self::Draft => 'مسودة',
             self::PendingSignatures => 'بانتظار التوقيع',
+            self::PendingPayment => 'بانتظار السداد',
             self::Active => 'نشط',
             self::Completed => 'مكتمل',
             self::Disputed => 'متنازع عليه',
@@ -32,6 +34,7 @@ enum ContractStatus: string
         return match ($this) {
             self::Draft => 'gray',
             self::PendingSignatures => 'warning',
+            self::PendingPayment => 'warning',
             self::Active => 'success',
             self::Completed => 'info',
             self::Disputed => 'danger',

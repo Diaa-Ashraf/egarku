@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\ContractPaymentStatus;
+use App\Enums\ContractStatus;
 use App\Enums\VerificationType;
 use App\Filament\Resources\Ads\Pages\CreateAd;
 use App\Filament\Resources\Ads\Pages\EditAd;
@@ -14,6 +16,7 @@ use App\Models\Area;
 use App\Models\Category;
 use App\Models\City;
 use App\Models\ContactLog;
+use App\Models\ContractPayment;
 use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\Plan;
@@ -1371,5 +1374,112 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         Sanctum::actingAs($clientUser);
         $myAfter = $this->getJson('/api/rooms/applications/my')->assertOk();
         $this->assertSame('01055551111', $myAfter->json('data.0.room_listing.host.phone'));
+    }
+
+    public function test_qa9_phase2_contract_payment_guards_and_status_visibility(): void
+    {
+        Storage::fake('public');
+        $this->seed(FeatureFlagSeeder::class);
+        FeatureFlag::where('key', 'electronic_contracts')->firstOrFail()->update(['status' => 'live']);
+        Cache::forget('feature_flag_electronic_contracts');
+        Cache::forget('feature_flags_all');
+
+        [$vendorUser, $clientUser, , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        Setting::set('vodafone_number', '01099887766', 'payment');
+        Setting::set('instapay_number', 'qa9@instapay', 'payment');
+
+        $roomAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة المرحلة الثانية لاختبار الدفع والعقد',
+            'description' => 'غرفة مكيفة باشتراك عقد إلكتروني كامل ودفع موثق.',
+            'price' => 3500,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'status' => 'active',
+        ]);
+
+        $roomListing = RoomListing::create([
+            'ad_id' => $roomAd->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'monthly_rent' => 3500,
+            'deposit_amount' => 0,
+            'min_stay_months' => 1,
+            'gender_preference' => 'any',
+            'is_active' => true,
+        ]);
+
+        Sanctum::actingAs($clientUser);
+        $appId = (int) $this->postJson("/api/rooms/{$roomListing->id}/apply", [
+            'move_in_date' => now()->addDays(2)->toDateString(),
+            'stay_months' => 3,
+            'occupation' => 'مهندس',
+            'smoker' => false,
+            'has_pets' => false,
+            'gender' => 'male',
+        ])->assertCreated()->json('data.id');
+
+        Sanctum::actingAs($vendorUser);
+        $acceptResp = $this->postJson("/api/dashboard/rooms/applications/{$appId}/accept")->assertOk();
+        $contractId = (int) $acceptResp->json('data.contract.id');
+        $this->assertGreaterThan(0, $contractId);
+
+        // Tenant signs contract before paying -> must stay pending_payment, never active
+        Sanctum::actingAs($clientUser);
+        $this->postJson("/api/contracts/{$contractId}/sign")
+            ->assertOk()
+            ->assertJsonPath('data.status', ContractStatus::PendingPayment->value);
+
+        // Complete cannot bypass unpaid payments
+        $this->postJson("/api/contracts/{$contractId}/complete")
+            ->assertStatus(422);
+
+        // Contracts index exposes payment_channels + nested payments for tenant payment CTA
+        $contractsResp = $this->getJson('/api/contracts')->assertOk();
+        $contractsResp
+            ->assertJsonPath('payment_channels.vodafone_cash', '01099887766')
+            ->assertJsonPath('data.0.status', ContractStatus::PendingPayment->value);
+
+        $firstPaymentId = (int) $contractsResp->json('data.0.payments.0.id');
+        $this->assertGreaterThan(0, $firstPaymentId);
+
+        // Tenant submits payment proof -> visible to vendor in dashboard/rooms/applications
+        $this->post("/api/rooms/payments/{$firstPaymentId}/pay", [
+            'method' => 'vodafone_cash',
+            'reference' => '01012345678',
+            'proof_image' => UploadedFile::fake()->image('receipt.png', 400, 600),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        Sanctum::actingAs($vendorUser);
+        $this->getJson('/api/dashboard/rooms/applications')
+            ->assertOk()
+            ->assertJsonPath('data.0.contract.payments.0.transaction.status', 'pending');
+
+        // Confirm all payments paid -> contract transitions to active and can now be completed
+        $payments = ContractPayment::where('contract_id', $contractId)->get();
+        foreach ($payments as $payment) {
+            $this->postJson("/api/contract-payments/{$payment->id}/mark-paid")
+                ->assertOk()
+                ->assertJsonPath('data.status', ContractPaymentStatus::Paid->value);
+        }
+
+        $this->assertDatabaseHas('rental_contracts', [
+            'id' => $contractId,
+            'status' => ContractStatus::Active->value,
+        ]);
+
+        $this->getJson('/api/dashboard/rooms/applications')
+            ->assertOk()
+            ->assertJsonPath('data.0.contract.payments.0.status', ContractPaymentStatus::Paid->value);
+
+        $this->postJson("/api/contracts/{$contractId}/complete")
+            ->assertOk()
+            ->assertJsonPath('data.status', ContractStatus::Completed->value);
     }
 }

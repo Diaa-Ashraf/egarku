@@ -47,7 +47,14 @@ class RoomApplicationResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with(['roomListing', 'ad', 'applicant', 'contract']);
+            ->with([
+                'roomListing',
+                'ad',
+                'applicant',
+                'contract',
+                'contract.payments:id,contract_id,status,transaction_id',
+                'contract.payments.transaction:id,status',
+            ]);
     }
 
     public static function table(Table $table): Table

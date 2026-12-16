@@ -2,17 +2,25 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CheckCircle2, FileSignature, Star, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, FileSignature, Star, X } from 'lucide-react';
 import { featuresApi } from '../../api/modules/featuresApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
+import RoomPaymentModal from '../../components/features/RoomPaymentModal';
 
 const CONTRACT_STATUS_LABELS = {
     draft: 'مسودة',
     pending_signatures: 'بانتظار التوقيع',
+    pending_payment: 'بانتظار السداد',
     active: 'نشط',
     completed: 'مكتمل',
     terminated: 'منتهي',
+};
+
+const PAYMENT_TYPE_LABELS = {
+    fee: 'رسوم المنصة',
+    rent: 'دفعة الإيجار',
+    deposit: 'مبلغ التأمين',
 };
 
 function formatCalendarDate(value) {
@@ -44,6 +52,8 @@ export default function ContractsPage() {
     const contractsLive = isFeatureLive('electronic_contracts');
     const reduceMotion = useReducedMotion();
     const [contracts, setContracts] = useState([]);
+    const [paymentChannels, setPaymentChannels] = useState({ vodafone_cash: '', instapay: '', manual_payment_note: '' });
+    const [payingPayment, setPayingPayment] = useState(null);
     const [loading, setLoading] = useState(true);
     const [reviewModal, setReviewModal] = useState(null);
     const [rating, setRating] = useState(5);
@@ -61,7 +71,12 @@ export default function ContractsPage() {
         setLoading(true);
         featuresApi
             .getContracts()
-            .then((res) => setContracts(res?.data || []))
+            .then((res) => {
+                setContracts(res?.data || []);
+                if (res?.payment_channels) {
+                    setPaymentChannels(res.payment_channels);
+                }
+            })
             .catch(() => setContracts([]))
             .finally(() => setLoading(false));
     }, [user, contractsLive]);
@@ -231,10 +246,78 @@ export default function ContractsPage() {
                                     )}
                                 </div>
                             </div>
+                            {Array.isArray(c.payments) && c.payments.length > 0 && (
+                                <div className="mt-4 space-y-2 border-t border-zinc-100 pt-3">
+                                    {c.payments.map((pmt) => {
+                                        const hasPendingProof = pmt.status !== 'paid' && pmt.transaction?.status === 'pending';
+                                        const canTenantPay =
+                                            pmt.status !== 'paid' &&
+                                            !hasPendingProof &&
+                                            Number(c.tenant_id) === Number(user.id) &&
+                                            c.status !== 'terminated' &&
+                                            c.status !== 'completed';
+                                        return (
+                                            <div
+                                                key={pmt.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs"
+                                            >
+                                                <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                                                    <span className="font-extrabold text-[#19326A]">
+                                                        {PAYMENT_TYPE_LABELS[pmt.payment_type] || 'دفعة مستحقة'}:{' '}
+                                                        {Number(pmt.amount || 0).toLocaleString('ar-EG')} ج.م
+                                                    </span>
+                                                    {pmt.due_date && (
+                                                        <span className="text-zinc-500">
+                                                            (استحقاق: {formatCalendarDate(pmt.due_date)})
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                {pmt.status === 'paid' ? (
+                                                    <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-bold text-[#0F766E]">
+                                                        مدفوعة
+                                                    </span>
+                                                ) : hasPendingProof ? (
+                                                    <span className="rounded-lg bg-[#FFF4E5] px-2.5 py-1 font-bold text-[#92400E]">
+                                                        قيد مراجعة الإيصال
+                                                    </span>
+                                                ) : canTenantPay ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setPayingPayment({
+                                                                ...pmt,
+                                                                appTitle: c.ad?.title || c.contract_number || 'عقد إيجار',
+                                                            })
+                                                        }
+                                                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#19326A] px-3 py-1.5 font-bold text-white transition hover:bg-[#122550]"
+                                                    >
+                                                        <CreditCard className="h-3.5 w-3.5" />
+                                                        <span>سداد الدفعة</span>
+                                                    </button>
+                                                ) : (
+                                                    <span className="rounded-lg bg-zinc-200/70 px-2.5 py-1 font-bold text-zinc-700">
+                                                        بانتظار السداد
+                                                    </span>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                     ))}
                 </div>
             )}
+
+            <RoomPaymentModal
+                payment={payingPayment}
+                paymentChannels={paymentChannels}
+                onClose={() => setPayingPayment(null)}
+                onSuccess={async (message) => {
+                    setMsg(message);
+                    loadContracts();
+                }}
+            />
 
             {reviewModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">

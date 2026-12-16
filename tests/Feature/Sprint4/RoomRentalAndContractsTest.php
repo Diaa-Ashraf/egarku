@@ -226,11 +226,27 @@ class RoomRentalAndContractsTest extends TestCase
         $this->assertCount(2, $depositPayments);
         $this->assertEquals(2000.00, (float) $depositPayments[0]->amount);
 
-        // Tenant signs contract -> transitions to Active
+        // Tenant signs contract -> transitions to PendingPayment while fee & rent remain unpaid
         Sanctum::actingAs($applicant);
         $signResponse = $this->postJson("/api/contracts/{$contractId}/sign");
         $signResponse->assertOk()
-            ->assertJsonPath('data.status', ContractStatus::Active->value);
+            ->assertJsonPath('data.status', ContractStatus::PendingPayment->value);
+
+        // Paying required fee and rent payments transitions contract to Active
+        $requiredPayments = ContractPayment::where('contract_id', $contractId)
+            ->whereIn('payment_type', [ContractPaymentType::Fee->value, ContractPaymentType::Rent->value])
+            ->get();
+
+        foreach ($requiredPayments as $requiredPayment) {
+            $this->postJson("/api/contract-payments/{$requiredPayment->id}/mark-paid")
+                ->assertOk()
+                ->assertJsonPath('data.status', ContractPaymentStatus::Paid->value);
+        }
+
+        $this->assertDatabaseHas('rental_contracts', [
+            'id' => $contractId,
+            'status' => ContractStatus::Active->value,
+        ]);
     }
 
     public function test_marking_contract_payment_paid_updates_status_and_credit_score(): void

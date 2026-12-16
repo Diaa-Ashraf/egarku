@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\RoomApplications\Tables;
 
+use App\Enums\ContractPaymentStatus;
 use App\Enums\RoomApplicationStatus;
+use App\Models\RoomApplication;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -52,6 +54,31 @@ class RoomApplicationsTable
                 TextColumn::make('contract.contract_number')
                     ->label('رقم العقد')
                     ->placeholder('-'),
+                TextColumn::make('payment_status_label')
+                    ->label('حالة السداد')
+                    ->state(static function (RoomApplication $record): string {
+                        $payments = $record->contract?->payments;
+                        if (! $payments || $payments->isEmpty()) {
+                            return '-';
+                        }
+
+                        if ($payments->every(static fn ($p): bool => $p->status === ContractPaymentStatus::Paid)) {
+                            return 'مدفوعة';
+                        }
+
+                        if ($payments->contains(static fn ($p): bool => $p->status !== ContractPaymentStatus::Paid && $p->transaction?->status === 'pending')) {
+                            return 'قيد مراجعة الإيصال';
+                        }
+
+                        return 'غير مسددة';
+                    })
+                    ->badge()
+                    ->color(static fn (string $state): string => match ($state) {
+                        'مدفوعة' => 'success',
+                        'قيد مراجعة الإيصال' => 'warning',
+                        'غير مسددة' => 'danger',
+                        default => 'gray',
+                    }),
                 TextColumn::make('created_at')
                     ->label('تاريخ الطلب')
                     ->dateTime('d/m/Y H:i')

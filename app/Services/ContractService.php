@@ -32,7 +32,8 @@ class ContractService
                 'ad:id,title,share_slug,area_id',
                 'landlord:id,name,phone',
                 'tenant:id,name,phone',
-                'payments:id,contract_id,payment_type,due_date,amount,paid_amount,status,paid_at,days_late',
+                'payments:id,contract_id,payment_type,due_date,amount,paid_amount,status,paid_at,days_late,transaction_id',
+                'payments.transaction:id,status,method',
             ])
             ->select([
                 'id',
@@ -96,7 +97,10 @@ class ContractService
             }
 
             if ($contract->landlord_signed_at !== null && $contract->tenant_signed_at !== null && $contract->status === ContractStatus::PendingSignatures) {
-                $contract->update(['status' => ContractStatus::Active->value]);
+                $nextStatus = $this->hasUnpaidRequiredPayments($contract)
+                    ? ContractStatus::PendingPayment->value
+                    : ContractStatus::Active->value;
+                $contract->update(['status' => $nextStatus]);
             }
 
             return $contract->fresh(['payments', 'ad:id,title,share_slug']);
@@ -152,7 +156,12 @@ class ContractService
                 );
             }
 
-            if ($contract->status === ContractStatus::PendingSignatures && $contract->landlord_signed_at !== null && $contract->tenant_signed_at !== null) {
+            if (
+                in_array($contract->status, [ContractStatus::PendingPayment, ContractStatus::PendingSignatures], true)
+                && $contract->landlord_signed_at !== null
+                && $contract->tenant_signed_at !== null
+                && ! $this->hasUnpaidRequiredPayments($contract)
+            ) {
                 $contract->update(['status' => ContractStatus::Active->value]);
             }
 
@@ -168,6 +177,14 @@ class ContractService
 
             if ($contract->status === ContractStatus::Completed) {
                 return $contract;
+            }
+
+            $hasUnpaid = $contract->payments()
+                ->where('status', '!=', ContractPaymentStatus::Paid->value)
+                ->exists();
+
+            if ($contract->status !== ContractStatus::Active || $hasUnpaid) {
+                throw new UnprocessableEntityHttpException('لا يمكن إتمام العقد قبل تفعيله وسداد كافة الدفعات المستحقة.');
             }
 
             $contract->update(['status' => ContractStatus::Completed->value]);
@@ -217,5 +234,13 @@ class ContractService
         if ((int) $contract->landlord_id !== $userId && (int) $contract->tenant_id !== $userId) {
             throw new AccessDeniedHttpException('غير مصرح لك بالوصول إلى هذا العقد.');
         }
+    }
+
+    private function hasUnpaidRequiredPayments(RentalContract $contract): bool
+    {
+        return $contract->payments()
+            ->whereIn('payment_type', ['rent', 'fee'])
+            ->where('status', '!=', ContractPaymentStatus::Paid->value)
+            ->exists();
     }
 }
