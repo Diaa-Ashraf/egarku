@@ -21,6 +21,7 @@ use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
 use App\Support\CacheVersion;
 use App\Traits\AppliesSmartAdFilters;
+use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Cache;
@@ -222,42 +223,39 @@ class AdService implements AdServiceInterface
     // تعديل إعلان
     public function update(int $id, array $data, int $userId): object
     {
-        $ad = Ad::findOrFail($id);
+        $ad = Ad::with('roomListing')->findOrFail($id);
 
         if ((int) $ad->user_id !== $userId) {
             throw new \Exception('غير مصرح', 403);
         }
 
         DB::transaction(function () use ($ad, $data): void {
-            $updatePayload = [
-                ...collect($data)->only([
-                    'title',
-                    'description',
-                    'price',
-                    'weekly_price',
-                    'price_unit',
-                    'area_id',
-                    'is_for_expats',
-                    'is_for_students',
-                    'available_from',
-                    'available_to',
-                    'property_type',
-                    'bedrooms_count',
-                    'bathrooms_count',
-                    'area_sqm',
-                    'finishing_type',
-                    'is_furnished',
-                    'min_rental_months',
-                    'pets_allowed',
-                    'has_parking',
-                    'is_b2b_ready',
-                    'latitude',
-                    'longitude',
-                    'address',
-                    'virtual_tour_url',
-                ])->toArray(),
-                'status' => 'pending', // يرجع للمراجعة بعد التعديل
-            ];
+            $updatePayload = collect($data)->only([
+                'title',
+                'description',
+                'price',
+                'weekly_price',
+                'price_unit',
+                'area_id',
+                'is_for_expats',
+                'is_for_students',
+                'available_from',
+                'available_to',
+                'property_type',
+                'bedrooms_count',
+                'bathrooms_count',
+                'area_sqm',
+                'finishing_type',
+                'is_furnished',
+                'min_rental_months',
+                'pets_allowed',
+                'has_parking',
+                'is_b2b_ready',
+                'latitude',
+                'longitude',
+                'address',
+                'virtual_tour_url',
+            ])->toArray();
 
             if ($this->isFurnishedFinishing($updatePayload['finishing_type'] ?? null)) {
                 $updatePayload['is_furnished'] = true;
@@ -268,12 +266,20 @@ class AdService implements AdServiceInterface
                 $updatePayload['property_type'] = PropertyType::Room->value;
             }
 
-            $ad->update($updatePayload);
+            $hasScalarChanges = $this->hasAdScalarChanges($ad, $updatePayload);
 
-            // Update dynamic marketplace fields.
             $normalizedFields = $this->normalizeDynamicFields($data['fields'] ?? [], (int) $ad->marketplace_id);
+            $hasFieldChanges = false;
             if ($normalizedFields !== []) {
+                $existingFields = AdFieldValue::query()
+                    ->where('ad_id', $ad->id)
+                    ->pluck('value', 'field_id')
+                    ->all();
+
                 foreach ($normalizedFields as $fieldId => $value) {
+                    if (! array_key_exists($fieldId, $existingFields) || (string) $existingFields[$fieldId] !== (string) $value) {
+                        $hasFieldChanges = true;
+                    }
                     AdFieldValue::updateOrCreate(
                         ['ad_id' => $ad->id, 'field_id' => $fieldId],
                         ['value' => $value]
@@ -281,23 +287,137 @@ class AdService implements AdServiceInterface
                 }
             }
 
-            // تحديث الأمينيتيز
+            $hasAmenityChanges = false;
             if (isset($data['amenities'])) {
-                $ad->amenities()->sync($data['amenities']);
+                $incomingAmenities = array_values(array_unique(array_map('intval', (array) $data['amenities'])));
+                sort($incomingAmenities);
+                $existingAmenities = $ad->amenities()->pluck('amenities.id')->map(static fn ($v): int => (int) $v)->all();
+                sort($existingAmenities);
+
+                if ($incomingAmenities !== $existingAmenities) {
+                    $hasAmenityChanges = true;
+                    $ad->amenities()->sync($data['amenities']);
+                }
             }
 
-            if ($hasRoomToggle) {
-                app(RoomRentalService::class)->syncFromAdminForm($ad->fresh(), [
-                    'is_room_rental' => (bool) $data['is_room_rental'],
-                    'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
-                    'bed_count' => (int) ($data['bed_count'] ?? 1),
-                    'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
-                    'utilities_included' => (bool) ($data['utilities_included'] ?? true),
+            $roomConfig = $hasRoomToggle ? [
+                'is_room_rental' => (bool) $data['is_room_rental'],
+                'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
+                'bed_count' => (int) ($data['bed_count'] ?? 1),
+                'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
+                'utilities_included' => (bool) ($data['utilities_included'] ?? true),
+            ] : [];
+            $hasRoomChanges = $hasRoomToggle && $this->hasRoomListingChanges($ad, $roomConfig, $updatePayload['price'] ?? $ad->price);
+
+            $hasChanges = $hasScalarChanges || $hasFieldChanges || $hasAmenityChanges || $hasRoomChanges;
+
+            if ($hasChanges) {
+                $ad->update([
+                    ...$updatePayload,
+                    'status' => 'pending', // يرجع للمراجعة فقط عند وجود تعديل فعلي
                 ]);
+            }
+
+            if ($hasRoomChanges) {
+                app(RoomRentalService::class)->syncFromAdminForm($ad->fresh(), $roomConfig);
             }
         });
 
         return $ad->fresh(['roomListing:id,ad_id,room_type,bed_count,gender_preference,utilities_included,monthly_rent,is_active']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function hasAdScalarChanges(Ad $ad, array $payload): bool
+    {
+        $floatKeys = ['price', 'weekly_price', 'latitude', 'longitude'];
+        $intKeys = ['area_id', 'bedrooms_count', 'bathrooms_count', 'area_sqm', 'min_rental_months'];
+        $boolKeys = ['is_for_expats', 'is_for_students', 'is_furnished', 'pets_allowed', 'has_parking', 'is_b2b_ready'];
+        $dateKeys = ['available_from', 'available_to'];
+
+        foreach ($payload as $key => $newVal) {
+            $oldVal = $ad->getAttribute($key);
+
+            if (in_array($key, $floatKeys, true)) {
+                $oldEmpty = $oldVal === null || $oldVal === '';
+                $newEmpty = $newVal === null || $newVal === '';
+                if ($oldEmpty && $newEmpty) {
+                    continue;
+                }
+                if ($oldEmpty !== $newEmpty || abs((float) $oldVal - (float) $newVal) > 0.00001) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (in_array($key, $intKeys, true)) {
+                $oldEmpty = $oldVal === null || $oldVal === '';
+                $newEmpty = $newVal === null || $newVal === '';
+                if ($oldEmpty && $newEmpty) {
+                    continue;
+                }
+                if ($oldEmpty !== $newEmpty || (int) $oldVal !== (int) $newVal) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (in_array($key, $boolKeys, true)) {
+                if ((bool) $oldVal !== (bool) $newVal) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if (in_array($key, $dateKeys, true)) {
+                $oldDate = $oldVal instanceof Carbon ? $oldVal->toDateString() : ($oldVal ? Carbon::parse((string) $oldVal)->toDateString() : null);
+                $newDate = $newVal ? Carbon::parse((string) $newVal)->toDateString() : null;
+                if ($oldDate !== $newDate) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            $oldStr = $oldVal === null ? null : (string) $oldVal;
+            $newStr = $newVal === null ? null : (string) $newVal;
+            if ($oldStr !== $newStr) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $roomConfig
+     */
+    private function hasRoomListingChanges(Ad $ad, array $roomConfig, mixed $price): bool
+    {
+        $existing = $ad->roomListing;
+        $incomingActive = (bool) ($roomConfig['is_room_rental'] ?? false);
+        $currentActive = (bool) ($existing?->is_active);
+
+        if ($incomingActive !== $currentActive) {
+            return true;
+        }
+
+        if (! $incomingActive || ! $existing) {
+            return false;
+        }
+
+        $currentType = $existing->room_type instanceof \BackedEnum ? $existing->room_type->value : (string) $existing->room_type;
+        $currentGender = $existing->gender_preference instanceof \BackedEnum ? $existing->gender_preference->value : (string) $existing->gender_preference;
+
+        return $currentType !== (string) $roomConfig['room_type']
+            || (int) $existing->bed_count !== (int) $roomConfig['bed_count']
+            || $currentGender !== (string) $roomConfig['gender_preference']
+            || (bool) $existing->utilities_included !== (bool) $roomConfig['utilities_included']
+            || abs((float) $existing->monthly_rent - (float) $price) > 0.00001;
     }
 
     private function isFurnishedFinishing(?string $finishingType): bool

@@ -1597,4 +1597,72 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $this->deleteJson("/api/ads/{$liveAd->id}")->assertOk();
         $this->assertSoftDeleted('ads', ['id' => $liveAd->id]);
     }
+
+    public function test_qa11_noop_ad_edit_keeps_active_and_real_edit_reverts_to_pending(): void
+    {
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $activeAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة نشطة لاختبار الحفظ بدون تعديل',
+            'description' => 'غرفة مفروشة بالكامل قريبة من الجامعة ومتاحة فوراً للمعاينة.',
+            'price' => 3500.00,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'finishing_type' => 'furnished',
+            'is_furnished' => true,
+            'is_for_students' => false,
+            'is_for_expats' => false,
+            'is_b2b_ready' => false,
+            'status' => 'active',
+        ]);
+
+        RoomListing::create([
+            'ad_id' => $activeAd->id,
+            'host_user_id' => $vendorUser->id,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'monthly_rent' => 3500.00,
+            'gender_preference' => 'any',
+            'utilities_included' => true,
+            'is_active' => true,
+        ]);
+
+        // Submitting identical values (with numeric price 3500 vs DB 3500.00) must keep status=active
+        Sanctum::actingAs($vendorUser);
+        $this->putJson("/api/ads/{$activeAd->id}", [
+            'title' => 'غرفة نشطة لاختبار الحفظ بدون تعديل',
+            'description' => 'غرفة مفروشة بالكامل قريبة من الجامعة ومتاحة فوراً للمعاينة.',
+            'price' => 3500,
+            'price_unit' => 'monthly',
+            'finishing_type' => 'furnished',
+            'is_furnished' => true,
+            'is_for_students' => false,
+            'is_for_expats' => false,
+            'is_b2b_ready' => false,
+            'is_room_rental' => true,
+            'room_type' => 'private_room',
+            'bed_count' => 1,
+            'gender_preference' => 'any',
+            'utilities_included' => true,
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('message', 'تم حفظ الإعلان بدون تغييرات');
+
+        $this->assertDatabaseHas('ads', ['id' => $activeAd->id, 'status' => 'active']);
+
+        // Submitting an actual change (title / price) must revert status=pending for admin moderation
+        $this->putJson("/api/ads/{$activeAd->id}", [
+            'title' => 'غرفة بعد تعديل السعر',
+            'price' => 3800,
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('message', 'تم التعديل وإعادة الإرسال للمراجعة');
+
+        $this->assertDatabaseHas('ads', ['id' => $activeAd->id, 'status' => 'pending']);
+    }
 }

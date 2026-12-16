@@ -210,6 +210,7 @@ export default function Phase2WaitlistPage() {
     const [activeCategory, setActiveCategory] = useState('all');
     const [activeFeatureKey, setActiveFeatureKey] = useState(null);
     const [form, setForm] = useState({ role_type: '', name: '', phone: '', email: '' });
+    const [formErrors, setFormErrors] = useState({});
     const [feedback, setFeedback] = useState({ type: '', text: '' });
     const [submitting, setSubmitting] = useState(false);
 
@@ -248,6 +249,7 @@ export default function Phase2WaitlistPage() {
     const openFeatureModal = (featureKey) => {
         const meta = FEATURE_DETAILS[featureKey];
         setActiveFeatureKey(featureKey);
+        setFormErrors({});
         setFeedback({ type: '', text: '' });
         setForm((prev) => ({
             ...prev,
@@ -263,22 +265,49 @@ export default function Phase2WaitlistPage() {
 
         setFeedback({ type: '', text: '' });
 
+        const errors = {};
         if (!form.role_type) {
-            setFeedback({ type: 'error', text: 'يرجى تحديد صفتك (مالك / مستأجر / شركة).' });
+            errors.role_type = 'يرجى تحديد صفتك (مالك / مستأجر / شركة).';
+        }
+        if (!form.name.trim()) {
+            errors.name = 'يرجى إدخال الاسم الكامل.';
+        }
+        if (!form.phone.trim()) {
+            errors.phone = 'يرجى إدخال رقم الموبايل للتواصل.';
+        }
+
+        if (Object.keys(errors).length > 0) {
+            setFormErrors(errors);
+            setFeedback({ type: 'error', text: 'يرجى استكمال الحقول المطلوبة قبل الإرسال.' });
             return;
         }
 
+        setFormErrors({});
         setSubmitting(true);
         try {
-            await publicApi.joinWaitlist({ feature_key: activeFeatureKey, ...form });
+            await publicApi.joinWaitlist({
+                feature_key: activeFeatureKey,
+                role_type: form.role_type,
+                name: form.name.trim(),
+                phone: form.phone.trim(),
+                ...(form.email.trim() ? { email: form.email.trim() } : {}),
+            });
             setFeedback({
                 type: 'success',
                 text: 'تم تسجيلك في قائمة الانتظار بنجاح! سنبلغك فور فتح هذه الميزة وتفعيل أولويتك.',
             });
             setForm((prev) => ({ ...prev, name: '', phone: '', email: '' }));
         } catch (err) {
-            const firstErr = err?.response?.data?.errors
-                ? Object.values(err.response.data.errors).flat()[0]
+            const apiErrors = err?.response?.data?.errors || {};
+            if (Object.keys(apiErrors).length > 0) {
+                setFormErrors({
+                    role_type: apiErrors.role_type?.[0],
+                    name: apiErrors.name?.[0],
+                    phone: apiErrors.phone?.[0],
+                });
+            }
+            const firstErr = Object.keys(apiErrors).length > 0
+                ? Object.values(apiErrors).flat()[0]
                 : null;
             setFeedback({
                 type: 'error',
@@ -532,6 +561,7 @@ export default function Phase2WaitlistPage() {
                             {/* Box 4: Integrated Waitlist Signup Form */}
                             <form
                                 onSubmit={handleJoin}
+                                noValidate
                                 className="mt-6 rounded-2xl border border-[#19326A]/20 bg-[#EEF2FA]/55 p-4 sm:p-5"
                             >
                                 <h3 className="text-base font-extrabold text-[#19326A]">
@@ -556,44 +586,87 @@ export default function Phase2WaitlistPage() {
                                 )}
 
                                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                    <select
-                                        required
-                                        aria-label="صفة المستخدم"
-                                        value={form.role_type}
-                                        onChange={(e) => setForm({ ...form, role_type: e.target.value })}
-                                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm font-semibold text-[#18181B] focus:border-[#E68A2E] focus:outline-none"
-                                    >
-                                        <option value="">اختر صفتك (مالك / مستأجر / شركة)</option>
-                                        <option value="landlord">مالك عقار / مؤجر</option>
-                                        <option value="tenant">مستأجر / باحث عن سكن</option>
-                                        <option value="company">شركة / جهة عمل</option>
-                                    </select>
+                                    <div>
+                                        <select
+                                            aria-label="صفة المستخدم"
+                                            aria-invalid={Boolean(formErrors.role_type)}
+                                            value={form.role_type}
+                                            onChange={(e) => {
+                                                setForm({ ...form, role_type: e.target.value });
+                                                if (formErrors.role_type) {
+                                                    setFormErrors((prev) => ({ ...prev, role_type: undefined }));
+                                                }
+                                            }}
+                                            className={`h-11 w-full rounded-xl border bg-white px-3 text-sm font-semibold text-[#18181B] focus:border-[#E68A2E] focus:outline-none ${
+                                                formErrors.role_type ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                            }`}
+                                        >
+                                            <option value="">اختر صفتك (مالك / مستأجر / شركة)</option>
+                                            <option value="landlord">مالك عقار / مؤجر</option>
+                                            <option value="tenant">مستأجر / باحث عن سكن</option>
+                                            <option value="company">شركة / جهة عمل</option>
+                                        </select>
+                                        {formErrors.role_type && (
+                                            <p className="mt-1 text-xs font-bold text-rose-600">{formErrors.role_type}</p>
+                                        )}
+                                    </div>
 
-                                    <input
-                                        type="text"
-                                        required
-                                        placeholder="الاسم الكامل"
-                                        value={form.name}
-                                        onChange={(e) => setForm({ ...form, name: e.target.value })}
-                                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#E68A2E] focus:outline-none"
-                                    />
+                                    <div>
+                                        <input
+                                            type="text"
+                                            aria-label="الاسم الكامل"
+                                            aria-invalid={Boolean(formErrors.name)}
+                                            placeholder="الاسم الكامل"
+                                            value={form.name}
+                                            onChange={(e) => {
+                                                setForm({ ...form, name: e.target.value });
+                                                if (formErrors.name) {
+                                                    setFormErrors((prev) => ({ ...prev, name: undefined }));
+                                                }
+                                            }}
+                                            className={`h-11 w-full rounded-xl border bg-white px-3 text-sm focus:border-[#E68A2E] focus:outline-none ${
+                                                formErrors.name ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                            }`}
+                                        />
+                                        {formErrors.name && (
+                                            <p className="mt-1 text-xs font-bold text-rose-600">{formErrors.name}</p>
+                                        )}
+                                    </div>
 
-                                    <input
-                                        type="tel"
-                                        required
-                                        placeholder="رقم الموبايل (مثال: 01012345678)"
-                                        value={form.phone}
-                                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm tabular-nums focus:border-[#E68A2E] focus:outline-none"
-                                    />
+                                    <div>
+                                        <input
+                                            type="tel"
+                                            dir="ltr"
+                                            aria-label="رقم الموبايل"
+                                            aria-invalid={Boolean(formErrors.phone)}
+                                            placeholder="رقم الموبايل (مثال: 01012345678)"
+                                            value={form.phone}
+                                            onChange={(e) => {
+                                                setForm({ ...form, phone: e.target.value });
+                                                if (formErrors.phone) {
+                                                    setFormErrors((prev) => ({ ...prev, phone: undefined }));
+                                                }
+                                            }}
+                                            className={`h-11 w-full rounded-xl border bg-white px-3 text-sm tabular-nums focus:border-[#E68A2E] focus:outline-none ${
+                                                formErrors.phone ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                            }`}
+                                        />
+                                        {formErrors.phone && (
+                                            <p className="mt-1 text-xs font-bold text-rose-600">{formErrors.phone}</p>
+                                        )}
+                                    </div>
 
-                                    <input
-                                        type="email"
-                                        placeholder="البريد الإلكتروني (اختياري)"
-                                        value={form.email}
-                                        onChange={(e) => setForm({ ...form, email: e.target.value })}
-                                        className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#E68A2E] focus:outline-none"
-                                    />
+                                    <div>
+                                        <input
+                                            type="email"
+                                            dir="ltr"
+                                            aria-label="البريد الإلكتروني (اختياري)"
+                                            placeholder="البريد الإلكتروني (اختياري)"
+                                            value={form.email}
+                                            onChange={(e) => setForm({ ...form, email: e.target.value })}
+                                            className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-sm focus:border-[#E68A2E] focus:outline-none"
+                                        />
+                                    </div>
                                 </div>
 
                                 <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">

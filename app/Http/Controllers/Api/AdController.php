@@ -46,8 +46,11 @@ class AdController extends Controller
     {
         try {
             $ad = $this->adService->update($id, $request->validated(), (int) auth()->id());
+            $message = ($ad->status ?? null) === 'active'
+                ? 'تم حفظ الإعلان بدون تغييرات'
+                : 'تم التعديل وإعادة الإرسال للمراجعة';
 
-            return $this->success($ad, 'تم التعديل وإعادة الإرسال للمراجعة');
+            return $this->success($ad, $message);
         } catch (ModelNotFoundException) {
             return $this->notFound('الإعلان غير موجود');
         } catch (\Exception $e) {
