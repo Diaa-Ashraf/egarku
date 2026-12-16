@@ -11,6 +11,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 
 class RentalContractForm
 {
@@ -41,7 +42,7 @@ class RentalContractForm
 
                         Select::make('ad_id')
                             ->label('الوحدة / الإعلان')
-                            ->relationship('ad', 'title')
+                            ->relationship('ad', 'title', fn (Builder $query): Builder => $query->withTrashed())
                             ->searchable()
                             ->preload()
                             ->nullable(),
@@ -77,18 +78,24 @@ class RentalContractForm
                         TextInput::make('rent_amount')
                             ->label('قيمة الإيجار')
                             ->numeric()
+                            ->step('0.01')
+                            ->inputMode('decimal')
                             ->prefix('ج.م')
                             ->required(),
 
                         TextInput::make('deposit_amount')
                             ->label('مبلغ التأمين')
                             ->numeric()
+                            ->step('0.01')
+                            ->inputMode('decimal')
                             ->prefix('ج.م')
                             ->default(0),
 
                         TextInput::make('platform_fee_amount')
                             ->label('رسوم المنصة')
                             ->numeric()
+                            ->step('0.01')
+                            ->inputMode('decimal')
                             ->prefix('ج.م')
                             ->default(0),
 

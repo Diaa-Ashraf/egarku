@@ -53,7 +53,7 @@ class RentalContract extends Model
 
     public function ad(): BelongsTo
     {
-        return $this->belongsTo(Ad::class);
+        return $this->belongsTo(Ad::class)->withTrashed();
     }
 
     public function landlord(): BelongsTo

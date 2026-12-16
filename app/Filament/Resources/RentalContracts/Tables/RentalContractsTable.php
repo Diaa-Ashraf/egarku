@@ -6,11 +6,15 @@ namespace App\Filament\Resources\RentalContracts\Tables;
 
 use App\Enums\ContractStatus;
 use App\Enums\ContractType;
+use App\Models\RentalContract;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification as FilamentNotification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -103,6 +107,25 @@ class RentalContractsTable
                 TrashedFilter::make(),
             ])
             ->recordActions([
+                Action::make('change_status')
+                    ->label('تغيير الحالة')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('primary')
+                    ->form([
+                        Select::make('status')
+                            ->label('حالة العقد')
+                            ->options(ContractStatus::options())
+                            ->default(fn (RentalContract $record): string => $record->status instanceof ContractStatus ? $record->status->value : (string) $record->status)
+                            ->required(),
+                    ])
+                    ->action(function (RentalContract $record, array $data): void {
+                        $record->update(['status' => $data['status']]);
+
+                        FilamentNotification::make()
+                            ->title('تم تحديث حالة العقد بنجاح')
+                            ->success()
+                            ->send();
+                    }),
                 EditAction::make(),
             ])
             ->toolbarActions([

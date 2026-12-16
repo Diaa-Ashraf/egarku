@@ -187,6 +187,7 @@ export default function VendorDashboardPage() {
     const [matchingLoading, setMatchingLoading] = useState(false);
     const [pendingDeleteAd, setPendingDeleteAd] = useState(null);
     const [deletingAdId, setDeletingAdId] = useState(null);
+    const [deleteModalError, setDeleteModalError] = useState('');
     const [inviteModalTarget, setInviteModalTarget] = useState(null);
     const [invitePreferredAt, setInvitePreferredAt] = useState('');
     const [inviteCustomMessage, setInviteCustomMessage] = useState('');
@@ -195,7 +196,10 @@ export default function VendorDashboardPage() {
     const inviteDialogRef = useRef(null);
 
     useEffect(() => {
-        if (!pendingDeleteAd) return undefined;
+        if (!pendingDeleteAd) {
+            setDeleteModalError('');
+            return undefined;
+        }
         deleteDialogRef.current?.focus();
         const onKeyDown = (e) => {
             if (e.key === 'Escape' && !deletingAdId) setPendingDeleteAd(null);
@@ -375,13 +379,16 @@ export default function VendorDashboardPage() {
         if (!pendingDeleteAd) return;
         const targetId = pendingDeleteAd.id;
         setDeletingAdId(targetId);
+        setDeleteModalError('');
         try {
             await adsApi.destroy(targetId);
             setMyAds((prev) => prev.filter((item) => Number(item.id) !== Number(targetId)));
             setPendingDeleteAd(null);
             setMsg('تم حذف الإعلان بنجاح.');
         } catch (err) {
-            setMsg(err?.response?.data?.message || 'تعذر حذف الإعلان.');
+            const errText = err?.response?.data?.message || 'تعذر حذف الإعلان.';
+            setDeleteModalError(errText);
+            setMsg(errText);
         } finally {
             setDeletingAdId(null);
         }
@@ -1239,7 +1246,10 @@ export default function VendorDashboardPage() {
                                             <button
                                                 type="button"
                                                 aria-label="حذف الإعلان"
-                                                onClick={() => setPendingDeleteAd(ad)}
+                                                onClick={() => {
+                                                    setDeleteModalError('');
+                                                    setPendingDeleteAd(ad);
+                                                }}
                                                 className="inline-flex h-10 items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-600 transition hover:bg-rose-50"
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -2284,11 +2294,12 @@ export default function VendorDashboardPage() {
                         <AnimatePresence>
                             {pendingDeleteAd && (
                                 <motion.div
+                                    key="delete-ad-modal"
                                     initial={reduceMotion ? false : { opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     exit={reduceMotion ? undefined : { opacity: 0 }}
                                     onClick={() => !deletingAdId && setPendingDeleteAd(null)}
-                                    className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
+                                    className="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/60 p-4 backdrop-blur-xs"
                                 >
                                     <motion.div
                                         ref={deleteDialogRef}
@@ -2331,6 +2342,11 @@ export default function VendorDashboardPage() {
                                         <p className="mt-4 rounded-xl bg-[#F8F9FC] px-3.5 py-2.5 text-xs font-bold text-[#19326A]">
                                             {pendingDeleteAd.title}
                                         </p>
+                                        {deleteModalError && (
+                                            <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700">
+                                                {deleteModalError}
+                                            </div>
+                                        )}
                                         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                                             <button
                                                 type="button"

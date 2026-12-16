@@ -224,7 +224,7 @@ class AdService implements AdServiceInterface
     {
         $ad = Ad::findOrFail($id);
 
-        if ($ad->user_id !== $userId) {
+        if ((int) $ad->user_id !== $userId) {
             throw new \Exception('غير مصرح', 403);
         }
 
@@ -342,7 +342,7 @@ class AdService implements AdServiceInterface
     {
         $ad = Ad::findOrFail($id);
 
-        if ($ad->user_id !== $userId) {
+        if ((int) $ad->user_id !== $userId) {
             throw new \Exception('غير مصرح', 403);
         }
 
@@ -388,7 +388,7 @@ class AdService implements AdServiceInterface
         ]);
 
         // notification لصاحب الإعلان لو مش هو اللي بيتواصل
-        if ($userId && $ad->user_id !== $userId) {
+        if ($userId && (int) $ad->user_id !== $userId) {
             $sender = DB::table('users')->where('id', $userId)->select('name')->first();
             $senderName = $sender?->name ?? 'مستخدم';
 

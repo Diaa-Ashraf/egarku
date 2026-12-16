@@ -6,10 +6,15 @@ namespace Tests\Feature;
 
 use App\Enums\ContractPaymentStatus;
 use App\Enums\ContractStatus;
+use App\Enums\ContractType;
+use App\Enums\CorporateAccountStatus;
 use App\Enums\VerificationType;
 use App\Filament\Resources\Ads\Pages\CreateAd;
 use App\Filament\Resources\Ads\Pages\EditAd;
 use App\Filament\Resources\Ads\Pages\ListAds;
+use App\Filament\Resources\RentalContracts\Pages\EditRentalContract;
+use App\Filament\Widgets\StatsOverview;
+use App\Livewire\AdminHeaderNotifications;
 use App\Models\Ad;
 use App\Models\AdminUser;
 use App\Models\Area;
@@ -17,9 +22,11 @@ use App\Models\Category;
 use App\Models\City;
 use App\Models\ContactLog;
 use App\Models\ContractPayment;
+use App\Models\CorporateAccount;
 use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\Plan;
+use App\Models\RentalContract;
 use App\Models\RoomListing;
 use App\Models\Setting;
 use App\Models\TenantMatchProfile;
@@ -1481,5 +1488,113 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $this->postJson("/api/contracts/{$contractId}/complete")
             ->assertOk()
             ->assertJsonPath('data.status', ContractStatus::Completed->value);
+    }
+
+    public function test_qa10_fixes_contract_edit_admin_stats_b2b_counts_and_ad_delete(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$vendorUser, $clientUser, $strangerUser, , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $admin = AdminUser::create([
+            'name' => 'أدمن QA10',
+            'email' => 'qa10-admin@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $admin->assignRole('super_admin');
+        $this->actingAs($admin, 'admin');
+
+        // 1) Filament EditRentalContract saves status change even with decimal amounts and soft-deleted ad
+        $contractAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'غرفة بعقد منتهي الصلاحية',
+            'description' => 'غرفة لاختبار تعديل حالة العقد من لوحة الأدمن بعد حذف الإعلان.',
+            'price' => 3500.50,
+            'price_unit' => 'monthly',
+            'property_type' => 'room',
+            'status' => 'active',
+        ]);
+
+        $contract = RentalContract::create([
+            'contract_type' => ContractType::RoomShare->value,
+            'ad_id' => $contractAd->id,
+            'landlord_id' => $vendorUser->id,
+            'tenant_id' => $clientUser->id,
+            'billing_cycle' => 'monthly',
+            'rent_amount' => 3500.50,
+            'deposit_amount' => 1000.25,
+            'platform_fee_amount' => 0,
+            'start_date' => now()->toDateString(),
+            'end_date' => now()->addMonth()->toDateString(),
+            'status' => ContractStatus::Completed->value,
+        ]);
+
+        $contractAd->delete();
+
+        Livewire::test(EditRentalContract::class, ['record' => $contract->getRouteKey()])
+            ->set('data.status', ContractStatus::Active->value)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(ContractStatus::Active, $contract->fresh()->status);
+
+        // 2) Editing an active ad back to pending invalidates StatsOverview admin_stats cache immediately
+        $liveAd = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة نشطة للمراقبة',
+            'description' => 'شقة نشطة لاختبار تحديث عداد انتظار المراجعة في الأدمن فوراً.',
+            'price' => 9500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'status' => 'active',
+        ]);
+
+        // Warm StatsOverview cache when 0 pending ads exist
+        Livewire::test(StatsOverview::class)
+            ->assertSee('انتظار المراجعة: 0');
+
+        Sanctum::actingAs($vendorUser);
+        $this->putJson("/api/ads/{$liveAd->id}", [
+            'title' => 'شقة معدلة بانتظار المراجعة',
+        ])->assertOk();
+
+        $this->actingAs($admin, 'admin');
+        Livewire::test(StatsOverview::class)
+            ->assertSee('انتظار المراجعة: 1');
+
+        // 3) AdminHeaderNotifications separates pending B2B accounts from B2B housing requests
+        CorporateAccount::create([
+            'owner_user_id' => $vendorUser->id,
+            'company_name' => 'شركة اختبار بانتظار التوثيق',
+            'contact_person' => 'أحمد علي',
+            'contact_phone' => '01012345678',
+            'contact_email' => 'b2b-qa10@example.com',
+            'status' => CorporateAccountStatus::PendingVerification->value,
+        ]);
+
+        Cache::flush();
+        Livewire::test(AdminHeaderNotifications::class)
+            ->assertViewHas('summaryCards', function (array $cards): bool {
+                $byLabel = collect($cards)->keyBy('label');
+
+                return ($byLabel->get('طلبات سكن الشركات B2B')['count'] ?? null) === 0
+                    && ($byLabel->get('توثيق شركات B2B')['count'] ?? null) === 1
+                    && str_contains((string) ($byLabel->get('توثيق شركات B2B')['url'] ?? ''), '/admin/corporate-accounts');
+            });
+
+        // 4) Ad delete succeeds for owner (200) and blocks non-owner (403)
+        Sanctum::actingAs($strangerUser);
+        $this->deleteJson("/api/ads/{$liveAd->id}")->assertStatus(403);
+
+        Sanctum::actingAs($vendorUser);
+        $this->deleteJson("/api/ads/{$liveAd->id}")->assertOk();
+        $this->assertSoftDeleted('ads', ['id' => $liveAd->id]);
     }
 }

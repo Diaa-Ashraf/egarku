@@ -44,6 +44,8 @@ export default function B2bPortalPage() {
     });
     const [waitlistSubmitting, setWaitlistSubmitting] = useState(false);
     const [waitlistDone, setWaitlistDone] = useState(false);
+    const [waitlistErrors, setWaitlistErrors] = useState({});
+    const [waitlistErrorMsg, setWaitlistErrorMsg] = useState('');
     const [accounts, setAccounts] = useState([]);
     const [housingRequests, setHousingRequests] = useState([]);
     const [invoices, setInvoices] = useState([]);
@@ -103,8 +105,24 @@ export default function B2bPortalPage() {
 
     const handleJoinB2bWaitlist = async (e) => {
         e.preventDefault();
-        setWaitlistSubmitting(true);
         setMsg('');
+        setWaitlistErrorMsg('');
+
+        const errors = {};
+        if (!waitlistForm.name.trim()) {
+            errors.name = 'يرجى إدخال اسم الشركة أو المسؤول.';
+        }
+        if (!waitlistForm.phone.trim()) {
+            errors.phone = 'يرجى إدخال رقم الهاتف للتواصل.';
+        }
+        if (Object.keys(errors).length > 0) {
+            setWaitlistErrors(errors);
+            setWaitlistErrorMsg('يرجى استكمال الحقول المطلوبة قبل الإرسال.');
+            return;
+        }
+
+        setWaitlistErrors({});
+        setWaitlistSubmitting(true);
         try {
             await publicApi.joinWaitlist({
                 feature_key: 'b2b_housing',
@@ -118,10 +136,19 @@ export default function B2bPortalPage() {
             setWaitlistDone(true);
             setMsg('تم تسجيل شركتك في قائمة انتظار سكن الشركات (B2B) بنجاح.');
         } catch (err) {
-            const firstErr = err?.response?.data?.errors
-                ? Object.values(err.response.data.errors).flat()[0]
+            const apiErrors = err?.response?.data?.errors || {};
+            if (Object.keys(apiErrors).length > 0) {
+                setWaitlistErrors({
+                    name: apiErrors.name?.[0],
+                    phone: apiErrors.phone?.[0],
+                });
+            }
+            const firstErr = Object.keys(apiErrors).length > 0
+                ? Object.values(apiErrors).flat()[0]
                 : null;
-            setMsg(firstErr || err?.response?.data?.message || 'تعذر تسجيل الطلب في قائمة الانتظار.');
+            const errText = firstErr || err?.response?.data?.message || 'تعذر تسجيل الطلب في قائمة الانتظار.';
+            setWaitlistErrorMsg(errText);
+            setMsg(errText);
         } finally {
             setWaitlistSubmitting(false);
         }
@@ -230,7 +257,15 @@ export default function B2bPortalPage() {
                                 تم تسجيل اهتمامك بنجاح! سيتواصل معك فريق إيجاركو فور تفعيل بوابة الشركات.
                             </div>
                         ) : (
-                            <form onSubmit={handleJoinB2bWaitlist} className="mt-4 space-y-3">
+                            <form onSubmit={handleJoinB2bWaitlist} noValidate className="mt-4 space-y-3">
+                                {waitlistErrorMsg && (
+                                    <div
+                                        role="alert"
+                                        className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700"
+                                    >
+                                        {waitlistErrorMsg}
+                                    </div>
+                                )}
                                 <div>
                                     <label htmlFor="b2b-waitlist-name" className="mb-1 block text-xs font-bold text-zinc-700">
                                         اسم الشركة أو المسؤول *
@@ -238,12 +273,22 @@ export default function B2bPortalPage() {
                                     <input
                                         id="b2b-waitlist-name"
                                         type="text"
-                                        required
+                                        aria-invalid={Boolean(waitlistErrors.name)}
                                         value={waitlistForm.name}
-                                        onChange={(e) => setWaitlistForm({ ...waitlistForm, name: e.target.value })}
+                                        onChange={(e) => {
+                                            setWaitlistForm({ ...waitlistForm, name: e.target.value });
+                                            if (waitlistErrors.name) {
+                                                setWaitlistErrors((prev) => ({ ...prev, name: undefined }));
+                                            }
+                                        }}
                                         placeholder="مثال: شركة النيل للهندسة"
-                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                        className={`h-10 w-full rounded-xl border bg-[#F8F9FC] px-3 text-sm ${
+                                            waitlistErrors.name ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                        }`}
                                     />
+                                    {waitlistErrors.name && (
+                                        <p className="mt-1 text-xs font-bold text-rose-600">{waitlistErrors.name}</p>
+                                    )}
                                 </div>
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     <div>
@@ -254,12 +299,22 @@ export default function B2bPortalPage() {
                                             id="b2b-waitlist-phone"
                                             type="tel"
                                             dir="ltr"
-                                            required
+                                            aria-invalid={Boolean(waitlistErrors.phone)}
                                             value={waitlistForm.phone}
-                                            onChange={(e) => setWaitlistForm({ ...waitlistForm, phone: e.target.value })}
+                                            onChange={(e) => {
+                                                setWaitlistForm({ ...waitlistForm, phone: e.target.value });
+                                                if (waitlistErrors.phone) {
+                                                    setWaitlistErrors((prev) => ({ ...prev, phone: undefined }));
+                                                }
+                                            }}
                                             placeholder="010xxxxxxxx"
-                                            className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
+                                            className={`h-10 w-full rounded-xl border bg-[#F8F9FC] px-3 text-sm ${
+                                                waitlistErrors.phone ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                            }`}
                                         />
+                                        {waitlistErrors.phone && (
+                                            <p className="mt-1 text-xs font-bold text-rose-600">{waitlistErrors.phone}</p>
+                                        )}
                                     </div>
                                     <div>
                                         <label htmlFor="b2b-waitlist-city" className="mb-1 block text-xs font-bold text-zinc-700">

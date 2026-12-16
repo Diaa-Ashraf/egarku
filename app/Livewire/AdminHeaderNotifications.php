@@ -85,12 +85,12 @@ class AdminHeaderNotifications extends Component
                     'pending_marketing' => MarketingPackageOrder::query()
                         ->whereIn('status', [MarketingOrderStatus::Paid->value, MarketingOrderStatus::Onboarding->value])
                         ->count(),
-                    'pending_b2b' => CorporateAccount::query()
+                    'pending_b2b_requests' => CorporateHousingRequest::query()
+                        ->whereIn('status', [CorporateRequestStatus::Submitted->value, CorporateRequestStatus::Quoting->value])
+                        ->count(),
+                    'pending_b2b_accounts' => CorporateAccount::query()
                         ->where('status', CorporateAccountStatus::PendingVerification->value)
-                        ->count()
-                        + CorporateHousingRequest::query()
-                            ->whereIn('status', [CorporateRequestStatus::Submitted->value, CorporateRequestStatus::Quoting->value])
-                            ->count(),
+                        ->count(),
                     'recent_contacts' => ContactLog::query()->where('created_at', '>=', now()->subDay())->count(),
                 ],
                 'latest_notifications' => Notification::query()
@@ -144,10 +144,17 @@ class AdminHeaderNotifications extends Component
             ],
             [
                 'permission' => 'b2b.manage',
-                'label' => 'طلبات الشركات B2B',
+                'label' => 'طلبات سكن الشركات B2B',
                 'url' => url('/admin/corporate-housing-requests'),
-                'count' => (int) $counts['pending_b2b'],
+                'count' => (int) $counts['pending_b2b_requests'],
                 'accent' => '#E68A2E',
+            ],
+            [
+                'permission' => 'b2b.manage',
+                'label' => 'توثيق شركات B2B',
+                'url' => url('/admin/corporate-accounts'),
+                'count' => (int) $counts['pending_b2b_accounts'],
+                'accent' => '#19326A',
             ],
             [
                 'permission' => 'contact_logs.view',

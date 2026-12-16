@@ -234,7 +234,8 @@ class AdminPermissionsAndNotificationsTest extends TestCase
             ->assertViewHas('unreadCount', 3)
             ->assertSee('بلاغات الإعلانات')
             ->assertSee('طلبات التوثيق')
-            ->assertSee('طلبات الشركات B2B')
+            ->assertSee('طلبات سكن الشركات B2B')
+            ->assertSee('توثيق شركات B2B')
             ->assertSee('تقييم موثّق جديد لحسابك');
 
         // Moderator lacks notifications.manage: unreadCount & notification feed hidden (badge excludes unread notifications)
@@ -253,7 +254,8 @@ class AdminPermissionsAndNotificationsTest extends TestCase
             ->assertViewHas('canManageNotifications', true)
             ->assertViewHas('unreadCount', 3)
             ->assertViewHas('totalBadge', 3)
-            ->assertDontSee('طلبات الشركات B2B')
+            ->assertDontSee('طلبات سكن الشركات B2B')
+            ->assertDontSee('توثيق شركات B2B')
             ->call('openNotification', $b2bNotif->id)
             ->assertRedirect('/admin/notifications')
             ->call('markAllAsRead')
