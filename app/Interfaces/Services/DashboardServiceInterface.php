@@ -18,6 +18,8 @@ interface DashboardServiceInterface
 
     public function updateCrmLead(int $userId, int $leadId, array $data): object;
 
+    public function replyCrmLead(int $userId, int $leadId, string $reply): object;
+
     public function getAnalytics(int $userId): array;
 
     public function getMyReviews(int $userId): object;

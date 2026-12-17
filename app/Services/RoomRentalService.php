@@ -683,6 +683,10 @@ class RoomRentalService
     public function syncFromAdminForm(Ad $ad, array $roomData): void
     {
         if (! empty($roomData['is_room_rental'])) {
+            $roomMonthlyRent = ! empty($roomData['room_monthly_rent']) && (float) $roomData['room_monthly_rent'] > 0
+                ? (float) $roomData['room_monthly_rent']
+                : (float) $ad->price;
+
             RoomListing::query()->updateOrCreate(
                 ['ad_id' => $ad->id],
                 [
@@ -691,7 +695,7 @@ class RoomRentalService
                     'bed_count' => (int) ($roomData['bed_count'] ?? 1),
                     'gender_preference' => $roomData['gender_preference'] ?? GenderPreference::Any->value,
                     'utilities_included' => (bool) ($roomData['utilities_included'] ?? true),
-                    'monthly_rent' => (float) $ad->price,
+                    'monthly_rent' => $roomMonthlyRent,
                     'is_active' => true,
                 ]
             );

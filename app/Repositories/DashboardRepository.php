@@ -148,6 +148,7 @@ class DashboardRepository implements DashboardRepositoryInterface
                 DB::raw('CASE WHEN room_listings.id IS NOT NULL AND room_listings.is_active = 1 THEN 1 ELSE 0 END as is_room_rental'),
                 'room_listings.room_type as room_type',
                 'room_listings.bed_count as bed_count',
+                'room_listings.monthly_rent as room_monthly_rent',
                 'room_listings.gender_preference as gender_preference',
                 'room_listings.utilities_included as utilities_included',
                 DB::raw('COALESCE(click_stats.whatsapp_clicks, 0) as whatsapp_clicks'),
@@ -343,6 +344,81 @@ class DashboardRepository implements DashboardRepositoryInterface
 
         if (array_key_exists('next_follow_up_at', $data)) {
             $payload['next_follow_up_at'] = $data['next_follow_up_at'];
+        }
+
+        DB::table('contact_logs')
+            ->where('id', $leadId)
+            ->update($payload);
+
+        $this->recalculateVendorResponseStats($userId);
+
+        $lead = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->leftJoin('users', 'contact_logs.user_id', '=', 'users.id')
+            ->where('contact_logs.id', $leadId)
+            ->select([
+                'contact_logs.id',
+                'contact_logs.user_id',
+                'contact_logs.contact_type',
+                'contact_logs.message',
+                'contact_logs.wants_whatsapp_reply',
+                'contact_logs.lead_status',
+                'contact_logs.vendor_notes',
+                'contact_logs.next_follow_up_at',
+                'contact_logs.created_at',
+                'ads.id as ad_id',
+                'ads.title as ad_title',
+                'ads.price as ad_price',
+                'users.name as user_name',
+                'users.avatar as user_avatar',
+                'users.phone as user_phone',
+                'users.email as user_email',
+            ])
+            ->first();
+
+        if ($lead) {
+            $lead->user_avatar = StorageUrlHelper::url($lead->user_avatar);
+        }
+
+        return $lead;
+    }
+
+    public function replyCrmLead(int $userId, int $leadId, string $reply): ?object
+    {
+        $existing = DB::table('contact_logs')
+            ->join('ads', 'contact_logs.ad_id', '=', 'ads.id')
+            ->where('contact_logs.id', $leadId)
+            ->where('ads.user_id', $userId)
+            ->whereNull('ads.deleted_at')
+            ->select([
+                'contact_logs.id',
+                'contact_logs.lead_status',
+                'contact_logs.vendor_notes',
+                'contact_logs.first_responded_at',
+            ])
+            ->first();
+
+        if (! $existing) {
+            return null;
+        }
+
+        $trimmedReply = trim($reply);
+        $stamp = now()->format('Y-m-d H:i');
+        $entry = "[رد {$stamp}]: {$trimmedReply}";
+        $combinedNotes = trim((string) ($existing->vendor_notes ?? ''));
+        $nextNotes = $combinedNotes !== '' ? "{$combinedNotes}\n{$entry}" : $entry;
+
+        $payload = [
+            'vendor_notes' => mb_substr($nextNotes, 0, 2000),
+            'updated_at' => now(),
+        ];
+
+        if (($existing->lead_status ?? 'new') === 'new') {
+            $payload['lead_status'] = 'contacted';
+        }
+
+        if ($existing->first_responded_at === null) {
+            $payload['first_responded_at'] = now();
         }
 
         DB::table('contact_logs')

@@ -7,12 +7,15 @@ namespace App\Services;
 use App\Interfaces\DashboardRepositoryInterface;
 use App\Interfaces\Services\DashboardServiceInterface;
 use App\Interfaces\Services\PaymentServiceInterface;
+use App\Models\Ad;
 use App\Models\Setting;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Models\UserNotification;
 use App\Support\CacheVersion;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class DashboardService implements DashboardServiceInterface
 {
@@ -160,6 +163,36 @@ class DashboardService implements DashboardServiceInterface
         }
 
         return $updated;
+    }
+
+    public function replyCrmLead(int $userId, int $leadId, string $reply): object
+    {
+        return DB::transaction(function () use ($userId, $leadId, $reply): object {
+            $updated = $this->dashboardRepository->replyCrmLead($userId, $leadId, $reply);
+
+            if (! $updated) {
+                throw new ModelNotFoundException('طلب العميل غير موجود');
+            }
+
+            if (! empty($updated->user_id)) {
+                UserNotification::create([
+                    'user_id' => (int) $updated->user_id,
+                    'type' => 'inquiry_reply',
+                    'title' => 'رد جديد من المعلن على استفسارك',
+                    'body' => "بخصوص \"{$updated->ad_title}\": ".trim($reply),
+                    'related_id' => (int) $updated->ad_id,
+                    'related_type' => Ad::class,
+                    'data' => [
+                        'ad_id' => (int) $updated->ad_id,
+                        'contact_log_id' => (int) $updated->id,
+                    ],
+                ]);
+            }
+
+            CacheVersion::bump('dashboard');
+
+            return $updated;
+        });
     }
 
     // الإحصائيات التفصيلية

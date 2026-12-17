@@ -33,6 +33,8 @@ export function resolveNotificationRoute(item) {
             return '/contracts';
         case 'property_match_alert':
             return '/matching';
+        case 'inquiry_reply':
+            return adId ? `/ads/${adId}` : '/notifications';
         case 'report_update':
             return adId ? `/ads/${adId}` : '/dashboard';
         default:

@@ -14,6 +14,11 @@ export const adsApi = {
         invalidateCache('/home');
         return res.data;
     },
+    renew: async (id) => {
+        const res = await apiClient.post(`/ads/${id}/renew`);
+        invalidateCache('/home');
+        return res.data;
+    },
     destroy: async (id) => {
         const res = await apiClient.delete(`/ads/${id}`);
         invalidateCache('/home');

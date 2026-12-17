@@ -412,7 +412,12 @@ class ChatService implements ChatServiceInterface
             || str_contains($normalized, 'احسن') || str_contains($normalized, 'انجح');
 
         $wantsStatus = str_contains($normalized, 'معلق') || str_contains($normalized, 'مراجع')
-            || str_contains($normalized, 'منتهي') || str_contains($normalized, 'حاله');
+            || str_contains($normalized, 'منتهي') || str_contains($normalized, 'حاله')
+            || str_contains($normalized, 'متي') || str_contains($normalized, 'امتي')
+            || str_contains($normalized, 'يظهر') || str_contains($normalized, 'هيظهر')
+            || str_contains($normalized, 'قبول') || str_contains($normalized, 'موافق')
+            || str_contains($normalized, 'رفض') || str_contains($normalized, 'تفعيل')
+            || str_contains($normalized, 'نشر');
 
         $wantsAdCount = str_contains($normalized, 'كام') || str_contains($normalized, 'كم')
             || str_contains($normalized, 'عدد') || str_contains($normalized, 'اجمالي')
@@ -420,20 +425,31 @@ class ChatService implements ChatServiceInterface
 
         $adCountSummaryLine = "- إعلاناتك الحالية: {$totalAds} إعلان ({$activeAds} نشط، {$pendingAds} قيد المراجعة، {$expiredAds} منتهي).";
 
-        if ($wantsWeakest && ! empty($stats['lowest_performing_ads'])) {
-            $lines = ["أقل إعلاناتك النشطة من حيث المشاهدات حالياً ({$activeAds} إعلان نشط):"];
-            foreach ($stats['lowest_performing_ads'] as $idx => $ad) {
-                $num = $idx + 1;
-                $lines[] = "{$num}. \"{$ad->title}\" — {$ad->views_count} مشاهدة، {$ad->contacts_count} تواصل.";
-            }
-            $lines[] = '';
-            $lines[] = 'كيف ترفعها فوراً:';
-            $lines[] = '- أضف صوراً أكثر وضوحاً (5 صور على الأقل) واكتب تفاصيل المزايا والسعر بوضوح في أول سطر من العنوان.';
-            if ($unfeaturedCount > 0) {
-                $lines[] = "- لديك {$unfeaturedCount} إعلان نشط غير مميز؛ تمييز أهم إعلان يرفعه لأول نتائج السوق والرئيسية.";
+        if ($wantsWeakest) {
+            if (! empty($stats['lowest_performing_ads'])) {
+                $lines = ["أقل إعلاناتك النشطة من حيث المشاهدات حالياً ({$activeAds} إعلان نشط):"];
+                foreach ($stats['lowest_performing_ads'] as $idx => $ad) {
+                    $num = $idx + 1;
+                    $lines[] = "{$num}. \"{$ad->title}\" — {$ad->views_count} مشاهدة، {$ad->contacts_count} تواصل.";
+                }
+                $lines[] = '';
+                $lines[] = 'كيف ترفعها فوراً:';
+                $lines[] = '- أضف صوراً أكثر وضوحاً (5 صور على الأقل) واكتب تفاصيل المزايا والسعر بوضوح في أول سطر من العنوان.';
+                if ($unfeaturedCount > 0) {
+                    $lines[] = "- لديك {$unfeaturedCount} إعلان نشط غير مميز؛ تمييز أهم إعلان يرفعه لأول نتائج السوق والرئيسية.";
+                }
+
+                return implode("\n", $lines);
             }
 
-            return implode("\n", $lines);
+            $fallbackLines = ['لا توجد إعلانات نشطة كافية لتحديد الأضعف أداءً حتى الآن.'];
+            if ($pendingAds > 0) {
+                $fallbackLines[] = "- لديك حالياً {$pendingAds} إعلان قيد المراجعة؛ فور قبوله من الإدارة سيبدأ تسجيل المشاهدات والتواصل.";
+            } else {
+                $fallbackLines[] = '- انشر إعلانك الأول مع 5 صور واضحة وسعر تنافسي ليبدأ التحليل الفعلي.';
+            }
+
+            return implode("\n", $fallbackLines);
         }
 
         if ($wantsTop && ! empty($stats['top_performing_ads'])) {
@@ -449,15 +465,22 @@ class ChatService implements ChatServiceInterface
         }
 
         if ($wantsStatus) {
-            return implode("\n", [
-                'حالة إعلاناتك الحالية:',
-                "- نشط: {$activeAds} إعلان.",
-                "- قيد المراجعة: {$pendingAds} إعلان.",
+            $lines = [
+                'حالة إعلاناتك وموعد ظهورها في الموقع:',
+                "- نشط وظاهر في السوق: {$activeAds} إعلان.",
+                "- قيد المراجعة من الإدارة: {$pendingAds} إعلان.",
                 "- منتهي الصلاحية: {$expiredAds} إعلان.",
-                $expiredAds > 0
-                    ? '- الخطوة التالية: جدّد الإعلانات المنتهية من تبويب "إعلاناتي" لاسترجاع ظهورها.'
-                    : '- كل إعلاناتك في حالة جيدة؛ داوم على زر "تأكيد التوفر" أسبوعياً.',
-            ]);
+            ];
+
+            if ($pendingAds > 0) {
+                $lines[] = '- متى يظهر الإعلان؟ تتم مراجعة الإعلانات الجديدة والمعدلة من فريق الإدارة عادةً خلال دقائق إلى بضع ساعات، ويظهر فوراً في السوق بمجرد القبول مع إشعار في حسابك.';
+            } elseif ($expiredAds > 0) {
+                $lines[] = '- الخطوة التالية: جدّد الإعلانات المنتهية من تبويب "إعلاناتي" بزر "تجديد الإعلان" لاسترجاع ظهورها.';
+            } else {
+                $lines[] = '- كل إعلاناتك النشطة ظاهرة في السوق حالياً؛ داوم على زر "تأكيد التوفر" أسبوعياً للحفاظ على ترتيبها.';
+            }
+
+            return implode("\n", $lines);
         }
 
         if ($wantsConversion) {

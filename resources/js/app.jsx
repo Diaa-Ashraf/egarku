@@ -218,6 +218,7 @@ function App() {
                                 <Route path="/profile" element={<ClientProfilePage />} />
                                 <Route path="/notifications" element={<NotificationsPage />} />
                                 <Route path="/saved" element={<ClientProfilePage defaultTab="saved" />} />
+                                <Route path="/favorites" element={<Navigate to="/saved" replace />} />
                                 <Route path="/dashboard/*" element={<VendorDashboardPage />} />
                                 <Route path="/login" element={<LoginPage />} />
                                 <Route path="/register" element={<RegisterPage />} />

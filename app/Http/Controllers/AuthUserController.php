@@ -52,6 +52,13 @@ class AuthUserController extends Controller
     // POST /api/auth/forgot-password
     public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
     {
+        if (in_array((string) config('mail.default'), ['log', 'array'], true) && ! app()->runningUnitTests()) {
+            return $this->error(
+                'خدمة إرسال البريد الإلكتروني غير مفعلة حالياً على السيرفر. يرجى التواصل مع الدعم الفني لاستعادة كلمة المرور.',
+                503
+            );
+        }
+
         $this->sendPasswordResetLink((string) $request->validated('email'));
 
         return $this->success(

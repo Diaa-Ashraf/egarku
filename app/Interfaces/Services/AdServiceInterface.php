@@ -22,6 +22,8 @@ interface AdServiceInterface
 
     public function confirmAvailability(int $adId, int $userId): Ad;
 
+    public function renew(int $adId, int $userId): Ad;
+
     public function destroy(int $id, int $userId): void;
 
     public function contact(int $adId, string $type, ?int $userId, string $ip, ?string $message = null, bool $wantsWhatsappReply = false, ?string $source = null): array;

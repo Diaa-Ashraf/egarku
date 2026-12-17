@@ -37,6 +37,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
+use App\Services\ChatService;
 use App\Services\MatchingService;
 use App\Services\VerificationService;
 use Database\Seeders\FeatureFlagSeeder;
@@ -1756,5 +1757,108 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
             'reporter_id' => $strangerUser->id,
             'reason' => AdReportReason::ScamSuspected->value,
         ]);
+    }
+
+    public function test_qa14_crm_reply_ai_advisor_room_rent_arabic_validation_and_ad_renew(): void
+    {
+        Storage::fake('public');
+        [$vendorUser, $clientUser, $strangerUser, , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        // 1) Arabic validation message when area_sqm=0 (no English fallback)
+        Sanctum::actingAs($vendorUser);
+        $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة لاختبار رسالة المساحة العربية',
+            'description' => 'وصف تفصيلي لشقة مفروشة بالكامل قريبة من الخدمات والمواصلات.',
+            'price' => 12000,
+            'price_unit' => 'monthly',
+            'area_sqm' => 0,
+            'images' => [
+                UploadedFile::fake()->image('a1.jpg', 600, 400),
+                UploadedFile::fake()->image('a2.jpg', 600, 400),
+                UploadedFile::fake()->image('a3.jpg', 600, 400),
+            ],
+        ], ['Accept' => 'application/json'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.area_sqm.0', 'المساحة يجب أن تكون 1 متر مربع على الأقل');
+
+        // 2) Independent room_monthly_rent on multi-room apartment
+        $roomCreateResp = $this->post('/api/ads', [
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'شقة 3 غرف متاحة أيضاً بسعر غرفة منفصل',
+            'description' => 'وصف تفصيلي لشقة 3 غرف مفروشة يمكن استئجارها كاملة أو بالغرفة بسعر منفصل.',
+            'price' => 12000,
+            'price_unit' => 'monthly',
+            'area_sqm' => 140,
+            'is_room_rental' => true,
+            'room_type' => 'private_room',
+            'room_monthly_rent' => 2500,
+            'bed_count' => 3,
+            'gender_preference' => 'any',
+            'utilities_included' => true,
+            'images' => [
+                UploadedFile::fake()->image('r1.jpg', 600, 400),
+                UploadedFile::fake()->image('r2.jpg', 600, 400),
+                UploadedFile::fake()->image('r3.jpg', 600, 400),
+            ],
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $createdAdId = (int) $roomCreateResp->json('data.ad.id');
+        $this->assertDatabaseHas('room_listings', [
+            'ad_id' => $createdAdId,
+            'monthly_rent' => 2500,
+            'bed_count' => 3,
+        ]);
+
+        // 3) Vendor AI advisor returns distinct answers for weakest ads & review timing questions
+        Setting::set('ai_enabled', '0', 'ai');
+        $chatService = app(ChatService::class);
+        $weakestReply = (string) ($chatService->vendorAnalytics('ما هي أضعف إعلاناتي؟', $vendorUser->id)['reply'] ?? '');
+        $timingReply = (string) ($chatService->vendorAnalytics('امتى إعلاني هيظهر في الموقع؟', $vendorUser->id)['reply'] ?? '');
+        $this->assertNotSame($weakestReply, $timingReply);
+        $this->assertStringContainsString('الأضعف', $weakestReply);
+        $this->assertStringContainsString('متى يظهر الإعلان', $timingReply);
+
+        // 4) CRM reply saves note, moves lead to contacted, and notifies seeker
+        $ad = Ad::findOrFail($createdAdId);
+        $ad->update(['status' => 'expired', 'expires_at' => now()->subDays(2)]);
+
+        $lead = ContactLog::create([
+            'ad_id' => $ad->id,
+            'user_id' => $clientUser->id,
+            'contact_type' => 'inquiry',
+            'message' => 'هل الغرفة متاحة بداية الشهر؟',
+            'lead_status' => 'new',
+            'ip_address' => '127.0.0.1',
+        ]);
+
+        $this->postJson("/api/dashboard/crm/leads/{$lead->id}/reply", [
+            'reply' => 'نعم متاحة ويمكن المعاينة غداً الساعة 5 مساءً.',
+        ])->assertOk()
+            ->assertJsonPath('data.lead_status', 'contacted');
+
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $clientUser->id,
+            'type' => 'inquiry_reply',
+            'related_id' => $ad->id,
+        ]);
+
+        // 5) Ad renew restores expired ad to active and extends expires_at, blocks non-owner
+        Sanctum::actingAs($strangerUser);
+        $this->postJson("/api/ads/{$ad->id}/renew")->assertStatus(403);
+
+        Sanctum::actingAs($vendorUser);
+        $this->postJson("/api/ads/{$ad->id}/renew")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active');
+
+        $ad->refresh();
+        $this->assertSame('active', $ad->status);
+        $this->assertTrue($ad->expires_at->isFuture());
+        $this->assertGreaterThanOrEqual(85, now()->diffInDays($ad->expires_at));
     }
 }

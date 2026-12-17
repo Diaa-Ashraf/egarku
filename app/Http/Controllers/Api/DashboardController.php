@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Dashboard\ReplyCrmLeadRequest;
 use App\Http\Requests\Dashboard\UpdateCrmLeadRequest;
 use App\Http\Resources\Dashboard\AdAvailabilityResource;
 use App\Interfaces\Services\AdServiceInterface;
@@ -93,6 +94,18 @@ class DashboardController extends Controller
         );
 
         return $this->success($lead, 'تم تحديث بيانات العميل بنجاح');
+    }
+
+    // POST /api/dashboard/crm/leads/{id}/reply
+    public function replyCrmLead(ReplyCrmLeadRequest $request, int $id): JsonResponse
+    {
+        $lead = $this->dashboardService->replyCrmLead(
+            (int) auth()->id(),
+            $id,
+            (string) $request->validated('reply')
+        );
+
+        return $this->success($lead, 'تم إرسال ردك للعميل بنجاح');
     }
 
     // GET /api/dashboard/analytics

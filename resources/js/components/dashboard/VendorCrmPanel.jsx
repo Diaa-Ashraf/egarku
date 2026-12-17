@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { AlertTriangle, Calendar, CheckCircle2, Clock, MessageCircle, Phone, Search, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, Calendar, CheckCircle2, Clock, MessageCircle, Phone, Search, Send, ShieldCheck, Users } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import TenantTrustModal from './TenantTrustModal';
 
@@ -33,6 +33,8 @@ export default function VendorCrmPanel({ myAds = [] }) {
     const [searchQuery, setSearchQuery] = useState('');
     const [loading, setLoading] = useState(true);
     const [drafts, setDrafts] = useState({});
+    const [replyDrafts, setReplyDrafts] = useState({});
+    const [replyingId, setReplyingId] = useState(null);
     const [savingId, setSavingId] = useState(null);
     const [feedback, setFeedback] = useState('');
     const [trustTarget, setTrustTarget] = useState(null);
@@ -96,6 +98,29 @@ export default function VendorCrmPanel({ myAds = [] }) {
             setFeedback(err?.response?.data?.message || 'تعذر حفظ التعديلات.');
         } finally {
             setSavingId(null);
+        }
+    };
+
+    const handleSendReply = async (leadId) => {
+        const text = String(replyDrafts[leadId] || '').trim();
+        if (text.length < 2) {
+            setFeedback('يرجى كتابة نص الرد أولاً (حرفان على الأقل).');
+            return;
+        }
+        setReplyingId(leadId);
+        setFeedback('');
+        try {
+            const res = await dashboardApi.replyCrmLead(leadId, text);
+            setReplyDrafts((prev) => ({ ...prev, [leadId]: '' }));
+            setFeedback(res?.message || 'تم إرسال ردك للعميل بنجاح.');
+            await fetchLeads();
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setFeedback(firstErr || err?.response?.data?.message || 'تعذر إرسال الرد.');
+        } finally {
+            setReplyingId(null);
         }
     };
 
@@ -371,6 +396,28 @@ export default function VendorCrmPanel({ myAds = [] }) {
                                             {savingId === lead.id ? 'جاري الحفظ...' : 'حفظ'}
                                         </button>
                                     </div>
+                                </div>
+
+                                <div className="mt-3 flex flex-col gap-2 border-t border-zinc-100 pt-3 sm:flex-row sm:items-center">
+                                    <input
+                                        type="text"
+                                        aria-label="الرد على العميل داخل المنصة"
+                                        value={replyDrafts[lead.id] || ''}
+                                        onChange={(e) =>
+                                            setReplyDrafts((prev) => ({ ...prev, [lead.id]: e.target.value }))
+                                        }
+                                        placeholder="اكتب رداً مباشراً للعميل (سيصل إشعاراً فورياً لحسابه على المنصة)..."
+                                        className="h-10 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-xs font-semibold outline-none focus:border-[#19326A]"
+                                    />
+                                    <button
+                                        type="button"
+                                        disabled={replyingId === lead.id}
+                                        onClick={() => handleSendReply(lead.id)}
+                                        className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E68A2E] px-4 text-xs font-extrabold text-white transition hover:bg-[#C9731C] disabled:opacity-60"
+                                    >
+                                        <Send className="h-3.5 w-3.5" />
+                                        <span>{replyingId === lead.id ? 'جاري الإرسال...' : 'إرسال رد للعميل'}</span>
+                                    </button>
                                 </div>
                             </motion.div>
                         );

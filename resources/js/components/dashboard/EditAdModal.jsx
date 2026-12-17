@@ -20,6 +20,7 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
         is_b2b_ready: Boolean(ad?.is_b2b_ready),
         is_room_rental: ad?.room_listing !== undefined ? Boolean(ad.room_listing?.is_active) : Boolean(ad?.is_room_rental),
         room_type: ad?.room_listing?.room_type || ad?.room_type || 'private_room',
+        room_monthly_rent: ad?.room_listing?.monthly_rent ?? ad?.room_monthly_rent ?? '',
         bed_count: ad?.room_listing?.bed_count ?? ad?.bed_count ?? 1,
         gender_preference: ad?.room_listing?.gender_preference || ad?.gender_preference || 'any',
         utilities_included: ad?.room_listing !== undefined
@@ -40,6 +41,22 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        if (String(form.title || '').trim().length < 5) {
+            setError('يرجى كتابة عنوان واضح للإعلان (5 أحرف على الأقل).');
+            return;
+        }
+        if (!(Number(form.price) > 0)) {
+            setError('يرجى إدخال سعر صحيح أكبر من صفر.');
+            return;
+        }
+        if (form.area_sqm !== '' && Number(form.area_sqm) < 1) {
+            setError('المساحة يجب أن تكون 1 متر مربع على الأقل.');
+            return;
+        }
+        if (form.is_room_rental && form.room_monthly_rent !== '' && !(Number(form.room_monthly_rent) > 0)) {
+            setError('سعر الغرفة الشهري يجب أن يكون أكبر من صفر.');
+            return;
+        }
         const trimmedTour = form.virtual_tour_url.trim();
         if (trimmedTour && !trimmedTour.startsWith('https://')) {
             setError('رابط الجولة الافتراضية يجب أن يبدأ بـ https:// ويكون صحيحاً.');
@@ -62,6 +79,7 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                 ...(form.is_room_rental
                     ? {
                           room_type: form.room_type,
+                          ...(form.room_monthly_rent !== '' ? { room_monthly_rent: Number(form.room_monthly_rent) } : {}),
                           bed_count: Number(form.bed_count || 1),
                           gender_preference: form.gender_preference,
                           utilities_included: Boolean(form.utilities_included),
@@ -84,6 +102,8 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                               ? Boolean(serverAd.room_listing?.is_active)
                               : payload.is_room_rental,
                       room_type: serverAd.room_listing?.room_type || payload.room_type || ad?.room_type,
+                      room_monthly_rent:
+                          serverAd.room_listing?.monthly_rent ?? payload.room_monthly_rent ?? ad?.room_monthly_rent,
                       bed_count: serverAd.room_listing?.bed_count ?? payload.bed_count ?? ad?.bed_count,
                       gender_preference:
                           serverAd.room_listing?.gender_preference || payload.gender_preference || ad?.gender_preference,
@@ -136,12 +156,12 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                 </div>
 
                 {error && (
-                    <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
+                    <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
                         {error}
                     </div>
                 )}
 
-                <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+                <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3.5">
                     <div>
                         <label htmlFor="edit-ad-title" className="mb-1 block text-xs font-bold text-zinc-700">
                             عنوان الإعلان
@@ -350,6 +370,20 @@ export default function EditAdModal({ ad, onClose, onSaved }) {
                                         max="10"
                                         value={form.bed_count}
                                         onChange={(e) => setForm({ ...form, bed_count: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="edit-room-rent" className="mb-1 block text-[11px] font-bold text-zinc-600">
+                                        سعر الغرفة الشهري (اختياري)
+                                    </label>
+                                    <input
+                                        id="edit-room-rent"
+                                        type="number"
+                                        min="1"
+                                        placeholder="سعر الغرفة/السرير"
+                                        value={form.room_monthly_rent}
+                                        onChange={(e) => setForm({ ...form, room_monthly_rent: e.target.value })}
                                         className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-2.5 text-xs font-bold"
                                     />
                                 </div>

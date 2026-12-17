@@ -18,6 +18,7 @@ export const dashboardApi = {
     getInteractions: (params = {}) => apiClient.get('/dashboard/interactions', { params }).then((r) => r.data),
     getCrmLeads: (params = {}) => apiClient.get('/dashboard/crm/leads', { params }).then((r) => r.data),
     updateCrmLead: (leadId, payload) => apiClient.patch(`/dashboard/crm/leads/${leadId}`, payload).then((r) => r.data),
+    replyCrmLead: (leadId, reply) => apiClient.post(`/dashboard/crm/leads/${leadId}/reply`, { reply }).then((r) => r.data),
     getAnalytics: () => apiClient.get('/dashboard/analytics').then((r) => r.data),
     getSubscription: () => apiClient.get('/dashboard/subscription').then((r) => r.data),
     getTransactions: (params = {}) => apiClient.get('/dashboard/transactions', { params }).then((r) => r.data),

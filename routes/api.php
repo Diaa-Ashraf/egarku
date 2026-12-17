@@ -72,6 +72,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/ads/{id}/save', [AdController::class, 'save'])->whereNumber('id');
     Route::post('/ads/{id}/report', [AdReportController::class, 'store'])->whereNumber('id');
     Route::put('/ads/{id}', [AdController::class, 'update'])->whereNumber('id');
+    Route::post('/ads/{id}/renew', [AdController::class, 'renew'])->whereNumber('id');
     Route::delete('/ads/{id}', [AdController::class, 'destroy'])->whereNumber('id');
     Route::put('/vendor/profile', [VendorController::class, 'update']);
     Route::post('/vendors/{id}/reviews', [VendorReviewController::class, 'store'])->whereNumber('id');
@@ -92,6 +93,7 @@ Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
     Route::get('/interactions', [DashboardController::class, 'interactions']);
     Route::get('/crm/leads', [DashboardController::class, 'crmLeads']);
     Route::patch('/crm/leads/{id}', [DashboardController::class, 'updateCrmLead'])->whereNumber('id');
+    Route::post('/crm/leads/{id}/reply', [DashboardController::class, 'replyCrmLead'])->whereNumber('id');
     Route::get('/analytics', [DashboardController::class, 'analytics']);
     Route::get('/reviews', [DashboardController::class, 'reviews']);
     Route::get('/weekly-digest', [DashboardController::class, 'weeklyDigest']);

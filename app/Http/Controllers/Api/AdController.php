@@ -61,6 +61,23 @@ class AdController extends Controller
         }
     }
 
+    // POST /api/ads/{id}/renew
+    public function renew(int $id): JsonResponse
+    {
+        try {
+            $ad = $this->adService->renew($id, (int) auth()->id());
+
+            return $this->success($ad, 'تم تجديد الإعلان لمدة 90 يوماً بنجاح');
+        } catch (ModelNotFoundException) {
+            return $this->notFound('الإعلان غير موجود');
+        } catch (\Exception $e) {
+            if ($e->getCode() === 403) {
+                return $this->error($e->getMessage(), 403);
+            }
+            throw $e;
+        }
+    }
+
     // DELETE /api/ads/{id}
     public function destroy(int $id): JsonResponse
     {

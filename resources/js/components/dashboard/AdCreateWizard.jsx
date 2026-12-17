@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
+
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGES_COUNT = 10;
 
 export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
     const { marketplaces, cities, isFeatureLive } = useAppConfig();
@@ -46,10 +51,16 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         virtual_tour_url: '',
         is_room_rental: Boolean(initialRoomMode),
         room_type: 'private_room',
+        room_monthly_rent: '',
         bed_count: 1,
         gender_preference: 'any',
         utilities_included: true,
     });
+
+    const sortedCities = useMemo(
+        () => [...(cities || [])].sort((a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'ar')),
+        [cities]
+    );
 
     useEffect(() => {
         const vendorMarketplaceId = user?.vendor_profile?.marketplace_id;
@@ -112,6 +123,15 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             if (categories.length > 0 && !form.category_id) return 'يرجى اختيار الفئة الفرعية.';
             if (String(form.title || '').trim().length < 5) return 'يرجى كتابة عنوان واضح للإعلان (5 أحرف على الأقل).';
             if (!(Number(form.price) > 0)) return 'يرجى إدخال سعر صحيح أكبر من صفر.';
+            if (initialRoomMode) {
+                if (form.room_monthly_rent !== '' && !(Number(form.room_monthly_rent) > 0)) {
+                    return 'سعر الغرفة الشهري يجب أن يكون أكبر من صفر.';
+                }
+                const beds = Number(form.bed_count);
+                if (!Number.isInteger(beds) || beds < 1 || beds > 10) {
+                    return 'عدد الأسرة يجب أن يكون بين 1 و10.';
+                }
+            }
         }
         if (currentStep === 2) {
             if (!form.city_id) return 'يرجى اختيار المحافظة / المدينة.';
@@ -120,6 +140,18 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         if (currentStep === 3) {
             if (String(form.description || '').trim().length < 30) {
                 return 'يرجى كتابة وصف تفصيلي للإعلان (30 حرفاً على الأقل).';
+            }
+            if (form.area_sqm !== '' && Number(form.area_sqm) < 1) {
+                return 'المساحة يجب أن تكون 1 متر مربع على الأقل.';
+            }
+            if (form.bedrooms_count !== '' && Number(form.bedrooms_count) < 0) {
+                return 'عدد الغرف لا يمكن أن يكون أقل من صفر.';
+            }
+            if (form.bathrooms_count !== '' && Number(form.bathrooms_count) < 0) {
+                return 'عدد الحمامات لا يمكن أن يكون أقل من صفر.';
+            }
+            if (form.is_room_rental && form.room_monthly_rent !== '' && !(Number(form.room_monthly_rent) > 0)) {
+                return 'سعر الغرفة الشهري يجب أن يكون أكبر من صفر.';
             }
             const tourUrl = String(form.virtual_tour_url || '').trim();
             if (tourUrl && !tourUrl.startsWith('https://')) {
@@ -171,10 +203,18 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             const res = await adsApi.store(fd);
             if (onCreated) onCreated(res?.data);
         } catch (err) {
-            const firstErr = err?.response?.data?.errors
-                ? Object.values(err.response.data.errors).flat()[0]
-                : null;
-            setError(firstErr || err?.response?.data?.message || 'تأكد من استكمال كافة البيانات المطلوبة.');
+            if (err?.response?.status === 413) {
+                setError('حجم الصور المرفوعة كبير جداً. الحد الأقصى لحجم الصورة الواحدة 5 ميجابايت.');
+            } else {
+                const firstErr = err?.response?.data?.errors
+                    ? Object.values(err.response.data.errors).flat()[0]
+                    : null;
+                setError(
+                    firstErr ||
+                        err?.response?.data?.message ||
+                        'تعذر نشر الإعلان؛ تحقق من حجم الصور والبيانات المطلوبة وحاول مرة أخرى.'
+                );
+            }
             errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         } finally {
             setSubmitting(false);
@@ -202,6 +242,11 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {step === 1 && (
                     <div className="space-y-3">
+                        {initialRoomMode && (
+                            <div className="rounded-xl border border-[#19326A]/20 bg-[#EEF2FA]/70 px-4 py-3 text-xs font-bold text-[#19326A]">
+                                وضع إضافة غرفة / سرير لسوق الغرف: حدد بيانات الوحدة وسعر الغرفة الشهري وعدد الأسرة مباشرة.
+                            </div>
+                        )}
                         <select
                             required
                             value={form.marketplace_id}
@@ -300,6 +345,55 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 </select>
                             </div>
                         </div>
+
+                        {initialRoomMode && (
+                            <div className="grid grid-cols-1 gap-3 rounded-2xl border border-[#19326A]/20 bg-[#EEF2FA]/45 p-3.5 sm:grid-cols-3">
+                                <div>
+                                    <label htmlFor="wizard-s1-room-type" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                        نوع الغرفة
+                                    </label>
+                                    <select
+                                        id="wizard-s1-room-type"
+                                        value={form.room_type}
+                                        onChange={(e) => setForm({ ...form, room_type: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs font-bold"
+                                    >
+                                        <option value="private_room">غرفة خاصة</option>
+                                        <option value="shared_room">غرفة مشتركة</option>
+                                        <option value="master_suite">غرفة ماستر بحمام خاص</option>
+                                        <option value="studio_partition">بارتشن / استوديو مقسم</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="wizard-s1-room-rent" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                        سعر الغرفة / السرير الشهري (ج.م)
+                                    </label>
+                                    <input
+                                        id="wizard-s1-room-rent"
+                                        type="number"
+                                        min={1}
+                                        placeholder="اتركه فارغاً لاستخدام السعر الأساسي"
+                                        value={form.room_monthly_rent}
+                                        onChange={(e) => setForm({ ...form, room_monthly_rent: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
+                                    />
+                                </div>
+                                <div>
+                                    <label htmlFor="wizard-s1-bed-count" className="mb-1 block text-xs font-bold text-[#19326A]">
+                                        عدد الأسرة
+                                    </label>
+                                    <input
+                                        id="wizard-s1-bed-count"
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        value={form.bed_count}
+                                        onChange={(e) => setForm({ ...form, bed_count: e.target.value })}
+                                        className="h-10 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
+                                    />
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -312,7 +406,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                             className="h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm font-semibold"
                         >
                             <option value="">اختر المدينة</option>
-                            {cities.map((c) => (
+                            {sortedCities.map((c) => (
                                 <option key={c.id} value={c.id}>{c.name}</option>
                             ))}
                         </select>
@@ -468,6 +562,10 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                             ...prev,
                                             is_room_rental: e.target.checked,
                                             property_type: e.target.checked ? 'room' : prev.property_type,
+                                            bed_count:
+                                                e.target.checked && Number(prev.bed_count) <= 1 && Number(prev.bedrooms_count) > 1
+                                                    ? Math.min(10, Number(prev.bedrooms_count))
+                                                    : prev.bed_count,
                                         }))
                                     }
                                 />
@@ -483,7 +581,7 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                 className="mt-3 rounded-2xl border border-[#19326A]/20 bg-[#EEF2FA]/50 p-4"
                             >
                                 <p className="text-xs font-extrabold text-[#19326A]">بيانات سوق الغرف (تُنشر تلقائياً مع الإعلان)</p>
-                                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
                                     <select
                                         aria-label="نوع الغرفة"
                                         value={form.room_type}
@@ -495,6 +593,15 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                                         <option value="master_suite">غرفة ماستر بحمام خاص</option>
                                         <option value="studio_partition">بارتشن / استوديو مقسم</option>
                                     </select>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        aria-label="سعر الغرفة / السرير الشهري"
+                                        placeholder="سعر الغرفة شهرياً (اختياري)"
+                                        value={form.room_monthly_rent}
+                                        onChange={(e) => setForm({ ...form, room_monthly_rent: e.target.value })}
+                                        className="h-10 w-full min-w-0 rounded-xl border border-[#E5E7EB] bg-white px-3 text-xs"
+                                    />
                                     <input
                                         type="number"
                                         min={1}
@@ -534,25 +641,62 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
                     <div className="space-y-4">
                         <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#19326A]/40 bg-[#EEF2FA]/40 p-8 text-center focus-within:ring-2 focus-within:ring-[#19326A]">
                             <Upload className="h-8 w-8 text-[#19326A]" />
-                            <span className="mt-2 text-sm font-bold text-[#19326A]">اختر صور الإعلان (3 صور على الأقل)</span>
-                            <span className="mt-1 text-xs text-zinc-500">تم اختيار {images.length} صورة (يمكنك إضافة الصور دفعة واحدة أو واحدة تلو الأخرى)</span>
+                            <span className="mt-2 text-sm font-bold text-[#19326A]">
+                                اختر صور الإعلان (من 3 إلى {MAX_IMAGES_COUNT} صور)
+                            </span>
+                            <span className="mt-1 text-xs text-zinc-500">
+                                تم اختيار {images.length} / {MAX_IMAGES_COUNT} صور — الحد الأقصى 5 ميجابايت للصورة (JPG / PNG / WebP)
+                            </span>
                             <input
                                 type="file"
                                 multiple
-                                accept="image/*"
+                                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                                 className="sr-only"
                                 onChange={(e) => {
                                     const picked = Array.from(e.target.files || []);
                                     if (picked.length > 0) {
-                                        setImages((prev) => {
+                                        const rejectedType = [];
+                                        const rejectedSize = [];
+                                        const validFiles = [];
+
+                                        picked.forEach((f) => {
+                                            const validMime = f.type && ALLOWED_IMAGE_MIMES.has(f.type.toLowerCase());
+                                            const validExt = ALLOWED_IMAGE_EXT.test(f.name || '');
+                                            if (!validMime && !validExt) {
+                                                rejectedType.push(f.name);
+                                                return;
+                                            }
+                                            if (f.size > MAX_IMAGE_BYTES) {
+                                                rejectedSize.push(f.name);
+                                                return;
+                                            }
+                                            validFiles.push(f);
+                                        });
+
+                                        const warnings = [];
+                                        if (rejectedType.length > 0) {
+                                            warnings.push(`تم رفض ملفات غير صالحة (يجب أن تكون صور JPG/PNG/WebP فقط): ${rejectedType.join('، ')}.`);
+                                        }
+                                        if (rejectedSize.length > 0) {
+                                            warnings.push(`تم رفض صور يتجاوز حجمها 5 ميجابايت: ${rejectedSize.join('، ')}.`);
+                                        }
+
+                                        if (validFiles.length > 0) {
                                             const map = new Map(
-                                                Array.from(prev || []).map((f) => [`${f.name}-${f.size}-${f.lastModified}`, f])
+                                                Array.from(images || []).map((f) => [`${f.name}-${f.size}-${f.lastModified}`, f])
                                             );
-                                            picked.forEach((f) => {
+                                            validFiles.forEach((f) => {
                                                 map.set(`${f.name}-${f.size}-${f.lastModified}`, f);
                                             });
-                                            return Array.from(map.values()).slice(0, 10);
-                                        });
+                                            const merged = Array.from(map.values());
+                                            const overflowed = merged.length > MAX_IMAGES_COUNT;
+                                            setImages(merged.slice(0, MAX_IMAGES_COUNT));
+                                            if (overflowed) {
+                                                warnings.push(`الحد الأقصى ${MAX_IMAGES_COUNT} صور لكل إعلان؛ تم الاحتفاظ بأول ${MAX_IMAGES_COUNT} صور.`);
+                                            }
+                                        }
+
+                                        setError(warnings.join(' '));
                                     }
                                     e.target.value = '';
                                 }}

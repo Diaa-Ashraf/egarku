@@ -166,6 +166,10 @@ class AdService implements AdServiceInterface
             }
 
             if ($isRoomRental) {
+                $roomMonthlyRent = ! empty($data['room_monthly_rent']) && (float) $data['room_monthly_rent'] > 0
+                    ? (float) $data['room_monthly_rent']
+                    : (float) $data['price'];
+
                 RoomListing::query()->create([
                     'ad_id' => $ad->id,
                     'host_user_id' => $userId,
@@ -175,7 +179,7 @@ class AdService implements AdServiceInterface
                     'utilities_included' => array_key_exists('utilities_included', $data)
                         ? (bool) $data['utilities_included']
                         : true,
-                    'monthly_rent' => (float) $data['price'],
+                    'monthly_rent' => $roomMonthlyRent,
                     'is_active' => true,
                 ]);
             }
@@ -303,11 +307,15 @@ class AdService implements AdServiceInterface
             $roomConfig = $hasRoomToggle ? [
                 'is_room_rental' => (bool) $data['is_room_rental'],
                 'room_type' => $data['room_type'] ?? RoomType::PrivateRoom->value,
+                'room_monthly_rent' => $data['room_monthly_rent'] ?? null,
                 'bed_count' => (int) ($data['bed_count'] ?? 1),
                 'gender_preference' => $data['gender_preference'] ?? GenderPreference::Any->value,
                 'utilities_included' => (bool) ($data['utilities_included'] ?? true),
             ] : [];
-            $hasRoomChanges = $hasRoomToggle && $this->hasRoomListingChanges($ad, $roomConfig, $updatePayload['price'] ?? $ad->price);
+            $expectedRoomRent = ! empty($roomConfig['room_monthly_rent']) && (float) $roomConfig['room_monthly_rent'] > 0
+                ? (float) $roomConfig['room_monthly_rent']
+                : ($updatePayload['price'] ?? $ad->price);
+            $hasRoomChanges = $hasRoomToggle && $this->hasRoomListingChanges($ad, $roomConfig, $expectedRoomRent);
 
             $hasChanges = $hasScalarChanges || $hasFieldChanges || $hasAmenityChanges || $hasRoomChanges;
 
@@ -453,6 +461,33 @@ class AdService implements AdServiceInterface
         Ad::withoutEvents(static fn () => $ad->update($updates));
 
         CacheVersion::bump('home', 'ads', 'marketplace', 'vendors', 'search', 'dashboard');
+
+        return $ad->fresh();
+    }
+
+    // تجديد مدة الإعلان لمدة 90 يوماً وإعادة تفعيله إذا كان منتهياً
+    public function renew(int $adId, int $userId): Ad
+    {
+        $ad = Ad::findOrFail($adId);
+
+        if ((int) $ad->user_id !== $userId) {
+            throw new \Exception('غير مصرح بتجديد هذا الإعلان', 403);
+        }
+
+        $now = now();
+        $updates = [
+            'expires_at' => $now->copy()->addDays(90),
+            'last_availability_confirmed_at' => $now,
+            'availability_updated_at' => $now,
+            'availability_prompted_at' => null,
+            'auto_hidden_at' => null,
+        ];
+
+        if ($ad->status === 'expired') {
+            $updates['status'] = 'active';
+        }
+
+        $ad->update($updates);
 
         return $ad->fresh();
     }

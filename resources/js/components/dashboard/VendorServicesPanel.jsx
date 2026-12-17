@@ -10,6 +10,25 @@ const SERVICE_LABELS = {
     add_banner: 'إضافة بانر إعلاني',
 };
 
+const TX_TYPE_LABELS = {
+    featured: 'تمييز إعلان',
+    featured_partner: 'تمييز حساب الشركة',
+    banner: 'إضافة بانر إعلاني',
+};
+
+const TX_STATUS_BADGES = {
+    pending: { label: 'بانتظار مراجعة الإدارة', cls: 'bg-[#FFF4E5] text-[#92400E]' },
+    completed: { label: 'مكتمل ومفعل', cls: 'bg-emerald-50 text-[#0F766E]' },
+    failed: { label: 'مرفوض / فشل', cls: 'bg-rose-50 text-rose-700' },
+};
+
+const TX_METHOD_LABELS = {
+    instapay: 'إنستا باي',
+    vodafone_cash: 'فودافون كاش',
+    paymob: 'بطاقة بنكية',
+    fawry: 'فوري',
+};
+
 function formatPaymentInstructions(res) {
     const data = res?.data || {};
     const parts = [];
@@ -41,6 +60,18 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [paymentInfo, setPaymentInfo] = useState('');
+    const [serviceHistory, setServiceHistory] = useState([]);
+
+    const loadServiceHistory = async () => {
+        try {
+            const txRes = await dashboardApi.getTransactions();
+            const raw = txRes?.data?.data || txRes?.data || [];
+            const list = Array.isArray(raw) ? raw : [];
+            setServiceHistory(list.filter((t) => ['featured', 'featured_partner', 'banner'].includes(t.type)));
+        } catch {
+            // Keep existing list on silent refresh failure
+        }
+    };
 
     useEffect(() => {
         if (!selectedAdId && myAds[0]) {
@@ -52,11 +83,19 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
         let active = true;
         setLoading(true);
         setError('');
-        Promise.all([publicApi.getPricing(), dashboardApi.getSubscription().catch(() => null)])
-            .then(([res, subRes]) => {
+        Promise.all([
+            publicApi.getPricing(),
+            dashboardApi.getSubscription().catch(() => null),
+            dashboardApi.getTransactions().catch(() => null),
+        ])
+            .then(([res, subRes, txRes]) => {
                 if (!active) return;
                 if (subRes?.data?.payment_channels) {
                     setPaymentChannels(subRes.data.payment_channels);
+                }
+                const txRaw = txRes?.data?.data || txRes?.data || [];
+                if (Array.isArray(txRaw)) {
+                    setServiceHistory(txRaw.filter((t) => ['featured', 'featured_partner', 'banner'].includes(t.type)));
                 }
                 const payload = res?.data;
                 let flat = [];
@@ -126,6 +165,7 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
             setPaymentInfo(infoMsg);
             setProofFile(null);
             onMsg?.(infoMsg);
+            await loadServiceHistory();
         } catch (err) {
             const firstErr = err?.response?.data?.errors
                 ? Object.values(err.response.data.errors).flat()[0]
@@ -264,6 +304,47 @@ export default function VendorServicesPanel({ myAds = [], onMsg }) {
                     ))}
                 </div>
             )}
+
+            <div className="mt-8 border-t border-zinc-100 pt-5">
+                <h3 className="text-sm font-extrabold text-[#19326A]">سجل طلبات التمييز الخاصة بك</h3>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                    تظهر هنا جميع طلبات التمييز المرسلة مع حالتها حتى تأكيدها وتفعيلها من الإدارة.
+                </p>
+                {serviceHistory.length === 0 ? (
+                    <p className="mt-3 rounded-xl border border-dashed border-[#E5E7EB] bg-[#F8F9FC] p-4 text-center text-xs font-semibold text-zinc-500">
+                        لم تقم بإرسال أي طلبات تمييز بعد.
+                    </p>
+                ) : (
+                    <div className="mt-3 space-y-2.5">
+                        {serviceHistory.map((tx) => {
+                            const badge = TX_STATUS_BADGES[tx.status] || {
+                                label: tx.status || 'قيد المراجعة',
+                                cls: 'bg-zinc-100 text-zinc-700',
+                            };
+                            return (
+                                <div
+                                    key={tx.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-4 py-3 text-xs"
+                                >
+                                    <div className="min-w-0">
+                                        <p className="font-extrabold text-[#18181B]">
+                                            {TX_TYPE_LABELS[tx.type] || tx.type} —{' '}
+                                            <span className="tabular-nums text-[#19326A]">{Number(tx.amount || 0).toLocaleString('en-US')} ج.م</span>
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-zinc-500 tabular-nums">
+                                            رقم المعاملة #{tx.id} • {TX_METHOD_LABELS[tx.method] || tx.method} •{' '}
+                                            {tx.created_at ? new Date(tx.created_at).toLocaleDateString('en-CA').replace(/-/g, '/') : ''}
+                                        </p>
+                                    </div>
+                                    <span className={`rounded-full px-3 py-1 text-[11px] font-bold ${badge.cls}`}>
+                                        {badge.label}
+                                    </span>
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

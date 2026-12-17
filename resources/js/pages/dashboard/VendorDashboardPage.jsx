@@ -175,6 +175,7 @@ export default function VendorDashboardPage() {
     const [msg, setMsg] = useState('');
     const [weeklyDigest, setWeeklyDigest] = useState(null);
     const [confirmingAdId, setConfirmingAdId] = useState(null);
+    const [renewingAdId, setRenewingAdId] = useState(null);
     const [marketingAddons, setMarketingAddons] = useState([]);
     const [marketingModalPkg, setMarketingModalPkg] = useState(null);
     const [selectedMarketingAddons, setSelectedMarketingAddons] = useState([]);
@@ -373,6 +374,28 @@ export default function VendorDashboardPage() {
             return;
         }
         setShareKitFeedback('المتصفح لا يدعم النسخ التلقائي.');
+    };
+
+    const handleRenewAd = async (adId) => {
+        setRenewingAdId(adId);
+        try {
+            const res = await adsApi.renew(adId);
+            const updated = res?.data;
+            if (updated) {
+                setMyAds((prev) =>
+                    prev.map((a) =>
+                        Number(a.id) === Number(adId)
+                            ? { ...a, status: updated.status, expires_at: updated.expires_at, auto_hidden_at: null }
+                            : a
+                    )
+                );
+            }
+            setMsg(res?.message || 'تم تجديد الإعلان لمدة 90 يوماً بنجاح.');
+        } catch (err) {
+            setMsg(err?.response?.data?.message || 'تعذر تجديد الإعلان.');
+        } finally {
+            setRenewingAdId(null);
+        }
     };
 
     const confirmDeleteAd = async () => {
@@ -1193,9 +1216,36 @@ export default function VendorDashboardPage() {
                                                         {new Date(ad.last_availability_confirmed_at).toLocaleDateString('en-CA').replace(/-/g, '/')}
                                                     </span>
                                                 )}
+                                                {ad.expires_at && (
+                                                    <span>
+                                                        {' '}| ينتهي في:{' '}
+                                                        {new Date(ad.expires_at).toLocaleDateString('en-CA').replace(/-/g, '/')}
+                                                    </span>
+                                                )}
                                             </p>
+                                            {ad.status === 'rejected' && ad.rejection_reason && (
+                                                <div
+                                                    role="alert"
+                                                    className="mt-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700"
+                                                >
+                                                    سبب الرفض: {ad.rejection_reason}
+                                                </div>
+                                            )}
                                         </div>
                                         <div className="flex flex-wrap items-center gap-2">
+                                            {(ad.status === 'expired' ||
+                                                (ad.status === 'active' &&
+                                                    ad.expires_at &&
+                                                    new Date(ad.expires_at).getTime() - Date.now() < 14 * 86400000)) && (
+                                                <button
+                                                    type="button"
+                                                    disabled={renewingAdId === ad.id}
+                                                    onClick={() => handleRenewAd(ad.id)}
+                                                    className="inline-flex h-10 items-center rounded-xl bg-[#E68A2E] px-3 text-xs font-bold text-white transition hover:bg-[#C9731C] disabled:opacity-60"
+                                                >
+                                                    {renewingAdId === ad.id ? 'جاري التجديد...' : 'تجديد الإعلان'}
+                                                </button>
+                                            )}
                                             {(isAdActive || ad.availability_prompted_at || ad.auto_hidden_at) && (
                                                 <button
                                                     type="button"
