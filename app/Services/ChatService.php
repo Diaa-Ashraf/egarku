@@ -207,7 +207,7 @@ class ChatService implements ChatServiceInterface
         int $maxTokens
     ): ?string {
         $apiKey = trim((string) (Setting::get('gemini_api_key') ?: config('services.ai.gemini_api_key', '')));
-        $model = trim((string) (Setting::get('gemini_model') ?: config('services.ai.gemini_model', 'gemini-2.5-flash')));
+        $model = trim((string) (Setting::get('gemini_model') ?: config('services.ai.gemini_model', 'gemini-3.5-flash-lite')));
 
         if ($apiKey === '') {
             Log::warning('Gemini API Key is not configured.');
