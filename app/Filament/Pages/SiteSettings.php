@@ -90,7 +90,7 @@ class SiteSettings extends Page
             'glm_api_key' => Setting::get('glm_api_key', config('services.glm.api_key')),
             'glm_model' => Setting::get('glm_model', config('services.glm.model', 'glm-4-flash')),
             'gemini_api_key' => Setting::get('gemini_api_key', config('services.ai.gemini_api_key')),
-            'gemini_model' => Setting::get('gemini_model', config('services.ai.gemini_model', 'gemini-2.5-flash')),
+            'gemini_model' => Setting::get('gemini_model', config('services.ai.gemini_model', 'gemini-3.5-flash-lite')),
             'openai_api_key' => Setting::get('openai_api_key', config('services.ai.openai_api_key')),
             'openai_model' => Setting::get('openai_model', config('services.ai.openai_model', 'gpt-4o-mini')),
             'ai_temperature' => Setting::get('ai_temperature', '0.7'),
@@ -343,10 +343,11 @@ class SiteSettings extends Page
                         Select::make('gemini_model')
                             ->label('موديل Gemini')
                             ->options([
-                                'gemini-2.5-flash' => 'Gemini 2.5 Flash (الأسرع والأحدث)',
+                                'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite (الأحدث والأسرع)',
+                                'gemini-2.5-flash' => 'Gemini 2.5 Flash',
                                 'gemini-2.0-flash' => 'Gemini 2.0 Flash',
                             ])
-                            ->default('gemini-2.5-flash')
+                            ->default('gemini-3.5-flash-lite')
                             ->visible(fn (Get $get): bool => $get('ai_provider') === 'gemini'),
 
                         TextInput::make('openai_api_key')
