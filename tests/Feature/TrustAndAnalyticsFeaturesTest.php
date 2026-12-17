@@ -2149,5 +2149,17 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
 
             return str_contains($sysText, 'خدمات التمييز') && ! str_contains($sysText, 'خدمات التميز');
         });
+
+        // Platform publishing requirements question returns no ad cards and includes checklist rules in prompt
+        $rulesRes = app(ChatService::class)->smartSearch('إيه شروط نشر الإعلان؟', null, null);
+        $this->assertCount(0, $rulesRes['ads']);
+
+        Http::assertSent(function ($request): bool {
+            $body = $request->data();
+            $sysText = (string) ($body['system_instruction']['parts'][0]['text'] ?? '');
+
+            return str_contains($sysText, 'شروط نشر الإعلان قبل القبول')
+                && str_contains($sysText, '30 حرفاً على الأقل');
+        });
     }
 }
