@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\AdReportReason;
 use App\Enums\ContractPaymentStatus;
 use App\Enums\ContractStatus;
 use App\Enums\ContractType;
@@ -12,6 +13,7 @@ use App\Enums\VerificationType;
 use App\Filament\Resources\Ads\Pages\CreateAd;
 use App\Filament\Resources\Ads\Pages\EditAd;
 use App\Filament\Resources\Ads\Pages\ListAds;
+use App\Filament\Resources\FeaturedPurchases\Pages\ListFeaturedPurchases;
 use App\Filament\Resources\RentalContracts\Pages\EditRentalContract;
 use App\Filament\Widgets\StatsOverview;
 use App\Livewire\AdminHeaderNotifications;
@@ -23,6 +25,7 @@ use App\Models\City;
 use App\Models\ContactLog;
 use App\Models\ContractPayment;
 use App\Models\CorporateAccount;
+use App\Models\FeaturedPurchase;
 use App\Models\FeatureFlag;
 use App\Models\Marketplace;
 use App\Models\Plan;
@@ -1664,5 +1667,94 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
             ->assertJsonPath('message', 'تم التعديل وإعادة الإرسال للمراجعة');
 
         $this->assertDatabaseHas('ads', ['id' => $activeAd->id, 'status' => 'pending']);
+    }
+
+    public function test_qa12_featured_purchases_status_badge_and_report_reasons(): void
+    {
+        $this->seed(RoleSeeder::class);
+        [$vendorUser, $clientUser, $strangerUser, , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $ad = Ad::create([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $area->id,
+            'title' => 'وحدة مميزة لاختبار حالة الشراء',
+            'description' => 'وحدة مفروشة للإيجار بتمييز نشط وآخر منتهي لاختبار الجدول في الأدمن.',
+            'price' => 14500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'status' => 'active',
+        ]);
+
+        // Active (future expires_at), expired (past expires_at), and permanent (null expires_at)
+        $activePurchase = FeaturedPurchase::create([
+            'ad_id' => $ad->id,
+            'vendor_profile_id' => $vendor->id,
+            'price' => 50,
+            'duration' => 'weekly',
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->addDays(6),
+        ]);
+
+        $expiredPurchase = FeaturedPurchase::create([
+            'ad_id' => $ad->id,
+            'vendor_profile_id' => $vendor->id,
+            'price' => 50,
+            'duration' => 'weekly',
+            'starts_at' => now()->subDays(14),
+            'expires_at' => now()->subDays(7),
+        ]);
+
+        $permanentPurchase = FeaturedPurchase::create([
+            'ad_id' => $ad->id,
+            'vendor_profile_id' => $vendor->id,
+            'price' => 200,
+            'duration' => 'monthly',
+            'starts_at' => now()->subDays(2),
+            'expires_at' => null,
+        ]);
+
+        $this->assertTrue($activePurchase->isActive());
+        $this->assertFalse($expiredPurchase->isActive());
+        $this->assertTrue($permanentPurchase->isActive());
+
+        $admin = AdminUser::create([
+            'name' => 'أدمن QA12',
+            'email' => 'qa12-admin@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $admin->assignRole('super_admin');
+        $this->actingAs($admin, 'admin');
+
+        Livewire::test(ListFeaturedPurchases::class)
+            ->assertOk()
+            ->assertSee('نشط')
+            ->assertSee('منتهي');
+
+        // Unified frontend report reasons accepted by StoreAdReportRequest
+        Sanctum::actingAs($clientUser);
+        $this->postJson("/api/ads/{$ad->id}/report", [
+            'reason' => AdReportReason::WrongPrice->value,
+            'details' => 'السعر المذكور في الإعلان لا يطابق السعر المطلوب عند الاتصال.',
+        ])->assertCreated();
+
+        Sanctum::actingAs($strangerUser);
+        $this->postJson("/api/ads/{$ad->id}/report", [
+            'reason' => AdReportReason::ScamSuspected->value,
+            'details' => 'طلب تحويل عربون مسبق قبل معاينة الوحدة بدون أي أوراق.',
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('ad_reports', [
+            'ad_id' => $ad->id,
+            'reporter_id' => $clientUser->id,
+            'reason' => AdReportReason::WrongPrice->value,
+        ]);
+        $this->assertDatabaseHas('ad_reports', [
+            'ad_id' => $ad->id,
+            'reporter_id' => $strangerUser->id,
+            'reason' => AdReportReason::ScamSuspected->value,
+        ]);
     }
 }

@@ -91,6 +91,12 @@ export default function AdDetailsPage() {
     }, [reportOpen, lightboxOpen]);
 
     useEffect(() => {
+        if (!feedback) return undefined;
+        const timer = window.setTimeout(() => setFeedback(''), 6000);
+        return () => window.clearTimeout(timer);
+    }, [feedback]);
+
+    useEffect(() => {
         let mounted = true;
         setLoading(true);
         setActiveImg(0);
@@ -276,6 +282,41 @@ export default function AdDetailsPage() {
 
     return (
         <div className="w-full px-4 py-6 sm:px-6 lg:px-8 2xl:px-10">
+            <AnimatePresence>
+                {feedback && (
+                    <motion.div
+                        key="ad-feedback-toast"
+                        role="status"
+                        aria-live="polite"
+                        initial={reduceMotion ? false : { opacity: 0, y: -10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
+                        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                        className="fixed inset-x-4 top-20 z-[60] mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-[#19326A]/20 bg-white px-4 py-3 text-xs font-extrabold text-[#19326A] shadow-2xl"
+                    >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0F766E]" />
+                            <div className="min-w-0">
+                                <span>{feedback} </span>
+                                {!user && feedback.includes('تسجيل الدخول') && (
+                                    <Link to="/login" className="underline text-[#E68A2E]">
+                                        تسجيل الدخول الآن
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            aria-label="إغلاق التنبيه"
+                            onClick={() => setFeedback('')}
+                            className="shrink-0 rounded-lg p-1 text-zinc-400 transition hover:bg-zinc-100 hover:text-zinc-700"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500">
                 <nav className="flex flex-wrap items-center gap-1.5 font-semibold">
                     <Link to="/" className="hover:text-[#19326A]">الرئيسية</Link>
@@ -811,10 +852,12 @@ export default function AdDetailsPage() {
                                 className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <option value="">اختر سبب البلاغ</option>
-                                <option value="fake_listing">إعلان وهمي أو غير موجود</option>
-                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك مباشر</option>
-                                <option value="wrong_price">سعر مضلل</option>
-                                <option value="scam">اشتباه احتيال</option>
+                                <option value="fake_listing">إعلان وهمي</option>
+                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك</option>
+                                <option value="wrong_price">سعر غير حقيقي</option>
+                                <option value="already_rented">الوحدة مؤجرة بالفعل</option>
+                                <option value="scam_suspected">اشتباه احتيال</option>
+                                <option value="unreachable">المعلن لا يرد</option>
                             </select>
                             <textarea
                                 rows={3}

@@ -211,6 +211,7 @@ export default function Phase2WaitlistPage() {
     const [activeFeatureKey, setActiveFeatureKey] = useState(null);
     const [form, setForm] = useState({ role_type: '', name: '', phone: '', email: '' });
     const [formErrors, setFormErrors] = useState({});
+    const [formResetKey, setFormResetKey] = useState(0);
     const [feedback, setFeedback] = useState({ type: '', text: '' });
     const [submitting, setSubmitting] = useState(false);
 
@@ -296,7 +297,8 @@ export default function Phase2WaitlistPage() {
                 type: 'success',
                 text: 'تم تسجيلك في قائمة الانتظار بنجاح! سنبلغك فور فتح هذه الميزة وتفعيل أولويتك.',
             });
-            setForm((prev) => ({ ...prev, name: '', phone: '', email: '' }));
+            setForm({ role_type: '', name: '', phone: '', email: '' });
+            setFormResetKey((prev) => prev + 1);
         } catch (err) {
             const apiErrors = err?.response?.data?.errors || {};
             if (Object.keys(apiErrors).length > 0) {
@@ -560,6 +562,7 @@ export default function Phase2WaitlistPage() {
 
                             {/* Box 4: Integrated Waitlist Signup Form */}
                             <form
+                                key={formResetKey}
                                 onSubmit={handleJoin}
                                 noValidate
                                 className="mt-6 rounded-2xl border border-[#19326A]/20 bg-[#EEF2FA]/55 p-4 sm:p-5"

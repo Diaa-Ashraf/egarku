@@ -238,16 +238,18 @@ export default function MarketplaceHeroShowcase3D({
                                 ad?.vendor?.is_direct_owner_verified
                         );
 
-                        const targetAnimate = reduceMotion
+                        const targetAnimate = reduceMotion || isMobileViewport
                             ? {
                                   x: 0,
-                                  scale: 1,
+                                  z: 0,
+                                  scale: isFront ? 1 : 0.94,
                                   rotateY: 0,
                                   opacity: isFront ? 1 : 0,
                               }
                             : slot === 'center'
                               ? {
                                     x: 0,
+                                    z: 30,
                                     scale: 1,
                                     rotateY: 0,
                                     opacity: 1,
@@ -255,6 +257,7 @@ export default function MarketplaceHeroShowcase3D({
                               : slot === 'right'
                                 ? {
                                       x: sideShiftX,
+                                      z: -90,
                                       scale: 0.78,
                                       rotateY: -32,
                                       opacity: 0.76,
@@ -262,18 +265,21 @@ export default function MarketplaceHeroShowcase3D({
                                 : slot === 'left'
                                   ? {
                                         x: -sideShiftX,
+                                        z: -90,
                                         scale: 0.78,
                                         rotateY: 32,
                                         opacity: 0.76,
                                     }
                                   : {
                                         x: 0,
+                                        z: -160,
                                         scale: 0.65,
                                         rotateY: 0,
                                         opacity: 0,
                                     };
 
                         const zIndexClass = isFront ? 'z-30' : isHidden ? 'z-0' : 'z-20';
+                        const isClickableSide = !isMobileViewport && !reduceMotion && !isFront && !isHidden;
 
                         return (
                             <motion.div
@@ -292,12 +298,10 @@ export default function MarketplaceHeroShowcase3D({
                                 }
                                 style={{ transformStyle: 'preserve-3d' }}
                                 aria-hidden={!isFront}
-                                className={`absolute h-[216px] w-[216px] sm:h-[234px] sm:w-[258px] ${zIndexClass} ${
-                                    isFront
+                                className={`absolute h-[220px] w-[min(100%,300px)] sm:h-[234px] sm:w-[258px] ${zIndexClass} ${
+                                    isFront || isClickableSide
                                         ? 'pointer-events-auto'
-                                        : isHidden
-                                          ? 'pointer-events-none'
-                                          : 'pointer-events-auto'
+                                        : 'pointer-events-none'
                                 }`}
                             >
                                 <motion.div
@@ -321,7 +325,7 @@ export default function MarketplaceHeroShowcase3D({
                                             : 'border-white/20 opacity-95'
                                     }`}
                                 >
-                                    {!isFront && !isHidden && (
+                                    {isClickableSide && (
                                         <button
                                             type="button"
                                             tabIndex={-1}
@@ -346,63 +350,65 @@ export default function MarketplaceHeroShowcase3D({
                                     {/* Architectural Dark Brand Scrim */}
                                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#122550]/95 via-[#122550]/45 to-black/15" />
 
-                                    {/* Top Overlay Badges */}
-                                    <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-1">
-                                        {ad?.is_featured ? (
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-[#C9731C] px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
-                                                <Sparkles className="h-2.5 w-2.5" />
-                                                <span>مميز</span>
-                                            </span>
-                                        ) : (
-                                            <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#122550]/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-                                                <ShieldCheck className="h-2.5 w-2.5 text-[#E68A2E]" />
-                                                <span>موثق</span>
-                                            </span>
-                                        )}
-
-                                        {isDirectOwner && (
-                                            <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#19326A] shadow-sm">
-                                                <BadgeCheck className="h-2.5 w-2.5 text-[#0F766E]" />
-                                                <span>مالك مباشر</span>
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {/* Bottom Overlaid Content */}
-                                    <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 text-start">
-                                        <div className="flex items-center gap-1 text-[10px] font-bold text-white/85">
-                                            <MapPin className="h-3 w-3 shrink-0 text-[#E68A2E]" />
-                                            <span className="truncate">{locationText}</span>
-                                        </div>
-
-                                        <h3 className="mt-1 line-clamp-1 text-xs font-black text-white sm:text-sm">
-                                            {ad?.title}
-                                        </h3>
-
-                                        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2">
-                                            <div className="min-w-0">
-                                                <div className="flex items-baseline gap-1 font-black text-[#F5B056] tabular-nums">
-                                                    <span className="text-sm sm:text-base">
-                                                        {formatPrice(ad?.price)}
+                                    {isFront && (
+                                        <>
+                                            {/* Top Overlay Badges */}
+                                            <div className="absolute inset-x-3 top-3 z-10 flex flex-wrap items-center justify-between gap-1">
+                                                {ad?.is_featured ? (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#C9731C] px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-sm">
+                                                        <Sparkles className="h-2.5 w-2.5" />
+                                                        <span>مميز</span>
                                                     </span>
-                                                    <span className="text-[10px] font-bold text-white/80">
-                                                        {unitLabel}
+                                                ) : (
+                                                    <span className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-[#122550]/85 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
+                                                        <ShieldCheck className="h-2.5 w-2.5 text-[#E68A2E]" />
+                                                        <span>موثق</span>
                                                     </span>
-                                                </div>
+                                                )}
+
+                                                {isDirectOwner && (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-extrabold text-[#19326A] shadow-sm">
+                                                        <BadgeCheck className="h-2.5 w-2.5 text-[#0F766E]" />
+                                                        <span>مالك مباشر</span>
+                                                    </span>
+                                                )}
                                             </div>
 
-                                            {isFront && (
-                                                <Link
-                                                    to={`/ads/${ad.id}`}
-                                                    aria-label={`عرض تفاصيل ${ad?.title || 'الوحدة'}`}
-                                                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-white px-2.5 text-[11px] font-extrabold text-[#19326A] shadow-md transition hover:bg-[#E68A2E] hover:text-white"
-                                                >
-                                                    <span>عرض</span>
-                                                    <ArrowUpLeft className="h-3.5 w-3.5" />
-                                                </Link>
-                                            )}
-                                        </div>
-                                    </div>
+                                            {/* Bottom Overlaid Content */}
+                                            <div className="absolute inset-x-0 bottom-0 z-10 p-3.5 text-start">
+                                                <div className="flex items-center gap-1 text-[10px] font-bold text-white/85">
+                                                    <MapPin className="h-3 w-3 shrink-0 text-[#E68A2E]" />
+                                                    <span className="truncate">{locationText}</span>
+                                                </div>
+
+                                                <h3 className="mt-1 line-clamp-1 text-xs font-black text-white sm:text-sm">
+                                                    {ad?.title}
+                                                </h3>
+
+                                                <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/15 pt-2">
+                                                    <div className="min-w-0">
+                                                        <div className="flex items-baseline gap-1 font-black text-[#F5B056] tabular-nums">
+                                                            <span className="text-sm sm:text-base">
+                                                                {formatPrice(ad?.price)}
+                                                            </span>
+                                                            <span className="text-[10px] font-bold text-white/80">
+                                                                {unitLabel}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+
+                                                    <Link
+                                                        to={`/ads/${ad.id}`}
+                                                        aria-label={`عرض تفاصيل ${ad?.title || 'الوحدة'}`}
+                                                        className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl bg-white px-2.5 text-[11px] font-extrabold text-[#19326A] shadow-md transition hover:bg-[#E68A2E] hover:text-white"
+                                                    >
+                                                        <span>عرض</span>
+                                                        <ArrowUpLeft className="h-3.5 w-3.5" />
+                                                    </Link>
+                                                </div>
+                                            </div>
+                                        </>
+                                    )}
                                 </motion.div>
                             </motion.div>
                         );

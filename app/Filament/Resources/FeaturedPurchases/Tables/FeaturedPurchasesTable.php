@@ -5,7 +5,6 @@ namespace App\Filament\Resources\FeaturedPurchases\Tables;
 use App\Models\FeaturedPurchase;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -46,10 +45,11 @@ class FeaturedPurchasesTable
                         default => is_numeric($state) ? "{$state} يوم" : (string) $state,
                     }),
 
-                IconColumn::make('is_active')
+                TextColumn::make('status_label')
                     ->label('الحالة الحالية')
-                    ->boolean()
-                    ->state(fn (FeaturedPurchase $record) => $record->isActive()),
+                    ->badge()
+                    ->state(fn (FeaturedPurchase $record): string => $record->isActive() ? 'نشط' : 'منتهي')
+                    ->color(fn (FeaturedPurchase $record): string => $record->isActive() ? 'success' : 'danger'),
 
                 TextColumn::make('starts_at')
                     ->label('تاريخ البداية')

@@ -134,6 +134,7 @@ export default function B2bPortalPage() {
                 ...(waitlistForm.notes.trim() ? { notes: waitlistForm.notes.trim() } : {}),
             });
             setWaitlistDone(true);
+            setWaitlistForm({ name: '', phone: '', email: '', city_id: '', notes: '' });
             setMsg('تم تسجيل شركتك في قائمة انتظار سكن الشركات (B2B) بنجاح.');
         } catch (err) {
             const apiErrors = err?.response?.data?.errors || {};

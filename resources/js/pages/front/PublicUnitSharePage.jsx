@@ -508,10 +508,12 @@ export default function PublicUnitSharePage() {
                                 className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
                             >
                                 <option value="">اختر سبب البلاغ</option>
-                                <option value="fake_listing">إعلان وهمي أو غير موجود</option>
-                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك مباشر</option>
-                                <option value="wrong_price">سعر مضلل</option>
-                                <option value="scam">اشتباه احتيال</option>
+                                <option value="fake_listing">إعلان وهمي</option>
+                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك</option>
+                                <option value="wrong_price">سعر غير حقيقي</option>
+                                <option value="already_rented">الوحدة مؤجرة بالفعل</option>
+                                <option value="scam_suspected">اشتباه احتيال</option>
+                                <option value="unreachable">المعلن لا يرد</option>
                             </select>
                             <textarea
                                 rows={3}
