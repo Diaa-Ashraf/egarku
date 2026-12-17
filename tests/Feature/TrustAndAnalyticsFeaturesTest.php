@@ -2079,4 +2079,75 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $this->assertSame(3500.0, (float) $firstAd->price);
         $this->assertSame('أرخص استوديو بالمعادي 3500', $firstAd->title);
     }
+
+    public function test_qa17_cheapest_query_with_arabic_question_word_and_boost_label(): void
+    {
+        [$vendorUser, , , , $maadiArea, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $alexCity = City::create(['name' => 'الأسكندرية', 'country' => 'EG']);
+        $smouhaArea = Area::create(['city_id' => $alexCity->id, 'name' => 'سموحة']);
+
+        DB::table('ads')->insert([
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $maadiArea->id,
+                'title' => 'سكن مجهز بالدقي 9800',
+                'description' => 'وحدة مفروشة ومكيفة بعناية وقريبة من المترو والجامعة.',
+                'price' => 9800,
+                'price_unit' => 'monthly',
+                'property_type' => 'room',
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $smouhaArea->id,
+                'title' => 'غرفة طلاب سموحة 3500',
+                'description' => 'غرفة عملية للطلبة في سموحة بدون وسطاء.',
+                'price' => 3500,
+                'price_unit' => 'monthly',
+                'property_type' => 'room',
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        Setting::set('ai_enabled', '1', 'ai');
+        Setting::set('ai_provider', 'gemini', 'ai');
+        Setting::set('gemini_api_key', 'test-gemini-key', 'ai');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [['text' => 'أرخص وحدة متاحة هي غرفة طلاب سموحة بسعر 3,500 ج.م / شهر.']],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        // Leading "إيه" must be treated as stop-word so it does NOT match "بعناية" in the 9800 ad
+        $res = app(ChatService::class)->smartSearch('إيه أرخص وحدة عندكم؟', null, null);
+        $this->assertNotEmpty($res['ads']);
+        $firstAd = collect($res['ads'])->first();
+        $this->assertSame(3500.0, (float) $firstAd->price);
+        $this->assertSame('غرفة طلاب سموحة 3500', $firstAd->title);
+
+        Http::assertSent(function ($request): bool {
+            $body = $request->data();
+            $sysText = (string) ($body['system_instruction']['parts'][0]['text'] ?? '');
+
+            return str_contains($sysText, 'خدمات التمييز') && ! str_contains($sysText, 'خدمات التميز');
+        });
+    }
 }

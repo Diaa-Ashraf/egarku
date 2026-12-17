@@ -1,11 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowUpLeft, BarChart3, Bot, MessageSquareText, Send, X } from 'lucide-react';
+import { ArrowUpLeft, BarChart3, Bot, MessageSquareText, RotateCcw, Send, X } from 'lucide-react';
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAuth } from '../../contexts/AuthContext';
 import FormattedAiText from '../ui/FormattedAiText';
+
+const INITIAL_ASSISTANT_MESSAGE = {
+    role: 'assistant',
+    text: 'أهلاً بك في مساعد إيجاركو. اسألني عن أي وحدة أو اطلب تحليل السوق والأسعار الحالية.',
+    ads: [],
+    stats: null,
+};
+
+const MAX_STORED_MESSAGES = 40;
 
 const PUBLIC_PROMPTS = [
     'حلل السوق والأسعار الحالية',
@@ -21,22 +30,69 @@ const VENDOR_PROMPTS = [
 const VENDOR_INTENT_KEYWORDS = ['إعلاناتي', 'اعلاناتي', 'أدائي', 'ادائي', 'مشاهدات', 'إحصائياتي', 'احصائياتي'];
 
 export default function AiChatWidget() {
-    const { isVendor } = useAuth();
+    const { isVendor, user } = useAuth();
     const shouldReduceMotion = useReducedMotion();
+    const storageKey = `ejarku_ai_chat_v1_${user?.id || 'guest'}`;
+    const hydratedKeyRef = useRef('');
 
     const [open, setOpen] = useState(false);
     const [mode, setMode] = useState('search');
     const [input, setInput] = useState('');
+    const [inputHint, setInputHint] = useState('');
     const [loading, setLoading] = useState(false);
     const [expandedAds, setExpandedAds] = useState({});
-    const [messages, setMessages] = useState([
-        {
-            role: 'assistant',
-            text: 'أهلاً بك في مساعد إيجاركو. اسألني عن أي وحدة أو اطلب تحليل السوق والأسعار الحالية.',
-            ads: [],
-            stats: null,
-        },
-    ]);
+    const [messages, setMessages] = useState([INITIAL_ASSISTANT_MESSAGE]);
+
+    useEffect(() => {
+        try {
+            const raw = window.sessionStorage.getItem(storageKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed?.messages) && parsed.messages.length > 0) {
+                    setMessages(parsed.messages);
+                } else {
+                    setMessages([INITIAL_ASSISTANT_MESSAGE]);
+                }
+                if (parsed?.mode === 'vendor' || parsed?.mode === 'search') {
+                    setMode(parsed.mode);
+                }
+            } else {
+                setMessages([INITIAL_ASSISTANT_MESSAGE]);
+            }
+        } catch {
+            setMessages([INITIAL_ASSISTANT_MESSAGE]);
+        }
+        hydratedKeyRef.current = storageKey;
+    }, [storageKey]);
+
+    useEffect(() => {
+        if (hydratedKeyRef.current !== storageKey) {
+            return;
+        }
+        try {
+            window.sessionStorage.setItem(
+                storageKey,
+                JSON.stringify({
+                    mode,
+                    messages: messages.slice(-MAX_STORED_MESSAGES),
+                })
+            );
+        } catch {
+            // Ignore sessionStorage quota or privacy mode errors
+        }
+    }, [messages, mode, storageKey]);
+
+    const handleResetChat = () => {
+        if (loading) return;
+        setMessages([INITIAL_ASSISTANT_MESSAGE]);
+        setExpandedAds({});
+        setInputHint('');
+        try {
+            window.sessionStorage.removeItem(storageKey);
+        } catch {
+            // Ignore storage removal errors
+        }
+    };
 
     const effectiveMode = isVendor ? mode : 'search';
 
@@ -47,7 +103,11 @@ export default function AiChatWidget() {
 
     const submitText = async (rawText, forcedMode = null) => {
         const text = rawText.trim();
-        if (!text || loading) return;
+        if (loading) return;
+        if (!text) {
+            setInputHint('اكتب سؤالك أولاً');
+            return;
+        }
 
         const looksLikeVendorQuestion =
             isVendor && VENDOR_INTENT_KEYWORDS.some((kw) => text.includes(kw));
@@ -57,6 +117,7 @@ export default function AiChatWidget() {
             setMode(targetMode);
         }
 
+        setInputHint('');
         setInput('');
         setMessages((prev) => [...prev, { role: 'user', text, ads: [], stats: null }]);
         setLoading(true);
@@ -123,14 +184,26 @@ export default function AiChatWidget() {
                                         </p>
                                     </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setOpen(false)}
-                                    aria-label="إغلاق المساعد"
-                                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-zinc-300 transition hover:bg-white/10 hover:text-white"
-                                >
-                                    <X className="h-4 w-4" />
-                                </button>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <button
+                                        type="button"
+                                        disabled={loading}
+                                        onClick={handleResetChat}
+                                        title="محادثة جديدة"
+                                        aria-label="محادثة جديدة"
+                                        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-zinc-300 transition hover:bg-white/10 hover:text-white disabled:opacity-40"
+                                    >
+                                        <RotateCcw className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setOpen(false)}
+                                        aria-label="إغلاق المساعد"
+                                        className="inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                </div>
                             </div>
 
                             {isVendor && (
@@ -189,7 +262,11 @@ export default function AiChatWidget() {
                                                 : 'border border-[#E5E7EB] bg-white text-[#18181B]'
                                         }`}
                                     >
-                                        {msg.role === 'user' ? msg.text : <FormattedAiText text={msg.text} />}
+                                        {msg.role === 'user' ? (
+                                            msg.text
+                                        ) : (
+                                            <FormattedAiText text={msg.text} onNavigate={() => setOpen(false)} />
+                                        )}
                                     </div>
 
                                     {msg.stats && (
@@ -280,26 +357,36 @@ export default function AiChatWidget() {
                             )}
                         </div>
 
-                        <form onSubmit={handleFormSubmit} className="flex items-center gap-2 border-t border-[#E5E7EB] bg-white p-2.5">
-                            <input
-                                type="text"
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                placeholder={
-                                    effectiveMode === 'vendor'
-                                        ? 'اسأل عن مشاهدات أو أداء إعلاناتك...'
-                                        : 'مثال: عايز أحلل السوق أو شقة في التجمع...'
-                                }
-                                className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm text-[#18181B] outline-none focus:border-[#E68A2E] focus:bg-white sm:text-xs"
-                            />
-                            <button
-                                type="submit"
-                                disabled={loading || !input.trim()}
-                                aria-label="إرسال"
-                                className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#E68A2E] text-white transition hover:bg-[#C9731C] disabled:opacity-50"
-                            >
-                                <Send className="h-4 w-4" />
-                            </button>
+                        <form onSubmit={handleFormSubmit} className="border-t border-[#E5E7EB] bg-white p-2.5">
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="text"
+                                    value={input}
+                                    onChange={(e) => {
+                                        setInput(e.target.value);
+                                        if (inputHint) setInputHint('');
+                                    }}
+                                    placeholder={
+                                        effectiveMode === 'vendor'
+                                            ? 'اسأل عن مشاهدات أو أداء إعلاناتك...'
+                                            : 'مثال: عايز أحلل السوق أو شقة في التجمع...'
+                                    }
+                                    className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm text-[#18181B] outline-none focus:border-[#E68A2E] focus:bg-white sm:text-xs"
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={loading}
+                                    aria-label="إرسال"
+                                    className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#E68A2E] text-white transition hover:bg-[#C9731C] disabled:opacity-50"
+                                >
+                                    <Send className="h-4 w-4" />
+                                </button>
+                            </div>
+                            {inputHint && (
+                                <p role="alert" className="mt-1.5 px-1 text-[11px] font-bold text-[#B45309]">
+                                    {inputHint}
+                                </p>
+                            )}
                         </form>
                     </motion.div>
                 )}
