@@ -5,6 +5,7 @@ import { ArrowUpLeft, BarChart3, Bot, MessageSquareText, Send, X } from 'lucide-
 import { dashboardApi } from '../../api/modules/dashboardApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAuth } from '../../contexts/AuthContext';
+import FormattedAiText from '../ui/FormattedAiText';
 
 const PUBLIC_PROMPTS = [
     'حلل السوق والأسعار الحالية',
@@ -182,13 +183,13 @@ export default function AiChatWidget() {
                             {messages.map((msg, idx) => (
                                 <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-start' : 'items-end'}`}>
                                     <div
-                                        className={`max-w-[90%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                                        className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                                             msg.role === 'user'
-                                                ? 'bg-[#18181B] text-white'
+                                                ? 'whitespace-pre-line bg-[#18181B] text-white'
                                                 : 'border border-[#E5E7EB] bg-white text-[#18181B]'
                                         }`}
                                     >
-                                        {msg.text}
+                                        {msg.role === 'user' ? msg.text : <FormattedAiText text={msg.text} />}
                                     </div>
 
                                     {msg.stats && (

@@ -31,12 +31,14 @@ use App\Models\Marketplace;
 use App\Models\Plan;
 use App\Models\RentalContract;
 use App\Models\RoomListing;
+use App\Models\ServicePrice;
 use App\Models\Setting;
 use App\Models\TenantMatchProfile;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Models\VendorProfile;
 use App\Models\VerificationRequest;
+use App\Repositories\ChatRepository;
 use App\Services\ChatService;
 use App\Services\MatchingService;
 use App\Services\VerificationService;
@@ -1860,5 +1862,79 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
         $this->assertSame('active', $ad->status);
         $this->assertTrue($ad->expires_at->isFuture());
         $this->assertGreaterThanOrEqual(85, now()->diffInDays($ad->expires_at));
+    }
+
+    public function test_qa15_ai_furnished_filter_service_prices_context_and_offtopic_guard(): void
+    {
+        [$vendorUser, , , , $area, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $smouhaArea = Area::create(['city_id' => $area->city_id, 'name' => 'سموحة']);
+
+        // 1) Ad with finishing_type=furnished & is_furnished=0 is matched by is_furnished=true search
+        DB::table('ads')->insert([
+            'user_id' => $vendorUser->id,
+            'vendor_profile_id' => $vendor->id,
+            'marketplace_id' => $marketplace->id,
+            'category_id' => $category->id,
+            'area_id' => $smouhaArea->id,
+            'title' => 'شقة مفروشة سموحة 9500',
+            'description' => 'شقة مفروشة بالكامل في سموحة قريبة من جميع الخدمات والمواصلات.',
+            'price' => 9500,
+            'price_unit' => 'monthly',
+            'property_type' => 'apartment',
+            'finishing_type' => 'furnished',
+            'is_furnished' => false,
+            'availability_status' => 'available',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $repoResult = app(ChatRepository::class)->searchAdsByConstraints(
+            ['سموحة'],
+            ['is_furnished' => true, 'budget' => 10000],
+            null,
+            null,
+            12
+        );
+        $this->assertTrue($repoResult['ads']->isNotEmpty());
+        $this->assertTrue($repoResult['ads']->contains('title', 'شقة مفروشة سموحة 9500'));
+
+        // 2) Off-topic coding query returns empty ads list (no unrelated apartment cards)
+        Setting::set('ai_enabled', '0', 'ai');
+        $offTopicRes = app(ChatService::class)->smartSearch('اكتبلي كود بايثون يقرأ ملف CSV', null, null);
+        $this->assertCount(0, $offTopicRes['ads']);
+
+        // 3) Gemini vendor analytics request uses maxOutputTokens >= 2048 and injects active ServicePrice amounts
+        ServicePrice::create([
+            'service_type' => 'feature_ad',
+            'price' => 50,
+            'duration_days' => 7,
+            'is_active' => true,
+        ]);
+
+        Setting::set('ai_enabled', '1', 'ai');
+        Setting::set('ai_provider', 'gemini', 'ai');
+        Setting::set('gemini_api_key', 'test-gemini-key', 'ai');
+        Setting::set('ai_max_tokens', '1000', 'ai');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [['text' => 'تمييز الإعلان لمدة 7 يوم بسعر 50 ج.م.']]],
+                ]],
+            ], 200),
+        ]);
+
+        $vendorReply = app(ChatService::class)->vendorAnalytics('أسعار التمييز بكام؟', $vendorUser->id);
+        $this->assertFalse($vendorReply['fallback']);
+
+        Http::assertSent(function ($request): bool {
+            $body = $request->data();
+            $maxOut = (int) ($body['generationConfig']['maxOutputTokens'] ?? 0);
+            $sysText = (string) ($body['system_instruction']['parts'][0]['text'] ?? '');
+
+            return $maxOut >= 2048 && str_contains($sysText, '50 ج.م');
+        });
     }
 }

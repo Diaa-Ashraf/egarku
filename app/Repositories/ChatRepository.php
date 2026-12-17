@@ -244,7 +244,14 @@ class ChatRepository implements ChatRepositoryInterface
                 }
 
                 if (array_key_exists('is_furnished', $applied)) {
-                    $query->where('ads.is_furnished', (bool) $applied['is_furnished']);
+                    if ((bool) $applied['is_furnished']) {
+                        $query->where(static function (Builder $q): void {
+                            $q->where('ads.is_furnished', true)
+                                ->orWhereIn('ads.finishing_type', ['furnished', 'furnished_modern', 'furnished_classic']);
+                        });
+                    } else {
+                        $query->where('ads.is_furnished', false);
+                    }
                 }
 
                 if (! empty($applied['property_types'])) {

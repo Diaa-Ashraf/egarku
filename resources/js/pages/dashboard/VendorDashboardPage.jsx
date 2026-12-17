@@ -40,6 +40,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
 import OnboardingGuideStrip from '../../components/ui/OnboardingGuideStrip';
+import FormattedAiText from '../../components/ui/FormattedAiText';
 import EditAdModal from '../../components/dashboard/EditAdModal';
 import TenantTrustModal from '../../components/dashboard/TenantTrustModal';
 import VendorAnalyticsPanel from '../../components/dashboard/VendorAnalyticsPanel';
@@ -172,6 +173,7 @@ export default function VendorDashboardPage() {
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiLoading, setAiLoading] = useState(false);
     const [aiHistory, setAiHistory] = useState([]);
+    const [aiInputError, setAiInputError] = useState('');
     const [msg, setMsg] = useState('');
     const [weeklyDigest, setWeeklyDigest] = useState(null);
     const [confirmingAdId, setConfirmingAdId] = useState(null);
@@ -624,16 +626,20 @@ export default function VendorDashboardPage() {
     const runVendorAiQuery = async (promptText) => {
         const clean = String(promptText || '').trim();
         if (!clean || aiLoading) return;
+        const nowTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+        setAiInputError('');
         setAiLoading(true);
-        setAiHistory((prev) => [...prev, { role: 'user', text: clean }]);
+        setAiHistory((prev) => [...prev, { role: 'user', text: clean, time: nowTime }]);
         setAiPrompt('');
         try {
             const res = await dashboardApi.chatVendor(clean);
             const answer = res?.data?.reply || res?.data?.answer || 'تم التحليل.';
-            setAiHistory((prev) => [...prev, { role: 'assistant', text: answer }]);
+            const replyTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            setAiHistory((prev) => [...prev, { role: 'assistant', text: answer, time: replyTime }]);
         } catch (err) {
             const errText = err?.response?.data?.message || 'خدمة مساعد المعلن غير متاحة لصلاحياتك الحالية.';
-            setAiHistory((prev) => [...prev, { role: 'assistant', text: errText }]);
+            const errTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+            setAiHistory((prev) => [...prev, { role: 'assistant', text: errText, time: errTime }]);
         } finally {
             setAiLoading(false);
         }
@@ -641,6 +647,10 @@ export default function VendorDashboardPage() {
 
     const askVendorAi = (e) => {
         e.preventDefault();
+        if (!String(aiPrompt || '').trim()) {
+            setAiInputError('اكتب سؤالك أولاً.');
+            return;
+        }
         runVendorAiQuery(aiPrompt);
     };
 
@@ -1835,6 +1845,20 @@ export default function VendorDashboardPage() {
                                         اسأل عن أي نقطة في أداء إعلاناتك (المشاهدات، التواصل، أضعف الإعلانات، أو الحالة) وسيرد عليك بأرقام حسابك الحقيقية.
                                     </p>
                                 </div>
+                                {aiHistory.length > 0 && (
+                                    <button
+                                        type="button"
+                                        disabled={aiLoading}
+                                        onClick={() => {
+                                            setAiHistory([]);
+                                            setAiPrompt('');
+                                            setAiInputError('');
+                                        }}
+                                        className="min-h-[38px] rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-xs font-bold text-[#19326A] transition hover:border-[#19326A] disabled:opacity-50"
+                                    >
+                                        محادثة جديدة
+                                    </button>
+                                )}
                             </div>
 
                             <div className="mt-4 flex flex-wrap gap-2">
@@ -1856,14 +1880,20 @@ export default function VendorDashboardPage() {
                                 ))}
                             </div>
 
-                            <form onSubmit={askVendorAi} className="mt-4 flex flex-col gap-2 sm:flex-row">
+                            <form onSubmit={askVendorAi} noValidate className="mt-4 flex flex-col gap-2 sm:flex-row">
                                 <input
                                     type="text"
                                     aria-label="سؤال مساعد المعلن الذكي"
+                                    aria-invalid={Boolean(aiInputError)}
                                     value={aiPrompt}
-                                    onChange={(e) => setAiPrompt(e.target.value)}
+                                    onChange={(e) => {
+                                        setAiPrompt(e.target.value);
+                                        if (aiInputError) setAiInputError('');
+                                    }}
                                     placeholder="اسأل عن تحسين المشاهدات، زيادة التواصل، أو أضعف إعلاناتك..."
-                                    className="h-11 min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A]"
+                                    className={`h-11 min-w-0 flex-1 rounded-xl border bg-[#F8F9FC] px-3.5 text-sm outline-none focus:border-[#19326A] ${
+                                        aiInputError ? 'border-rose-400' : 'border-[#E5E7EB]'
+                                    }`}
                                 />
                                 <button
                                     type="submit"
@@ -1874,18 +1904,32 @@ export default function VendorDashboardPage() {
                                 </button>
                             </form>
 
+                            {aiInputError && (
+                                <p role="alert" className="mt-2 text-xs font-bold text-rose-600">
+                                    {aiInputError}
+                                </p>
+                            )}
+
                             {aiHistory.length > 0 && (
                                 <div className="mt-5 space-y-3">
                                     {aiHistory.map((item, idx) => (
                                         <div
                                             key={idx}
-                                            className={`rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-line ${
+                                            className={`rounded-2xl p-4 text-sm leading-relaxed ${
                                                 item.role === 'user'
                                                     ? 'bg-[#EEF2FA] font-bold text-[#19326A]'
                                                     : 'border border-[#E5E7EB] bg-[#F8F9FC] text-[#18181B]'
                                             }`}
                                         >
-                                            {item.text}
+                                            <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-zinc-400">
+                                                <span>{item.role === 'user' ? 'أنت' : 'مساعد إيجاركو'}</span>
+                                                {item.time && <span className="tabular-nums">{item.time}</span>}
+                                            </div>
+                                            {item.role === 'user' ? (
+                                                <span className="whitespace-pre-line">{item.text}</span>
+                                            ) : (
+                                                <FormattedAiText text={item.text} />
+                                            )}
                                         </div>
                                     ))}
                                 </div>

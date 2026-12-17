@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\UsageEventType;
 use App\Interfaces\ChatRepositoryInterface;
 use App\Interfaces\Services\ChatServiceInterface;
+use App\Models\ServicePrice;
 use App\Models\Setting;
 use App\Repositories\ChatRepository;
 use Illuminate\Http\Client\Response;
@@ -42,7 +43,8 @@ class ChatService implements ChatServiceInterface
         $hasConstraints = ChatRepository::normalizeConstraints($constraints, $cityId)['has_constraints'];
 
         $searchOutcome = $this->chatRepository->searchAdsByConstraints($keywords, $constraints, $cityId, $marketplaceId, 12);
-        $ads = $searchOutcome['ads'];
+        $isOffTopic = ! $hasConstraints && $this->isOffTopicMessage($message);
+        $ads = $isOffTopic ? collect() : $searchOutcome['ads'];
         $exactMatch = (bool) ($searchOutcome['exact_match'] ?? true);
         $marketSummary = $this->chatRepository->getMarketSummary($marketplaceId, $cityId);
 
@@ -73,11 +75,13 @@ class ChatService implements ChatServiceInterface
             ."- للمعلنين والملاك: رابط مشاركة احترافي مستقل لكل وحدة مع تتبع مصادر الزيارات، نظام CRM لمتابعة العملاء والرد المباشر، اقتراح المستأجرين المطابقين، تأكيد التوفر الأسبوعي، وخدمات تمييز الإعلانات.\n"
             ."- خدمات المرحلة القادمة (متاحة حالياً للتسجيل في قائمة الانتظار عبر /coming-soon و/b2b): العقود الإلكترونية، سكن الشركات B2B، الإيجار المضمون، نقل العقود، حماية التأمين، وإدارة المفروش.\n"
             ."قواعد الرد الإلزامية:\n"
-            ."1. تحدث باللغة العربية بأسلوب عملي وواضح ومختصر.\n"
-            ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق.\n"
-            ."3. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح.\n"
-            ."4. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
-            ."5. يجب دائماً ذكر وحدة السعر كاملة مع أي رقم (مثل: ج.م / يوم أو ج.م / شهر)، ويُمنع تماماً حذف كلمة (/ يوم) أو مقارنة سعر يومي بميزانية شهرية على أنه أقل منها.\n"
+            ."1. تحدث باللغة العربية بأسلوب عملي وواضح ومختصر (وبالإنجليزية فقط إذا سألك المستخدم بالإنجليزية).\n"
+            ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق ولا تخترع أي أسعار أو سياسات غير مذكورة.\n"
+            ."3. إذا سأل المستخدم خارج نطاق العقارات والإيجارات أو منصة إيجاركو (مثل كتابة أكواد برمجية أو السياسة أو النكت)، اعتذر بلطف وأخبره أنك مساعد متخصص في الإيجارات ومنصة إيجاركو فقط.\n"
+            ."4. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح وبأرقام متسقة.\n"
+            ."5. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
+            ."6. يجب دائماً ذكر وحدة السعر كاملة مع أي رقم (مثل: ج.م / يوم أو ج.م / شهر)، ويُمنع تماماً حذف كلمة (/ يوم) أو مقارنة سعر يومي بميزانية شهرية على أنه أقل منها.\n"
+            ."7. لأي سؤال عن سياسة الاسترجاع أو الشكاوى، أخبر المستخدم بالتواصل مع فريق الدعم عبر صفحة /contact.\n"
             .$matchNote."\n"
             ."ملخص السوق الحقيقي من قاعدة البيانات:\n".$marketContextText."\n"
             ."قائمة الإعلانات المتاحة حالياً في السياق:\n".$adsContextText;
@@ -112,13 +116,20 @@ class ChatService implements ChatServiceInterface
         }
 
         $statsContext = $this->formatVendorStatsContext($stats);
+        $servicePricesContext = $this->formatServicePricesContext();
 
         $systemPrompt = "أنت مستشار تطوير أعمال وتسويق عقاري في منصة 'إيجاركو'.\n"
-            ."مهمتك الإجابة المباشرة على سؤال المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية.\n"
+            ."مهمتك الإجابة المباشرة على سؤال المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية وبيانات المنصة الفعلية فقط.\n"
+            ."حقائق المنصة الفعلية (لا تخترع غيرها):\n"
+            ."- نشر إعلان جديد يتم من زر «أضف إعلانك» في أعلى الموقع عبر نموذج من 4 خطوات (ولا يوجد تطبيق موبايل حالياً، المنصة تعمل عبر المتصفح).\n"
+            ."- ترقية أو تمييز إعلان تتم من تبويب «خدمات التميز» في لوحة المعلن (وليس من زر داخل تبويب إعلاناتي).\n"
+            ."- أسعار خدمات التمييز الحالية في المنصة:\n{$servicePricesContext}\n"
+            ."- سياسة الاسترجاع والاسترداد: غير منشورة تلقائياً في الشات؛ لأي استفسار عن الاسترجاع وجّه المعلن للتواصل مع الدعم الفني عبر صفحة /contact ولا تخترع مدد أو شروط استرجاع.\n"
             ."قواعد التحليل الإلزامية:\n"
             ."1. أجب عن سؤال المعلن المحدد مباشرة بالعربية ولا تكرر ملخصاً عاماً إذا سأل عن نقطة معينة.\n"
             ."2. اذكر أسماء إعلاناته وأرقامه الحقيقية بدقة.\n"
-            ."3. قدم 3 خطوات عملية قابلة للتنفيذ فوراً.\n\n"
+            ."3. قدّم خطوات عملية فقط عندما يسأل المعلن عن تحسين الأداء أو زيادة المشاهدات أو التواصل — لا تضف قائمة خطوات ثابتة للأسئلة العامة أو القصيرة.\n"
+            ."4. إذا كان السؤال خارج نطاق الإيجارات وأداء الإعلانات ومنصة إيجاركو (مثل النكت أو السياسة أو البرمجة)، اعتذر بلطف وبإيجاز واذكر أنك مساعد متخصص في أداء إعلاناتك على إيجاركو فقط.\n\n"
             ."بيانات أداء المعلن الحالية:\n".$statsContext;
 
         $reply = $this->callAiProvider($systemPrompt, $message);
@@ -136,7 +147,7 @@ class ChatService implements ChatServiceInterface
         $provider = strtolower(trim((string) (Setting::get('ai_provider') ?: config('services.ai.provider', 'glm'))));
         $rawTemp = Setting::get('ai_temperature');
         $temperature = is_numeric($rawTemp) ? min(1.0, max(0.0, (float) $rawTemp)) : 0.7;
-        $maxTokens = max(100, (int) Setting::get('ai_max_tokens', 1000));
+        $maxTokens = max(100, (int) Setting::get('ai_max_tokens', 2048));
 
         return match ($provider) {
             'gemini' => $this->callGemini($systemPrompt, $userMessage, $temperature, $maxTokens),
@@ -235,7 +246,7 @@ class ChatService implements ChatServiceInterface
                 ],
                 'generationConfig' => [
                     'temperature' => $temperature,
-                    'maxOutputTokens' => $maxTokens,
+                    'maxOutputTokens' => max(2048, $maxTokens),
                 ],
             ],
             model: $model
@@ -248,6 +259,52 @@ class ChatService implements ChatServiceInterface
         $content = $response->json('candidates.0.content.parts.0.text');
 
         return is_string($content) && trim($content) !== '' ? trim($content) : null;
+    }
+
+    private function formatServicePricesContext(): string
+    {
+        $rows = ServicePrice::query()
+            ->where('is_active', true)
+            ->orderBy('service_type')
+            ->orderBy('duration_days')
+            ->get(['service_type', 'price', 'duration_days']);
+
+        if ($rows->isEmpty()) {
+            return '- يمكنك مراجعة الأسعار الحالية مباشرة من تبويب «خدمات التميز» في لوحة المعلن.';
+        }
+
+        $typeLabels = [
+            'feature_ad' => 'تمييز إعلان',
+            'feature_company' => 'تمييز شركة/معلن',
+            'add_banner' => 'بانر إعلاني',
+        ];
+
+        $lines = [];
+        foreach ($rows as $row) {
+            $label = $typeLabels[$row->service_type] ?? $row->service_type;
+            $days = (int) $row->duration_days > 0 ? "{$row->duration_days} يوم" : 'دائم';
+            $price = number_format((float) $row->price, 0);
+            $lines[] = "- {$label} ({$days}): {$price} ج.م";
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function isOffTopicMessage(string $message): bool
+    {
+        $lower = mb_strtolower($message, 'UTF-8');
+        $offTopicTerms = [
+            'python', 'بايثون', 'javascript', 'جافاسكريبت', 'pandas', 'csv', 'كود برمج', 'اكتبلي كود', 'اكتب لي كود',
+            'نكتة', 'نكته', 'قولي نكت', 'سياسة', 'انتخابات', 'رئيس', 'حرب',
+        ];
+
+        foreach ($offTopicTerms as $term) {
+            if (str_contains($lower, $term)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
