@@ -40,28 +40,43 @@ class ChatService implements ChatServiceInterface
         $keywords = $this->extractKeywords($message);
         $parsedPrompt = $this->matchingService->parseNaturalPrompt($message);
         $constraints = $parsedPrompt['parsed_criteria'] ?? [];
-        $hasConstraints = ChatRepository::normalizeConstraints($constraints, $cityId)['has_constraints'];
+        if ($sortBy = $this->detectPriceSortPreference($message)) {
+            $constraints['sort_by'] = $sortBy;
+        }
 
-        $searchOutcome = $this->chatRepository->searchAdsByConstraints($keywords, $constraints, $cityId, $marketplaceId, 12);
+        $hasConstraints = ChatRepository::normalizeConstraints($constraints, $cityId)['has_constraints'];
         $isOffTopic = ! $hasConstraints && $this->isOffTopicMessage($message);
-        $ads = $isOffTopic ? collect() : $searchOutcome['ads'];
-        $exactMatch = (bool) ($searchOutcome['exact_match'] ?? true);
+        $isPlatformInfo = ! $hasConstraints && ! $isOffTopic && $this->isPlatformInfoQuestion($message);
+        $suppressAds = $isOffTopic || $isPlatformInfo;
+
+        if ($suppressAds) {
+            $ads = collect();
+            $exactMatch = true;
+        } else {
+            $searchOutcome = $this->chatRepository->searchAdsByConstraints($keywords, $constraints, $cityId, $marketplaceId, 12);
+            $ads = $searchOutcome['ads'];
+            $exactMatch = (bool) ($searchOutcome['exact_match'] ?? true);
+        }
+
         $marketSummary = $this->chatRepository->getMarketSummary($marketplaceId, $cityId);
 
         if (! $aiEnabled) {
             return [
-                'reply' => $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints),
+                'reply' => $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints, $isOffTopic, $isPlatformInfo),
                 'ads' => $ads,
                 'market_summary' => $marketSummary,
                 'fallback' => true,
             ];
         }
 
-        $contextAds = $ads->isNotEmpty()
-            ? $ads
-            : ($hasConstraints ? collect() : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20));
+        $contextAds = $suppressAds
+            ? collect()
+            : ($ads->isNotEmpty()
+                ? $ads
+                : ($hasConstraints ? collect() : $this->chatRepository->getAdsContext($marketplaceId, $cityId, 20)));
         $adsContextText = $this->formatAdsContext($contextAds);
         $marketContextText = $this->formatMarketSummaryContext($marketSummary);
+        $platformFactsText = $this->formatPlatformFactsContext();
         $matchNote = (! $exactMatch && $hasConstraints)
             ? ($ads->isEmpty()
                 ? "\nتنبيه: لم تتطابق أي وحدة أو بديل قريب مع الميزانية والمنطقة ونوع الوحدة المطلوبة، فأبلغ المستخدم بذلك بوضوح واقترح توسيع الميزانية أو تعديل المنطقة دون عرض وحدات بعيدة أو أغلى بكثير.\n"
@@ -69,19 +84,17 @@ class ChatService implements ChatServiceInterface
             : '';
 
         $systemPrompt = "أنت مساعد ذكي ومستشار عقاري في منصة 'إيجاركو' (منصة إيجارات متخصصة في مصر للعقارات والسيارات والفنادق والخدمات).\n"
-            ."مهمتك مساعدة المستخدم في العثور على أفضل الإيجارات، تحليل وضع السوق والأسعار، وشرح مميزات منصة إيجاركو بوضوح.\n"
-            ."مميزات منصة إيجاركو المتاحة حالياً:\n"
-            ."- للمستأجرين: البحث الذكي باللغة العربية، سوق إيجار بالغرفة والسرير (/rooms) بدون عمولة منصة في المرحلة الأولى، محرك التطابق الذكي والتنبيهات الفورية (/matching)، مسار الإيجار القديم (/old-rent)، محاضر الاستلام المصوّرة بالصور والفيديو لحماية الطرفين (/inspections)، التقييم الائتماني الموثّق (/credit-score)، وشارات التوثيق («مالك مباشر بدون وسيط» و«إعلان موثّق»).\n"
-            ."- للمعلنين والملاك: رابط مشاركة احترافي مستقل لكل وحدة مع تتبع مصادر الزيارات، نظام CRM لمتابعة العملاء والرد المباشر، اقتراح المستأجرين المطابقين، تأكيد التوفر الأسبوعي، وخدمات تمييز الإعلانات.\n"
-            ."- خدمات المرحلة القادمة (متاحة حالياً للتسجيل في قائمة الانتظار عبر /coming-soon و/b2b): العقود الإلكترونية، سكن الشركات B2B، الإيجار المضمون، نقل العقود، حماية التأمين، وإدارة المفروش.\n"
+            ."مهمتك مساعدة المستخدم في العثور على أفضل الإيجارات، تحليل وضع السوق والأسعار، وشرح مميزات وباقات منصة إيجاركو بوضوح.\n"
+            ."{$platformFactsText}\n"
             ."قواعد الرد الإلزامية:\n"
             ."1. تحدث باللغة العربية بأسلوب عملي وواضح ومختصر (وبالإنجليزية فقط إذا سألك المستخدم بالإنجليزية).\n"
-            ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات المتاحة في السياق ولا تخترع أي أسعار أو سياسات غير مذكورة.\n"
+            ."2. اعتمد فقط على إحصائيات السوق وبيانات الإعلانات وأسعار المنصة المذكورة في السياق ولا تخترع أي أسعار أو سياسات غير مذكورة.\n"
             ."3. إذا سأل المستخدم خارج نطاق العقارات والإيجارات أو منصة إيجاركو (مثل كتابة أكواد برمجية أو السياسة أو النكت)، اعتذر بلطف وأخبره أنك مساعد متخصص في الإيجارات ومنصة إيجاركو فقط.\n"
-            ."4. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بوضوح وبأرقام متسقة.\n"
-            ."5. عند البحث عن وحدة، اذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
-            ."6. يجب دائماً ذكر وحدة السعر كاملة مع أي رقم (مثل: ج.م / يوم أو ج.م / شهر)، ويُمنع تماماً حذف كلمة (/ يوم) أو مقارنة سعر يومي بميزانية شهرية على أنه أقل منها.\n"
-            ."7. لأي سؤال عن سياسة الاسترجاع أو الشكاوى، أخبر المستخدم بالتواصل مع فريق الدعم عبر صفحة /contact.\n"
+            ."4. عند سؤال المستخدم عن تحليل السوق أو الأسعار، اعرض الأرقام والمتوسطات وأهم المدن والأقسام بدقة دون تغيير أي رقم (مثلاً 3,800 تبقى 3,800 وليس 38,000).\n"
+            ."5. عند البحث عن وحدة أو السؤال عن أرخص/أغلى وحدة، التزم تماماً بالأسعار المذكورة في قائمة الإعلانات أدناه واذكر السعر والمنطقة والميزة الأساسية، وإذا لم يوجد تطابق كامل أخبر المستخدم بوضوح أن النتائج بديلة.\n"
+            ."6. يجب دائماً ذكر وحدة السعر كاملة مع أي رقم (مثل: ج.م / يوم أو ج.م / شهر)، ويُمنع تماماً خلط الإيجار اليومي مع الشهري في نفس العمود أو مقارنة سعر يومي بميزانية شهرية على أنه أقل منها.\n"
+            ."7. فرّق دائماً بوضوح بين «خدمات التميز» (تمييز إعلان/شركة/بانر) وبين «باقات تسويق الوحدة الفاضية»، ووجّه لأي استفسار عن الاسترجاع أو الشكاوى إلى /contact.\n"
+            ."8. فضّل عرض البيانات في نقاط منظمة (`-` أو `1.`) بدلاً من جداول Markdown العريضة، وإذا استخدمت جدولاً فالتزم بالأرقام ووحدات السعر حرفياً.\n"
             .$matchNote."\n"
             ."ملخص السوق الحقيقي من قاعدة البيانات:\n".$marketContextText."\n"
             ."قائمة الإعلانات المتاحة حالياً في السياق:\n".$adsContextText;
@@ -90,7 +103,7 @@ class ChatService implements ChatServiceInterface
         $isFallback = $reply === null;
 
         return [
-            'reply' => $reply ?? $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints),
+            'reply' => $reply ?? $this->buildSmartSearchFallback($message, $ads, $marketSummary, $exactMatch, $hasConstraints, $isOffTopic, $isPlatformInfo),
             'ads' => $ads,
             'market_summary' => $marketSummary,
             'fallback' => $isFallback,
@@ -116,15 +129,11 @@ class ChatService implements ChatServiceInterface
         }
 
         $statsContext = $this->formatVendorStatsContext($stats);
-        $servicePricesContext = $this->formatServicePricesContext();
+        $platformFactsText = $this->formatPlatformFactsContext();
 
         $systemPrompt = "أنت مستشار تطوير أعمال وتسويق عقاري في منصة 'إيجاركو'.\n"
             ."مهمتك الإجابة المباشرة على سؤال المعلن وتقديم نصائح عملية مبنية على أرقامه الحقيقية وبيانات المنصة الفعلية فقط.\n"
-            ."حقائق المنصة الفعلية (لا تخترع غيرها):\n"
-            ."- نشر إعلان جديد يتم من زر «أضف إعلانك» في أعلى الموقع عبر نموذج من 4 خطوات (ولا يوجد تطبيق موبايل حالياً، المنصة تعمل عبر المتصفح).\n"
-            ."- ترقية أو تمييز إعلان تتم من تبويب «خدمات التميز» في لوحة المعلن (وليس من زر داخل تبويب إعلاناتي).\n"
-            ."- أسعار خدمات التمييز الحالية في المنصة:\n{$servicePricesContext}\n"
-            ."- سياسة الاسترجاع والاسترداد: غير منشورة تلقائياً في الشات؛ لأي استفسار عن الاسترجاع وجّه المعلن للتواصل مع الدعم الفني عبر صفحة /contact ولا تخترع مدد أو شروط استرجاع.\n"
+            ."{$platformFactsText}\n"
             ."قواعد التحليل الإلزامية:\n"
             ."1. أجب عن سؤال المعلن المحدد مباشرة بالعربية ولا تكرر ملخصاً عاماً إذا سأل عن نقطة معينة.\n"
             ."2. اذكر أسماء إعلاناته وأرقامه الحقيقية بدقة.\n"
@@ -246,7 +255,7 @@ class ChatService implements ChatServiceInterface
                 ],
                 'generationConfig' => [
                     'temperature' => $temperature,
-                    'maxOutputTokens' => max(2048, $maxTokens),
+                    'maxOutputTokens' => max(4096, $maxTokens),
                 ],
             ],
             model: $model
@@ -256,9 +265,34 @@ class ChatService implements ChatServiceInterface
             return null;
         }
 
-        $content = $response->json('candidates.0.content.parts.0.text');
+        if ($response->json('candidates.0.finishReason') === 'MAX_TOKENS') {
+            Log::warning('Gemini response reached MAX_TOKENS limit.', ['model' => $model]);
+        }
 
-        return is_string($content) && trim($content) !== '' ? trim($content) : null;
+        $parts = $response->json('candidates.0.content.parts', []);
+        $content = collect(is_array($parts) ? $parts : [])
+            ->filter(static fn (mixed $part): bool => is_array($part)
+                && empty($part['thought'])
+                && isset($part['text'])
+                && is_string($part['text']))
+            ->pluck('text')
+            ->implode('');
+
+        return trim($content) !== '' ? trim($content) : null;
+    }
+
+    private function formatPlatformFactsContext(): string
+    {
+        $servicePricesContext = $this->formatServicePricesContext();
+
+        return "مميزات وحقائق منصة إيجاركو الفعلية (موحدة — لا تخترع غيرها):\n"
+            ."- للمستأجرين: البحث الذكي بالعربية، سوق إيجار بالغرفة والسرير (/rooms) بدون عمولة منصة في المرحلة الأولى، محرك التطابق الذكي والتنبيهات الفورية (/matching)، مسار الإيجار القديم (/old-rent)، محاضر الاستلام المصوّرة لحماية الطرفين (/inspections)، التقييم الائتماني (/credit-score)، وشارات التوثيق («مالك مباشر بدون وسيط» و«إعلان موثّق»).\n"
+            ."- للمعلنين والملاك: نشر إعلان من زر «أضف إعلانك» عبر نموذج من 4 خطوات، رابط مشاركة مستقل لكل وحدة مع تتبع المصادر، نظام CRM للرد المباشر، المستأجرون المطابقون، وتأكيد التوفر الأسبوعي.\n"
+            ."- خدمات المرحلة القادمة (للتسجيل في قائمة الانتظار عبر /coming-soon و/b2b): العقود الإلكترونية، سكن الشركات B2B، الإيجار المضمون، نقل العقود، حماية التأمين، وإدارة المفروش.\n"
+            ."- المنصة تعمل عبر المتصفح ولا يوجد تطبيق موبايل حالياً.\n"
+            ."- ترقية أو تمييز إعلان تتم من تبويب «خدمات التميز» في لوحة المعلن (وليس من زر داخل تبويب إعلاناتي).\n"
+            ."- أسعار خدمات التمييز وباقات التسويق الحالية في المنصة:\n{$servicePricesContext}\n"
+            .'- الدعم الفني وسياسة الاسترجاع: لأي استفسار عن الاسترجاع، الاسترداد، الشكاوى، أو مواعيد وتواصل الدعم وجّه المستخدم لصفحة /contact ولا تخترع أرقام هواتف أو شروط استرجاع غير مذكورة.';
     }
 
     private function formatServicePricesContext(): string
@@ -269,22 +303,43 @@ class ChatService implements ChatServiceInterface
             ->orderBy('duration_days')
             ->get(['service_type', 'price', 'duration_days']);
 
-        if ($rows->isEmpty()) {
-            return '- يمكنك مراجعة الأسعار الحالية مباشرة من تبويب «خدمات التميز» في لوحة المعلن.';
-        }
-
         $typeLabels = [
             'feature_ad' => 'تمييز إعلان',
             'feature_company' => 'تمييز شركة/معلن',
             'add_banner' => 'بانر إعلاني',
+            'vacant_marketing' => 'باقة تسويق الوحدة الفاضية',
         ];
 
         $lines = [];
+        $hasVacantMarketing = false;
+
         foreach ($rows as $row) {
+            if ($row->service_type === 'vacant_marketing') {
+                $hasVacantMarketing = true;
+            }
             $label = $typeLabels[$row->service_type] ?? $row->service_type;
             $days = (int) $row->duration_days > 0 ? "{$row->duration_days} يوم" : 'دائم';
             $price = number_format((float) $row->price, 0);
             $lines[] = "- {$label} ({$days}): {$price} ج.م";
+        }
+
+        if (! $hasVacantMarketing) {
+            $catalog = app(MarketingOrderService::class)->catalog();
+            foreach ($catalog['packages'] ?? [] as $pkg) {
+                $name = (string) ($pkg['name'] ?? '');
+                if ($name === '') {
+                    continue;
+                }
+                $days = (int) ($pkg['featured_days'] ?? 0);
+                $priceLabel = ($pkg['pricing_model'] ?? 'upfront') === 'success_fee'
+                    ? '0 ج.م مقدماً (رسوم نجاح '.(int) ($pkg['success_fee_pct'] ?? 50).'% من أول شهر عند التعاقد)'
+                    : number_format((float) ($pkg['upfront_amount'] ?? 0), 0).' ج.م';
+                $lines[] = "- باقات تسويق الوحدة الفاضية — {$name} ({$days} يوم): {$priceLabel}";
+            }
+        }
+
+        if ($lines === []) {
+            return '- يمكنك مراجعة الأسعار الحالية مباشرة من تبويب «خدمات التميز» في لوحة المعلن.';
         }
 
         return implode("\n", $lines);
@@ -292,19 +347,68 @@ class ChatService implements ChatServiceInterface
 
     private function isOffTopicMessage(string $message): bool
     {
-        $lower = mb_strtolower($message, 'UTF-8');
+        $normalized = $this->normalizeArabicText($message);
         $offTopicTerms = [
-            'python', 'بايثون', 'javascript', 'جافاسكريبت', 'pandas', 'csv', 'كود برمج', 'اكتبلي كود', 'اكتب لي كود',
-            'نكتة', 'نكته', 'قولي نكت', 'سياسة', 'انتخابات', 'رئيس', 'حرب',
+            'python', 'بايثون', 'javascript', 'جافاسكريبت', 'pandas', 'csv', 'كود برمج', 'اكتبلي كود', 'اكتب لي كود', 'برمجه',
+            'نكته', 'قولي نكت', 'احكيلي نكت', 'سياسه', 'السياسي', 'السياسه', 'انتخابات', 'رئيس', 'حرب', 'كوره', 'مباراه', 'الطقس',
         ];
 
         foreach ($offTopicTerms as $term) {
-            if (str_contains($lower, $term)) {
+            if (str_contains($normalized, $term)) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    private function isPlatformInfoQuestion(string $message): bool
+    {
+        $normalized = $this->normalizeArabicText($message);
+
+        $rentalSignals = [
+            'شقه', 'شقق', 'فيلا', 'فيلات', 'شاليه', 'دوبلكس', 'استوديو', 'غرفه', 'غرف', 'سرير', 'مكتب', 'محل',
+            'سكن', 'ارخص', 'اغلي', 'تحليل السوق', 'احلل السوق', 'متوسط السوق', 'اسعار السوق', 'ايجار في', 'للايجار في',
+        ];
+
+        foreach ($rentalSignals as $signal) {
+            if (str_contains($normalized, $signal)) {
+                return false;
+            }
+        }
+
+        $infoSignals = [
+            'استرجاع', 'استرداد', 'سياسه', 'الشروط', 'الاحكام', 'الخصوصيه', 'تمييز', 'باقه', 'باقات',
+            'بانر', 'اشتراك', 'ترقيه', 'تسويق الوحده', 'رقم الدعم', 'الدعم الفني', 'مواعيد العمل', 'خدمه العملاء',
+            'شكوي', 'اتواصل', 'مميزات المنصه', 'ازاي اضيف', 'ازاي انشر', 'طريقه النشر', 'طريقه الدفع', 'تطبيق',
+        ];
+
+        foreach ($infoSignals as $signal) {
+            if (str_contains($normalized, $signal)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function detectPriceSortPreference(string $message): ?string
+    {
+        $normalized = $this->normalizeArabicText($message);
+
+        foreach (['ارخص', 'اقل سعر', 'الارخص'] as $term) {
+            if (str_contains($normalized, $term)) {
+                return 'price_asc';
+            }
+        }
+
+        foreach (['اغلي', 'اعلي سعر', 'الاغلي'] as $term) {
+            if (str_contains($normalized, $term)) {
+                return 'price_desc';
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -353,8 +457,20 @@ class ChatService implements ChatServiceInterface
         Collection $ads,
         array $marketSummary,
         bool $exactMatch = true,
-        bool $hasConstraints = false
+        bool $hasConstraints = false,
+        bool $isOffTopic = false,
+        bool $isPlatformInfo = false
     ): string {
+        if ($isOffTopic) {
+            return 'أنا مساعد متخصص في العقارات والإيجارات ومنصة إيجاركو فقط. يمكنك سؤالي عن الوحدات المتاحة أو أسعار السوق أو خدمات المنصة.';
+        }
+
+        if ($isPlatformInfo) {
+            return "إليك تفاصيل خدمات وأسعار منصة إيجاركو المتاحة حالياً:\n"
+                .$this->formatServicePricesContext()
+                ."\nوللاستفسار عن الاسترجاع أو التواصل مع الدعم الفني يمكنك زيارة صفحة /contact.";
+        }
+
         $totalAds = (int) ($marketSummary['total_active_ads'] ?? 0);
 
         if ($totalAds === 0 && $ads->isEmpty()) {
@@ -754,13 +870,14 @@ class ChatService implements ChatServiceInterface
         foreach ($ads as $index => $ad) {
             $num = $index + 1;
             $unitLabel = $this->formatPriceUnitLabel($ad->price_unit ?? null);
+            $formattedPrice = number_format((float) ($ad->price ?? 0), 0);
             $monthlyNote = '';
             if (($ad->price_unit ?? 'monthly') !== 'monthly') {
                 $monthlyEq = number_format($this->normalizePriceMonthly((float) ($ad->price ?? 0), $ad->price_unit ?? null), 0);
                 $monthlyNote = " (يعادل {$monthlyEq} ج.م / شهر)";
             }
 
-            $text .= "{$num}. [إعلان #{$ad->id}] العنوان: {$ad->title} | السعر: {$ad->price} {$unitLabel}{$monthlyNote} | الموقع: {$ad->city_name} - {$ad->area_name} | القسم: {$ad->category_name} ({$ad->marketplace_name})\n";
+            $text .= "{$num}. [إعلان #{$ad->id}] العنوان: {$ad->title} | السعر: {$formattedPrice} {$unitLabel}{$monthlyNote} | الموقع: {$ad->city_name} - {$ad->area_name} | القسم: {$ad->category_name} ({$ad->marketplace_name})\n";
         }
 
         return $text;
@@ -821,6 +938,7 @@ class ChatService implements ChatServiceInterface
             'عايز', 'اريد', 'ابحث', 'عن', 'في', 'من', 'الي', 'مع', 'علي', 'هل', 'يوجد', 'لو',
             'سمحت', 'كام', 'بكام', 'ممكن', 'تحليل', 'احلل', 'حلل', 'ليا', 'لي', 'للمستخدم',
             'السوق', 'سوق', 'اعلانات', 'الاعلانات', 'اداء',
+            'ارخص', 'الارخص', 'اغلي', 'الاغلي', 'اقل', 'اعلي', 'وحده', 'عندكم', 'حاجه', 'موجود', 'موجوده', 'متاح', 'متاحه', 'سعر', 'السعر', 'عرض', 'عروض',
         ];
 
         $stripped = preg_replace('/[ًٌٍَُِّْ]/u', '', mb_strtolower($message, 'UTF-8')) ?? $message;
@@ -833,10 +951,13 @@ class ChatService implements ChatServiceInterface
                 continue;
             }
 
-            // Include both original and normalized forms so SQL LIKE matches e.g. both "شقة" and "شقه"
+            // Include original, ه-normalized, and ة-restored forms so SQL LIKE matches both spellings
             $tokens[] = $rawWord;
             if ($normalizedWord !== $rawWord) {
                 $tokens[] = $normalizedWord;
+            }
+            if (str_ends_with($normalizedWord, 'ه')) {
+                $tokens[] = mb_substr($normalizedWord, 0, -1, 'UTF-8').'ة';
             }
         }
 

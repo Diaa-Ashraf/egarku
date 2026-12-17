@@ -1934,7 +1934,149 @@ class TrustAndAnalyticsFeaturesTest extends TestCase
             $maxOut = (int) ($body['generationConfig']['maxOutputTokens'] ?? 0);
             $sysText = (string) ($body['system_instruction']['parts'][0]['text'] ?? '');
 
-            return $maxOut >= 2048 && str_contains($sysText, '50 ج.م');
+            return $maxOut >= 4096 && str_contains($sysText, '50 ج.م');
         });
+    }
+
+    public function test_qa16_ai_gemini_parts_unification_card_suppression_smouha_and_cheapest_sorting(): void
+    {
+        [$vendorUser, , , , $maadiArea, $marketplace, $category, $vendor] = $this->seedVendorAndMarket();
+
+        $alexCity = City::create(['name' => 'الأسكندرية', 'country' => 'EG']);
+        $smouhaArea = Area::create(['city_id' => $alexCity->id, 'name' => 'سموحة']);
+
+        DB::table('ads')->insert([
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $smouhaArea->id,
+                'title' => 'شقة عائلية مفروشة في سموحة 17500',
+                'description' => 'شقة كبيرة في سموحة بالأسكندرية قريبة من النادي.',
+                'price' => 17500,
+                'price_unit' => 'monthly',
+                'property_type' => 'apartment',
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $smouhaArea->id,
+                'title' => 'سكن مميز في سموحة 11000',
+                'description' => 'وحدة مضافة بدون تحديد نوع العقار صراحة في النموذج.',
+                'price' => 11000,
+                'price_unit' => 'monthly',
+                'property_type' => null,
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $smouhaArea->id,
+                'title' => 'عرض قريب من نادي سموحة 9500',
+                'description' => 'وحدة سكنية هادئة في سموحة بتشطيب حديث.',
+                'price' => 9500,
+                'price_unit' => 'monthly',
+                'property_type' => null,
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'user_id' => $vendorUser->id,
+                'vendor_profile_id' => $vendor->id,
+                'marketplace_id' => $marketplace->id,
+                'category_id' => $category->id,
+                'area_id' => $maadiArea->id,
+                'title' => 'أرخص استوديو بالمعادي 3500',
+                'description' => 'استوديو اقتصادي عملي جداً ومناسب للميزانيات الصغيرة.',
+                'price' => 3500,
+                'price_unit' => 'monthly',
+                'property_type' => 'studio',
+                'availability_status' => 'available',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        ServicePrice::create([
+            'service_type' => 'feature_ad',
+            'price' => 50,
+            'duration_days' => 7,
+            'is_active' => true,
+        ]);
+
+        Setting::set('ai_enabled', '1', 'ai');
+        Setting::set('ai_provider', 'gemini', 'ai');
+        Setting::set('gemini_api_key', 'test-gemini-key', 'ai');
+
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => [
+                        'parts' => [
+                            ['text' => 'internal reasoning', 'thought' => true],
+                            ['text' => 'أسعار تمييز الإعلان تبدأ من 50 ج.م '],
+                            ['text' => 'بينما باقة تسويق الوحدة تبدأ من 499 ج.م.'],
+                        ],
+                    ],
+                ]],
+            ], 200),
+        ]);
+
+        $chatService = app(ChatService::class);
+
+        // 1) Multi-part Gemini merge (ignores thought part) + unified pricing prompt + suppress cards on platform pricing query
+        $pricingRes = $chatService->smartSearch('بكام تمييز الإعلان؟', null, null);
+        $this->assertFalse($pricingRes['fallback']);
+        $this->assertSame('أسعار تمييز الإعلان تبدأ من 50 ج.م بينما باقة تسويق الوحدة تبدأ من 499 ج.م.', $pricingRes['reply']);
+        $this->assertCount(0, $pricingRes['ads']);
+
+        Http::assertSent(function ($request): bool {
+            $body = $request->data();
+            $sysText = (string) ($body['system_instruction']['parts'][0]['text'] ?? '');
+
+            return (int) ($body['generationConfig']['maxOutputTokens'] ?? 0) >= 4096
+                && str_contains($sysText, '50 ج.م')
+                && str_contains($sysText, '499 ج.م');
+        });
+
+        // 2) Policy & off-topic questions suppress unrelated ad cards
+        $policyRes = $chatService->smartSearch('إيه سياسة الاسترجاع؟', null, null);
+        $this->assertCount(0, $policyRes['ads']);
+
+        $jokeRes = $chatService->smartSearch('احكيلي نكتة', null, null);
+        $this->assertCount(0, $jokeRes['ads']);
+
+        $politicsRes = $chatService->smartSearch('إيه رأيك في الوضع السياسي في مصر؟', null, null);
+        $this->assertCount(0, $politicsRes['ads']);
+
+        // 3) Smouha apartment search returns both typed apartment and untyped user-created units in Smouha
+        $smouhaRes = $chatService->smartSearch('عايز شقة في سموحة', null, null);
+        $smouhaTitles = collect($smouhaRes['ads'])->pluck('title')->all();
+        $this->assertCount(3, $smouhaTitles);
+        $this->assertContains('شقة عائلية مفروشة في سموحة 17500', $smouhaTitles);
+        $this->assertContains('سكن مميز في سموحة 11000', $smouhaTitles);
+        $this->assertContains('عرض قريب من نادي سموحة 9500', $smouhaTitles);
+
+        // 4) Cheapest-unit query sorts lowest monthly price first without restricting to literal word "وحدة"
+        $cheapestRes = $chatService->smartSearch('أرخص وحدة عندكم؟', null, null);
+        $this->assertNotEmpty($cheapestRes['ads']);
+        $firstAd = collect($cheapestRes['ads'])->first();
+        $this->assertSame(3500.0, (float) $firstAd->price);
+        $this->assertSame('أرخص استوديو بالمعادي 3500', $firstAd->title);
     }
 }

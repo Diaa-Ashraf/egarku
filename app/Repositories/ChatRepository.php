@@ -88,10 +88,15 @@ class ChatRepository implements ChatRepositoryInterface
             }
         }
 
+        $sortBy = ! empty($constraints['sort_by']) && in_array($constraints['sort_by'], ['price_asc', 'price_desc'], true)
+            ? (string) $constraints['sort_by']
+            : null;
+
         return [
             'effective_city_id' => $effectiveCityId,
             'applied' => $applied,
             'has_constraints' => $applied !== [],
+            'sort_by' => $sortBy,
         ];
     }
 
@@ -198,6 +203,7 @@ class ChatRepository implements ChatRepositoryInterface
         $effectiveCityId = $normalized['effective_city_id'];
         $applied = $normalized['applied'];
         $hasConstraints = $normalized['has_constraints'];
+        $sortBy = $normalized['sort_by'];
 
         $usableKeywords = array_values(array_unique(array_filter(
             $keywords,
@@ -214,9 +220,10 @@ class ChatRepository implements ChatRepositoryInterface
                 'city_id' => $effectiveCityId,
                 'marketplace_id' => $marketplaceId,
                 'limit' => $limit,
+                'sort_by' => $sortBy,
             ],
             300,
-            function () use ($applied, $usableKeywords, $hasConstraints, $effectiveCityId, $marketplaceId, $limit): Collection {
+            function () use ($applied, $usableKeywords, $hasConstraints, $effectiveCityId, $marketplaceId, $limit, $sortBy): Collection {
                 $query = $this->activeAdsCardQuery($marketplaceId, $effectiveCityId);
                 $monthlyPriceSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
                 $budgetUnit = (string) ($applied['price_unit'] ?? 'monthly');
@@ -255,7 +262,11 @@ class ChatRepository implements ChatRepositoryInterface
                 }
 
                 if (! empty($applied['property_types'])) {
-                    $query->whereIn('ads.property_type', $applied['property_types']);
+                    $this->applyPropertyTypeFilter(
+                        $query,
+                        $applied['property_types'],
+                        ! empty($applied['preferred_area_ids'])
+                    );
                 }
 
                 if (! empty($applied['finishing_types'])) {
@@ -305,10 +316,18 @@ class ChatRepository implements ChatRepositoryInterface
                     });
                 }
 
-                $rows = $query->orderByDesc('ads.is_featured')
-                    ->orderByDesc('ads.created_at')
-                    ->limit($limit)
-                    ->get();
+                if ($sortBy === 'price_asc') {
+                    $query->orderByRaw("({$monthlyPriceSql}) ASC")
+                        ->orderByDesc('ads.is_featured');
+                } elseif ($sortBy === 'price_desc') {
+                    $query->orderByRaw("({$monthlyPriceSql}) DESC")
+                        ->orderByDesc('ads.is_featured');
+                } else {
+                    $query->orderByDesc('ads.is_featured')
+                        ->orderByDesc('ads.created_at');
+                }
+
+                $rows = $query->limit($limit)->get();
 
                 StorageUrlHelper::transformCollection($rows, 'main_image');
 
@@ -745,6 +764,50 @@ class ChatRepository implements ChatRepositoryInterface
         }
 
         return $query;
+    }
+
+    private function applyPropertyTypeFilter(Builder $query, array $propertyTypes, bool $hasAreaFilter): void
+    {
+        $arabicTypeTerms = [
+            'apartment' => ['شقة', 'شقه', 'شقق', 'سكن'],
+            'villa' => ['فيلا', 'فيلات'],
+            'duplex' => ['دوبلكس'],
+            'studio' => ['استوديو', 'ستوديو'],
+            'room' => ['غرفة', 'غرفه', 'غرف', 'سرير'],
+            'chalet' => ['شاليه', 'شاليهات'],
+            'office' => ['مكتب', 'مكاتب'],
+            'shop' => ['محل', 'محلات'],
+        ];
+
+        $terms = [];
+        foreach ($propertyTypes as $type) {
+            foreach ($arabicTypeTerms[$type] ?? [] as $term) {
+                $terms[] = $term;
+            }
+        }
+        $terms = array_values(array_unique($terms));
+
+        $query->where(static function (Builder $q) use ($propertyTypes, $terms, $hasAreaFilter): void {
+            $q->whereIn('ads.property_type', $propertyTypes)
+                ->orWhere(static function (Builder $nullQ) use ($terms, $hasAreaFilter, $propertyTypes): void {
+                    // User-submitted ads via the frontend leave property_type NULL unless room rental is enabled.
+                    $nullQ->whereNull('ads.property_type');
+
+                    if ($hasAreaFilter && in_array('apartment', $propertyTypes, true)) {
+                        return;
+                    }
+
+                    if ($terms !== []) {
+                        $nullQ->where(static function (Builder $termQ) use ($terms): void {
+                            foreach ($terms as $term) {
+                                $escaped = addcslashes($term, '\\%_');
+                                $termQ->orWhere('ads.title', 'LIKE', "%{$escaped}%")
+                                    ->orWhere('categories.name', 'LIKE', "%{$escaped}%");
+                            }
+                        });
+                    }
+                });
+        });
     }
 
     private function toMonthlyAmount(float $amount, string $unit): float
