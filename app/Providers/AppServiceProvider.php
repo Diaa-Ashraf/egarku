@@ -107,6 +107,17 @@ class AppServiceProvider extends ServiceProvider
     {
         \Illuminate\Database\Eloquent\Model::shouldBeStrict(! $this->app->isProduction());
 
+        \Illuminate\Support\Facades\Route::patterns([
+            'id' => '[0-9]{1,18}',
+            'cityId' => '[0-9]{1,18}',
+            'userId' => '[0-9]{1,18}',
+            'accountId' => '[0-9]{1,18}',
+            'invoiceId' => '[0-9]{1,18}',
+            'paymentId' => '[0-9]{1,18}',
+            'profile' => '[0-9]{1,18}',
+            'inspection' => '[0-9]{1,18}',
+        ]);
+
         \App\Models\Ad::observe(\App\Observers\AdObserver::class);
         \App\Models\Banner::observe(\App\Observers\BannerObserver::class);
         \App\Models\Notification::observe(\App\Observers\NotificationObserver::class);

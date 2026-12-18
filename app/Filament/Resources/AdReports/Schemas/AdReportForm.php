@@ -71,10 +71,11 @@ class AdReportForm
                             ->columnSpanFull(),
                     ]),
 
-                Section::make('قرار الإدارة')
+                Section::make('ملاحظات الإدارة')
+                    ->description('لتغيير حالة البلاغ أو تنفيذ تحذير رسمي أو إخفاء إعلان أو حظر حساب، استخدم أزرار القرار أعلى الصفحة. الحفظ أدناه يحفظ نص الملاحظات وملخص القرار فقط.')
                     ->components([
                         Textarea::make('admin_notes')
-                            ->label('ملاحظات الإدارة')
+                            ->label('ملاحظات الإدارة (داخلية)')
                             ->rows(3),
 
                         Textarea::make('resolution_note')

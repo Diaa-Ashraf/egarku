@@ -8,8 +8,10 @@ use App\Enums\AdReportAction;
 use App\Enums\AdReportReason;
 use App\Enums\AdReportStatus;
 use App\Enums\PropertyType;
+use App\Filament\Resources\AdReports\Pages\EditAdReport;
 use App\Filament\Resources\AdReports\Pages\ListAdReports;
 use App\Filament\Resources\Ads\Pages\ImportAds;
+use App\Filament\Resources\Users\Pages\ListUsers;
 use App\Models\Ad;
 use App\Models\AdImportBatch;
 use App\Models\AdminUser;
@@ -93,8 +95,8 @@ class GrowthAndSafetyFeaturesTest extends TestCase
     {
         $fx = $this->seedRealEstateFixtures();
 
-        // Seed 2 active ads in Smouha (avg 15,000 EGP/month)
-        foreach ([14000, 16000] as $idx => $price) {
+        // Seed 5 active monthly ads in Smouha (avg 15,000 EGP/month) + 1 daily chalet + 1 extreme outlier
+        foreach ([14000, 14500, 15000, 15500, 16000] as $idx => $price) {
             Ad::create([
                 'user_id' => $fx['vendorUser']->id,
                 'vendor_profile_id' => $fx['vendorProfile']->id,
@@ -109,6 +111,34 @@ class GrowthAndSafetyFeaturesTest extends TestCase
                 'status' => 'active',
             ]);
         }
+
+        // Daily chalet and extreme 950,000 outlier must NOT distort the monthly apartment benchmark
+        Ad::create([
+            'user_id' => $fx['vendorUser']->id,
+            'vendor_profile_id' => $fx['vendorProfile']->id,
+            'marketplace_id' => $fx['marketplace']->id,
+            'category_id' => $fx['apartmentsCat']->id,
+            'area_id' => $fx['smouhaArea']->id,
+            'title' => 'شاليه يومي في سموحة',
+            'description' => 'وصف شاليه يومي لا يجب خلطه مع الشقق الشهرية.',
+            'price' => 3800,
+            'price_unit' => 'daily',
+            'property_type' => PropertyType::Chalet->value,
+            'status' => 'active',
+        ]);
+        Ad::create([
+            'user_id' => $fx['vendorUser']->id,
+            'vendor_profile_id' => $fx['vendorProfile']->id,
+            'marketplace_id' => $fx['marketplace']->id,
+            'category_id' => $fx['apartmentsCat']->id,
+            'area_id' => $fx['smouhaArea']->id,
+            'title' => 'قصر شاذ السعر في سموحة',
+            'description' => 'وحدة شاذة السعر لا يجب أن ترفع متوسط الشقق.',
+            'price' => 950000,
+            'price_unit' => 'monthly',
+            'property_type' => PropertyType::Apartment->value,
+            'status' => 'active',
+        ]);
 
         // Validation error on too-short prompt returns Arabic message
         Sanctum::actingAs($fx['vendorUser']);
@@ -372,5 +402,123 @@ class GrowthAndSafetyFeaturesTest extends TestCase
         Livewire::test(ListAdReports::class)
             ->assertOk()
             ->assertSee('حظر حساب المعلن');
+    }
+
+    public function test_retest_fixes_sidi_gaber_unfurnished_insufficient_market_pending_ban_unban_and_report_ux(): void
+    {
+        $this->seed(RoleSeeder::class);
+        $fx = $this->seedRealEstateFixtures();
+
+        $sidiBishr = Area::create(['city_id' => $fx['alexCity']->id, 'name' => 'سيدى بشر']);
+        $sidiGaber = Area::create(['city_id' => $fx['alexCity']->id, 'name' => 'سيدي جابر']);
+
+        Sanctum::actingAs($fx['vendorUser']);
+
+        // 1) Two-pass location matching: "سيدي جابر" must match Sidi Gaber (NOT Sidi Bishr)
+        //    AND negative phrase "مش مفروشة" must yield is_furnished=false
+        $importPreview = $this->postJson('/api/ads/import/preview', [
+            'raw_text' => 'استوديو مش مفروشة في سيدي جابر 8000 جنيه',
+        ])->assertOk();
+
+        $previewRow = $importPreview->json('data.rows.0');
+        $this->assertSame($sidiGaber->id, (int) $previewRow['area_id']);
+        $this->assertNotSame($sidiBishr->id, (int) $previewRow['area_id']);
+        $this->assertFalse((bool) $previewRow['is_furnished']);
+
+        // 2) Draft generator returns exact Sidi Gaber + insufficient_data (< 5 monthly ads) with diff_pct=null
+        Setting::set('ai_enabled', '0', 'ai');
+        foreach ([9000, 11000] as $idx => $p) {
+            Ad::create([
+                'user_id' => $fx['vendorUser']->id,
+                'vendor_profile_id' => $fx['vendorProfile']->id,
+                'marketplace_id' => $fx['marketplace']->id,
+                'category_id' => $fx['apartmentsCat']->id,
+                'area_id' => $sidiGaber->id,
+                'title' => "شقة سيدي جابر {$idx}",
+                'description' => 'وصف تفصيلي لشقة سكنية في سيدي جابر قريبة من الترام.',
+                'price' => $p,
+                'price_unit' => 'monthly',
+                'property_type' => PropertyType::Apartment->value,
+                'status' => 'active',
+            ]);
+        }
+
+        $draftRes = $this->postJson('/api/ads/ai-draft', [
+            'prompt' => 'شقة بدون فرش غرفتين في سيدي جابر قريبة من الترام 10000',
+        ])->assertOk();
+
+        $draftRes->assertJsonPath('data.draft.area_id', (string) $sidiGaber->id)
+            ->assertJsonPath('data.draft.is_furnished', false)
+            ->assertJsonPath('data.market_comparison.verdict', 'insufficient_data')
+            ->assertJsonPath('data.market_comparison.diff_pct', null);
+
+        // Monthly price mentioning an annual contract must remain price_unit=monthly
+        $monthlyAnnualContract = $this->postJson('/api/ads/ai-draft', [
+            'prompt' => 'شقة 12000 شهرياً عقد سنوي في سيدي جابر غرفتين',
+        ])->assertOk();
+        $monthlyAnnualContract->assertJsonPath('data.draft.price_unit', 'monthly');
+
+        // 3) Banning a user rejects BOTH active AND pending ads and truncates ban_reason to 500 chars
+        $pendingAd = Ad::create([
+            'user_id' => $fx['vendorUser']->id,
+            'vendor_profile_id' => $fx['vendorProfile']->id,
+            'marketplace_id' => $fx['marketplace']->id,
+            'category_id' => $fx['apartmentsCat']->id,
+            'area_id' => $sidiGaber->id,
+            'title' => 'إعلان معلق للحساب المحظور',
+            'description' => 'إعلان بحالة انتظار يجب رفضه تلقائياً عند حظر الحساب.',
+            'price' => 12000,
+            'price_unit' => 'monthly',
+            'status' => 'pending',
+        ]);
+
+        $admin = AdminUser::create([
+            'name' => 'أدمن الاختبار',
+            'email' => 'retest-admin@ejarku.com',
+            'password' => Hash::make('secret123'),
+        ]);
+        $admin->assignRole('super_admin');
+        $this->actingAs($admin, 'admin');
+
+        $reportService = app(AdReportService::class);
+        $reportService->banUser($fx['vendorUser'], str_repeat('م', 600), $admin->id);
+
+        $this->assertDatabaseHas('ads', ['id' => $pendingAd->id, 'status' => 'rejected']);
+        $this->assertTrue($fx['vendorUser']->fresh()->isBanned());
+        $this->assertSame(500, mb_strlen((string) $fx['vendorUser']->fresh()->ban_reason));
+
+        // 4) Admin can unban from UsersTable and user can log in again
+        Livewire::test(ListUsers::class)
+            ->assertOk()
+            ->assertSee('محظور')
+            ->callTableAction('unban', $fx['vendorUser']);
+
+        $this->assertFalse($fx['vendorUser']->fresh()->isBanned());
+
+        $this->postJson('/api/auth/login', [
+            'login' => $fx['vendorUser']->phone,
+            'password' => 'password',
+        ])->assertOk();
+
+        // 5) Dismissed report shows "لا توجد مخالفة / أُغلق", hides internal admin_notes, and EditAdReport renders header actions
+        $dismissedReport = $reportService->submitReport($pendingAd->id, [
+            'reason' => AdReportReason::Unreachable->value,
+            'details' => 'بلاغ تجريبي سيتم إغلاقه بالرفض.',
+        ], $fx['reporterUser']->id);
+        $reportService->dismiss($dismissedReport, 'ملاحظة داخلية لا تظهر للمبلغ', $admin->id);
+
+        Livewire::test(ListAdReports::class)
+            ->assertOk()
+            ->assertSee('لا توجد مخالفة / أُغلق');
+
+        Livewire::test(EditAdReport::class, ['record' => $dismissedReport->getRouteKey()])
+            ->assertOk()
+            ->assertSee('حفظ الملاحظات وملخص القرار فقط');
+
+        Sanctum::actingAs($fx['reporterUser']);
+        $this->getJson('/api/reports/my')
+            ->assertOk()
+            ->assertJsonPath('data.items.0.action_label', 'لا توجد مخالفة / أُغلق')
+            ->assertJsonPath('data.items.0.resolution_note', null);
     }
 }

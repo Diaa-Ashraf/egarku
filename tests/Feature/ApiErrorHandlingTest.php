@@ -44,6 +44,10 @@ class ApiErrorHandlingTest extends TestCase
             ->get('/api/vendors/not-a-number')
             ->assertStatus(404)
             ->assertHeader('Content-Type', 'application/json');
+
+        $this->getJson('/api/ads/999999999999999999999999999')
+            ->assertStatus(404)
+            ->assertHeader('Content-Type', 'application/json');
     }
 
     public function test_static_string_routes_remain_reachable_alongside_numeric_constraints(): void
@@ -163,5 +167,42 @@ class ApiErrorHandlingTest extends TestCase
             ->assertJsonPath('status', true)
             ->assertJsonPath('data.meta.total', 1)
             ->assertJsonPath('data.ads.0.id', $matchingMonthlyAd->id);
+    }
+
+    public function test_api_sanitizes_model_not_found_and_unexpected_errors_when_debug_is_false(): void
+    {
+        config(['app.debug' => false]);
+
+        $user = User::create([
+            'name' => 'مستخدم فحص أخطاء',
+            'email' => 'sanitized-errors@example.com',
+            'phone' => '01033445566',
+            'password' => Hash::make('password123'),
+        ]);
+        Sanctum::actingAs($user);
+
+        // Register temporary test routes to verify exception rendering directly
+        \Illuminate\Support\Facades\Route::get('/api/_test/model-missing', static function (): void {
+            Ad::query()->findOrFail(999999999);
+        });
+        \Illuminate\Support\Facades\Route::get('/api/_test/unexpected-boom', static function (): void {
+            throw new \RuntimeException('Sensitive internal stack details d:\secret\path');
+        });
+
+        $notFoundResponse = $this->getJson('/api/_test/model-missing');
+        $notFoundResponse->assertStatus(404)
+            ->assertJson([
+                'status' => false,
+                'message' => 'العنصر المطلوب غير موجود.',
+            ]);
+        $this->assertStringNotContainsString('App\\Models\\Ad', (string) $notFoundResponse->getContent());
+
+        $errorResponse = $this->getJson('/api/_test/unexpected-boom');
+        $errorResponse->assertStatus(500)
+            ->assertJson([
+                'status' => false,
+                'message' => 'حدث خطأ غير متوقع، يرجى المحاولة مرة أخرى لاحقاً.',
+            ]);
+        $this->assertStringNotContainsString('Sensitive internal stack details', (string) $errorResponse->getContent());
     }
 }

@@ -36,4 +36,31 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(function (Request $request, \Throwable $e): bool {
             return $request->is('api/*') || $request->expectsJson();
         });
+
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if (! $request->is('api/*') || config('app.debug')) {
+                return null;
+            }
+
+            if ($e instanceof \Illuminate\Database\Eloquent\ModelNotFoundException
+                || ($e instanceof \Symfony\Component\HttpKernel\Exception\NotFoundHttpException
+                    && $e->getPrevious() instanceof \Illuminate\Database\Eloquent\ModelNotFoundException)) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'العنصر المطلوب غير موجود.',
+                ], 404);
+            }
+
+            if ($e instanceof \Illuminate\Validation\ValidationException
+                || $e instanceof \Illuminate\Auth\AuthenticationException
+                || $e instanceof \Illuminate\Auth\Access\AuthorizationException
+                || $e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface) {
+                return null;
+            }
+
+            return response()->json([
+                'status' => false,
+                'message' => 'حدث خطأ غير متوقع، يرجى المحاولة مرة أخرى لاحقاً.',
+            ], 500);
+        });
     })->create();

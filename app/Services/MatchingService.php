@@ -15,6 +15,7 @@ use App\Models\City;
 use App\Models\TenantMatchProfile;
 use App\Models\UserNotification;
 use App\Models\VendorProfile;
+use App\Support\CacheVersion;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -323,25 +324,35 @@ class MatchingService
             'is_for_expats' => false,
         ];
 
-        // 1. Match areas & cities from DB
+        // 1. Match areas & cities from cached lookup tables using two-pass priority (full name first, unique first-token fallback only)
+        $areas = CacheVersion::remember(
+            'locations',
+            'all_areas_lookup',
+            [],
+            86400,
+            static fn () => Area::query()->select(['id', 'city_id', 'name'])->get()
+        );
+        $matchedAreaModels = $this->matchLocationsFromPrompt($normalized, $areas);
         $matchedAreas = [];
-        $areas = Area::query()->select(['id', 'city_id', 'name'])->get();
-        foreach ($areas as $area) {
-            if ($this->textMatchesLocation($normalized, $area->name)) {
-                $matchedAreas[] = ['id' => $area->id, 'city_id' => $area->city_id, 'name' => $area->name];
-                $criteria['preferred_area_ids'][] = $area->id;
-                $criteria['city_id'] ??= $area->city_id;
-            }
+        foreach ($matchedAreaModels as $area) {
+            $matchedAreas[] = ['id' => $area->id, 'city_id' => $area->city_id, 'name' => $area->name];
+            $criteria['preferred_area_ids'][] = $area->id;
+            $criteria['city_id'] ??= $area->city_id;
         }
 
         $matchedCity = null;
-        $cities = City::query()->select(['id', 'name'])->get();
-        foreach ($cities as $city) {
-            if ($this->textMatchesLocation($normalized, $city->name)) {
-                $matchedCity = ['id' => $city->id, 'name' => $city->name];
-                $criteria['city_id'] = $city->id;
-                break;
-            }
+        $cities = CacheVersion::remember(
+            'locations',
+            'all_cities_lookup',
+            [],
+            86400,
+            static fn () => City::query()->select(['id', 'name'])->get()
+        );
+        $matchedCityModels = $this->matchLocationsFromPrompt($normalized, $cities);
+        if ($matchedCityModels !== []) {
+            $city = $matchedCityModels[0];
+            $matchedCity = ['id' => $city->id, 'name' => $city->name];
+            $criteria['city_id'] = $city->id;
         }
         if ($matchedCity === null && $criteria['city_id'] !== null) {
             $city = $cities->firstWhere('id', $criteria['city_id']);
@@ -400,9 +411,18 @@ class MatchingService
         }
 
         // 5. Furnished & Finishing
-        if (str_contains($normalized, 'غير مفروش') || str_contains($normalized, 'فاضيه') || str_contains($normalized, 'فاضي')) {
+        $unfurnishedTerms = ['غير مفروش', 'مش مفروش', 'بدون فرش', 'من غير فرش', 'فاضيه', 'فاضي', 'خاليه', 'خالي'];
+        $isExplicitlyUnfurnished = false;
+        foreach ($unfurnishedTerms as $term) {
+            if (str_contains($normalized, $term)) {
+                $isExplicitlyUnfurnished = true;
+                break;
+            }
+        }
+
+        if ($isExplicitlyUnfurnished) {
             $criteria['is_furnished'] = false;
-        } elseif (str_contains($normalized, 'مفروش')) {
+        } elseif (preg_match('/(?:^|[^\p{L}\p{N}])(?:مفروش|مفروشه|مفروشين)(?:$|[^\p{L}\p{N}])/u', $normalized)) {
             $criteria['is_furnished'] = true;
         }
 
@@ -441,6 +461,8 @@ class MatchingService
             $criteria['price_unit'] = 'daily';
         } elseif (str_contains($normalized, 'اسبوعي') || str_contains($normalized, 'في الاسبوع') || str_contains($normalized, 'بالاسبوع')) {
             $criteria['price_unit'] = 'weekly';
+        } elseif (str_contains($normalized, 'شهري') || str_contains($normalized, 'في الشهر') || str_contains($normalized, 'بالشهر')) {
+            $criteria['price_unit'] = 'monthly';
         } elseif (str_contains($normalized, 'سنوي') || str_contains($normalized, 'في السنه') || str_contains($normalized, 'بالسنه')) {
             $criteria['price_unit'] = 'yearly';
         }
@@ -929,25 +951,79 @@ class MatchingService
         return $points;
     }
 
-    private function textMatchesLocation(string $normalizedPrompt, string $locationName): bool
+    /**
+     * Match locations in two passes:
+     * 1. Full normalized name (longest first, word-bounded) so "سيدي جابر" never hits "سيدى بشر".
+     * 2. Only if pass 1 found nothing, allow a first-token match when that token is unique across all locations.
+     *
+     * @param  \Illuminate\Support\Collection<int, object>  $locations
+     * @return list<object>
+     */
+    private function matchLocationsFromPrompt(string $normalizedPrompt, \Illuminate\Support\Collection $locations): array
     {
-        $normLoc = $this->normalizeArabic($locationName);
-        if ($normLoc === '') {
+        $prepared = [];
+        $firstTokenCounts = [];
+
+        foreach ($locations as $location) {
+            $normLoc = $this->normalizeArabic((string) ($location->name ?? ''));
+            if ($normLoc === '') {
+                continue;
+            }
+
+            $stemLoc = (string) (preg_replace('/^ال/u', '', $normLoc) ?? $normLoc);
+            $firstToken = explode(' ', $normLoc)[0] ?? '';
+
+            if (mb_strlen($firstToken) >= 4) {
+                $firstTokenCounts[$firstToken] = ($firstTokenCounts[$firstToken] ?? 0) + 1;
+            }
+
+            $prepared[] = [
+                'model' => $location,
+                'norm' => $normLoc,
+                'stem' => $stemLoc,
+                'first' => $firstToken,
+                'length' => mb_strlen($normLoc),
+            ];
+        }
+
+        usort($prepared, static fn (array $a, array $b): int => $b['length'] <=> $a['length']);
+
+        // Pass 1: exact full name or Al-stripped full name with word boundaries
+        $exactMatches = [];
+        foreach ($prepared as $item) {
+            if ($this->promptContainsWholePhrase($normalizedPrompt, $item['norm'])
+                || ($item['stem'] !== '' && mb_strlen($item['stem']) >= 3 && $this->promptContainsWholePhrase($normalizedPrompt, $item['stem']))) {
+                $exactMatches[] = $item['model'];
+            }
+        }
+
+        if ($exactMatches !== []) {
+            return $exactMatches;
+        }
+
+        // Pass 2: unambiguous unique first-token fallback only
+        $uniquePrefixMatches = [];
+        foreach ($prepared as $item) {
+            $token = $item['first'];
+            if (mb_strlen($token) >= 4
+                && ($firstTokenCounts[$token] ?? 0) === 1
+                && $this->promptContainsWholePhrase($normalizedPrompt, $token)) {
+                $uniquePrefixMatches[] = $item['model'];
+            }
+        }
+
+        return $uniquePrefixMatches;
+    }
+
+    private function promptContainsWholePhrase(string $normalizedPrompt, string $phrase): bool
+    {
+        if ($phrase === '') {
             return false;
         }
 
-        if (str_contains($normalizedPrompt, $normLoc)) {
-            return true;
-        }
+        $quoted = preg_quote($phrase, '/');
 
-        $stemLoc = preg_replace('/^ال/u', '', $normLoc);
-        if ($stemLoc !== '' && mb_strlen($stemLoc) >= 3 && str_contains($normalizedPrompt, $stemLoc)) {
-            return true;
-        }
-
-        $locFirstToken = explode(' ', $normLoc)[0] ?? '';
-
-        return mb_strlen($locFirstToken) >= 4 && str_contains($normalizedPrompt, $locFirstToken);
+        return preg_match('/(?:^|[^\p{L}\p{N}])'.$quoted.'(?:$|[^\p{L}\p{N}])/u', $normalizedPrompt) === 1;
     }
 
     private function normalizeArabic(string $text): string

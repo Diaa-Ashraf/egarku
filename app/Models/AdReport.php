@@ -47,6 +47,38 @@ class AdReport extends Model
         )));
     }
 
+    public function actionDisplayLabel(): string
+    {
+        $status = $this->status instanceof AdReportStatus
+            ? $this->status
+            : AdReportStatus::tryFrom((string) $this->status);
+        $action = $this->action_taken instanceof AdReportAction
+            ? $this->action_taken
+            : AdReportAction::tryFrom((string) ($this->action_taken ?? 'none'));
+
+        if ($status === AdReportStatus::Dismissed && ($action === null || $action === AdReportAction::None)) {
+            return 'لا توجد مخالفة / أُغلق';
+        }
+
+        return $action?->label() ?? 'بانتظار القرار';
+    }
+
+    public function actionDisplayColor(): string
+    {
+        $status = $this->status instanceof AdReportStatus
+            ? $this->status
+            : AdReportStatus::tryFrom((string) $this->status);
+        $action = $this->action_taken instanceof AdReportAction
+            ? $this->action_taken
+            : AdReportAction::tryFrom((string) ($this->action_taken ?? 'none'));
+
+        if ($status === AdReportStatus::Dismissed && ($action === null || $action === AdReportAction::None)) {
+            return 'gray';
+        }
+
+        return $action?->color() ?? 'gray';
+    }
+
     public function ad(): BelongsTo
     {
         return $this->belongsTo(Ad::class)->withTrashed();

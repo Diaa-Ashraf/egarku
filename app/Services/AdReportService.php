@@ -20,6 +20,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class AdReportService
 {
@@ -136,7 +137,8 @@ class AdReportService
         ?string $adminNotes = null,
         ?int $adminId = null,
         bool $rejectAd = true,
-        AdReportAction|string|null $action = null
+        AdReportAction|string|null $action = null,
+        ?string $resolutionNote = null
     ): AdReport {
         $resolvedAction = match (true) {
             $action instanceof AdReportAction => $action,
@@ -146,8 +148,9 @@ class AdReportService
 
         $shouldRejectAd = $rejectAd || in_array($resolvedAction, [AdReportAction::AdHidden, AdReportAction::UserBanned], true);
         $shouldBanUser = $resolvedAction === AdReportAction::UserBanned;
+        $publicNote = $resolutionNote !== null && trim($resolutionNote) !== '' ? trim($resolutionNote) : null;
 
-        DB::transaction(function () use ($report, $adminNotes, $adminId, $shouldRejectAd, $shouldBanUser, $resolvedAction): void {
+        DB::transaction(function () use ($report, $adminNotes, $adminId, $shouldRejectAd, $shouldBanUser, $resolvedAction, $publicNote): void {
             $ad = $report->ad()->withTrashed()->with('vendorProfile')->first();
             $reportedUserId = $report->reported_user_id ?: $ad?->user_id;
 
@@ -156,7 +159,7 @@ class AdReportService
                 'status' => AdReportStatus::ConfirmedViolation->value,
                 'action_taken' => $resolvedAction->value,
                 'admin_notes' => $adminNotes,
-                'resolution_note' => $adminNotes,
+                'resolution_note' => $publicNote,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
@@ -174,7 +177,7 @@ class AdReportService
 
                 if ($shouldRejectAd) {
                     $adUpdates['status'] = 'rejected';
-                    $adUpdates['rejection_reason'] = $adminNotes ?: 'تم رفض الإعلان بسبب تأكيد مخالفة بناءً على بلاغات المستخدمين';
+                    $adUpdates['rejection_reason'] = $publicNote ?? 'تم رفض الإعلان بسبب تأكيد مخالفة بناءً على بلاغات المستخدمين';
                 }
 
                 if ($reason === AdReportReason::BrokerPosingAsOwner) {
@@ -208,10 +211,10 @@ class AdReportService
 
                 $ownerBody = match (true) {
                     $shouldBanUser => 'تم إيقاف حسابك وإخفاء إعلاناتك لمخالفة سياسات المنصة.'
-                        .($adminNotes ? " السبب: {$adminNotes}" : ''),
+                        .($publicNote ? " السبب: {$publicNote}" : ''),
                     $reason === AdReportReason::BrokerPosingAsOwner => "تم تأكيد مخالفة انتحال صفة المالك على إعلانك \"{$ad->title}\" وتم سحب شارة المالك المباشر.",
                     $resolvedAction === AdReportAction::WarningSent => "تنبيه إداري بخصوص إعلانك \"{$ad->title}\": "
-                        .($adminNotes ?: 'يرجى مراجعة بيانات الإعلان والالتزام بشروط المنصة.'),
+                        .($publicNote ?? 'يرجى مراجعة بيانات الإعلان والالتزام بشروط المنصة.'),
                     default => "تم اتخاذ إجراء إداري على إعلانك \"{$ad->title}\" بعد مراجعة البلاغات الواردة.",
                 };
 
@@ -230,21 +233,11 @@ class AdReportService
             if ($shouldBanUser && $reportedUserId) {
                 $bannedUser = User::find($reportedUserId);
                 if ($bannedUser) {
-                    $bannedUser->forceFill([
-                        'is_banned' => true,
-                        'banned_at' => now(),
-                        'ban_reason' => $adminNotes ?: 'حظر الحساب بناءً على تأكيد مخالفة جسيمة من بلاغات المستخدمين',
-                    ])->save();
-                    $bannedUser->tokens()->delete();
-
-                    Ad::query()
-                        ->where('user_id', $reportedUserId)
-                        ->whereIn('status', ['active', 'pending'])
-                        ->update([
-                            'status' => 'rejected',
-                            'is_flagged' => true,
-                            'rejection_reason' => 'تم إيقاف حساب المعلن من الإدارة',
-                        ]);
+                    $this->applyBanToUser(
+                        $bannedUser,
+                        $publicNote ?? 'حظر الحساب بناءً على تأكيد مخالفة جسيمة من بلاغات المستخدمين',
+                        false
+                    );
                 }
             }
 
@@ -264,14 +257,20 @@ class AdReportService
         return $report->fresh(['ad', 'reporter', 'reportedUser', 'notes']);
     }
 
-    public function dismiss(AdReport $report, ?string $adminNotes = null, ?int $adminId = null): AdReport
-    {
-        DB::transaction(function () use ($report, $adminNotes, $adminId): void {
+    public function dismiss(
+        AdReport $report,
+        ?string $adminNotes = null,
+        ?int $adminId = null,
+        ?string $resolutionNote = null
+    ): AdReport {
+        $publicNote = $resolutionNote !== null && trim($resolutionNote) !== '' ? trim($resolutionNote) : null;
+
+        DB::transaction(function () use ($report, $adminNotes, $adminId, $publicNote): void {
             $report->update([
                 'status' => AdReportStatus::Dismissed->value,
                 'action_taken' => AdReportAction::None->value,
                 'admin_notes' => $adminNotes,
-                'resolution_note' => $adminNotes,
+                'resolution_note' => $publicNote,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
@@ -351,6 +350,91 @@ class AdReportService
             ])
             ->with('ad:id,title,share_slug,status')
             ->firstOrFail();
+    }
+
+    public function banUser(User $user, ?string $reason = null, ?int $adminId = null): User
+    {
+        $resolvedReason = $reason !== null && trim($reason) !== ''
+            ? mb_substr(trim($reason), 0, 500)
+            : 'حظر الحساب من إدارة المنصة لمخالفة السياسات';
+
+        DB::transaction(function () use ($user, $resolvedReason): void {
+            $this->applyBanToUser($user, $resolvedReason, true);
+        });
+
+        Log::info('User banned by admin', [
+            'user_id' => $user->id,
+            'admin_id' => $adminId,
+            'reason' => $resolvedReason,
+        ]);
+
+        Cache::forget('admin_stats');
+        CacheVersion::bump('ads', 'home', 'marketplace', 'search', 'vendors', 'dashboard', 'admin_notifications');
+
+        return $user->refresh();
+    }
+
+    public function unbanUser(User $user, ?int $adminId = null): User
+    {
+        DB::transaction(static function () use ($user): void {
+            $user->forceFill([
+                'is_banned' => false,
+                'banned_at' => null,
+                'ban_reason' => null,
+            ])->save();
+
+            UserNotification::send([
+                'user_id' => $user->id,
+                'type' => UserNotification::TYPE_REPORT_UPDATE,
+                'title' => 'تم رفع الحظر عن حسابك',
+                'body' => 'تمت إعادة تفعيل حسابك على إيجاركو ويمكنك تسجيل الدخول الآن. يرجى مراجعة إعلاناتك مع الإدارة قبل إعادة النشر.',
+                'related_id' => $user->id,
+                'related_type' => User::class,
+            ]);
+        });
+
+        Log::info('User unbanned by admin', [
+            'user_id' => $user->id,
+            'admin_id' => $adminId,
+        ]);
+
+        Cache::forget('admin_stats');
+        CacheVersion::bump('ads', 'home', 'marketplace', 'search', 'vendors', 'dashboard', 'admin_notifications');
+
+        return $user->refresh();
+    }
+
+    private function applyBanToUser(User $user, string $reason, bool $notifyUser): void
+    {
+        $safeReason = mb_substr(trim($reason), 0, 500);
+
+        $user->forceFill([
+            'is_banned' => true,
+            'banned_at' => now(),
+            'ban_reason' => $safeReason,
+        ])->save();
+        $user->tokens()->delete();
+
+        // Hide all non-rejected ads so banned accounts cannot leave active, pending, or paused listings exposed
+        Ad::query()
+            ->where('user_id', $user->id)
+            ->where('status', '!=', 'rejected')
+            ->update([
+                'status' => 'rejected',
+                'is_flagged' => true,
+                'rejection_reason' => 'تم إيقاف حساب المعلن من الإدارة',
+            ]);
+
+        if ($notifyUser) {
+            UserNotification::send([
+                'user_id' => $user->id,
+                'type' => UserNotification::TYPE_REPORT_UPDATE,
+                'title' => 'إيقاف الحساب وإخفاء الإعلانات',
+                'body' => "تم إيقاف حسابك وإخفاء إعلاناتك لمخالفة سياسات المنصة. السبب: {$safeReason}",
+                'related_id' => $user->id,
+                'related_type' => User::class,
+            ]);
+        }
     }
 
     private function recordTeamNote(AdReport $report, string $note, ?int $adminId, bool $isInternal): AdReportNote

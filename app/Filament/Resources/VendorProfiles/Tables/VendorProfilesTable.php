@@ -6,6 +6,7 @@ use App\Enums\AdvertiserRole;
 use App\Enums\VerificationLevel;
 use App\Models\UserNotification as Notification;
 use App\Models\VendorProfile;
+use App\Services\AdReportService;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -24,6 +25,12 @@ class VendorProfilesTable
         return $table
             ->columns([
                 TextColumn::make('user.name')->label('المستخدم')->searchable(),
+                TextColumn::make('user.is_banned')
+                    ->label('حالة الحساب')
+                    ->badge()
+                    ->placeholder('غير متاح')
+                    ->formatStateUsing(fn (mixed $state): ?string => $state === null ? null : ((bool) $state ? 'محظور' : 'نشط'))
+                    ->color(fn (mixed $state): string => $state === null ? 'gray' : ((bool) $state ? 'danger' : 'success')),
                 TextColumn::make('marketplace.name')->label('السوق')->badge(),
                 TextColumn::make('display_name')->label('الاسم التجاري')->searchable(),
 
@@ -213,6 +220,20 @@ class VendorProfilesTable
                             $record->activeFeaturedPartner->update(['is_active' => false]);
                         }
                         FilamentNotification::make()->title('تم إلغاء تمييز الشركة')->success()->send();
+                    }),
+
+                Action::make('unban_vendor_user')
+                    ->label('رفع الحظر')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->visible(fn (VendorProfile $record): bool => (bool) ($record->user?->isBanned() ?? false)
+                        && (auth('admin')->user()?->can('users.edit') || auth('admin')->user()?->can('reports.manage') || false))
+                    ->action(function (VendorProfile $record): void {
+                        if ($record->user) {
+                            app(AdReportService::class)->unbanUser($record->user, auth('admin')->id());
+                            FilamentNotification::make()->title('تم رفع الحظر عن حساب المعلن')->success()->send();
+                        }
                     }),
 
                 EditAction::make()->label('تعديل'),

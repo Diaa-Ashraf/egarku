@@ -6,14 +6,11 @@ namespace App\Services;
 
 use App\Enums\FinishingType;
 use App\Enums\PropertyType;
-use App\Models\Area;
 use App\Models\Category;
-use App\Models\City;
 use App\Models\Marketplace;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\CacheVersion;
-use App\Traits\AppliesSmartAdFilters;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -45,9 +42,11 @@ class AdDraftGeneratorService
         $cityId = ! empty($criteria['city_id']) ? (int) $criteria['city_id'] : null;
         $areaIds = array_values(array_filter(array_map('intval', $criteria['preferred_area_ids'] ?? [])));
         $areaId = $areaIds[0] ?? null;
+        $matchedAreas = $parsed['matched_areas'] ?? [];
+        $matchedCity = $parsed['matched_city'] ?? null;
 
-        if ($areaId !== null && $cityId === null) {
-            $cityId = (int) (Area::query()->where('id', $areaId)->value('city_id') ?: 0) ?: null;
+        if ($areaId !== null && $cityId === null && ! empty($matchedAreas[0]['city_id'])) {
+            $cityId = (int) $matchedAreas[0]['city_id'];
         }
 
         $price = $this->extractPrice($prompt, $criteria);
@@ -77,8 +76,8 @@ class AdDraftGeneratorService
             isFurnished: $isFurnished
         );
 
-        $cityName = $cityId ? (string) (City::query()->where('id', $cityId)->value('name') ?? '') : '';
-        $areaName = $areaId ? (string) (Area::query()->where('id', $areaId)->value('name') ?? '') : '';
+        $cityName = (string) ($matchedCity['name'] ?? '');
+        $areaName = (string) ($matchedAreas[0]['name'] ?? '');
 
         $monthlyPrice = $price !== null ? $this->toMonthlyAmount($price, $priceUnit) : null;
         $priceBreakdown = $monthlyPrice !== null && $monthlyPrice > 0
@@ -89,7 +88,7 @@ class AdDraftGeneratorService
             ]
             : null;
 
-        $marketComparison = $this->buildMarketComparison($areaId, $areaName, $cityId, $cityName, $monthlyPrice);
+        $marketComparison = $this->buildMarketComparison($areaId, $areaName, $cityId, $cityName, $monthlyPrice, $propertyType, $priceUnit);
 
         $draftCopy = $this->generateCopyWithAiOrFallback(
             prompt: $prompt,
@@ -305,10 +304,19 @@ class AdDraftGeneratorService
     }
 
     /**
+     * Build a reliable monthly-only market benchmark, filtering outliers and requiring >= 5 units before showing %.
+     *
      * @return array<string, mixed>
      */
-    private function buildMarketComparison(?int $areaId, string $areaName, ?int $cityId, string $cityName, ?float $monthlyPrice): array
-    {
+    private function buildMarketComparison(
+        ?int $areaId,
+        string $areaName,
+        ?int $cityId,
+        string $cityName,
+        ?float $monthlyPrice,
+        ?string $propertyType = null,
+        string $priceUnit = 'monthly'
+    ): array {
         if (! $areaId && ! $cityId) {
             return [
                 'verdict' => 'no_data',
@@ -316,55 +324,89 @@ class AdDraftGeneratorService
                 'sample_count' => 0,
                 'avg_monthly_price' => null,
                 'diff_pct' => null,
-                'summary' => 'حدد المنطقة في الجملة لنقارن السعر تلقائياً بمتوسط الإعلانات النشطة فيها.',
+                'summary' => 'حدد المنطقة في الجملة لنقارن السعر تلقائياً بمتوسط الإعلانات الشهرية فيها.',
+            ];
+        }
+
+        if ($priceUnit !== 'monthly') {
+            return [
+                'verdict' => 'unit_mismatch',
+                'scope_label' => $areaName ?: $cityName,
+                'sample_count' => 0,
+                'avg_monthly_price' => null,
+                'diff_pct' => null,
+                'summary' => 'المقارنة التلقائية تُحسب للإيجار الشهري فقط لتفادي خلط الأسعار اليومية والسنوية.',
             ];
         }
 
         $bench = CacheVersion::remember(
             'ads',
-            'ad_draft_bench',
-            ['area_id' => $areaId, 'city_id' => $cityId],
+            'ad_draft_bench_v3',
+            ['area_id' => $areaId, 'city_id' => $cityId, 'property_type' => $propertyType],
             600,
-            static function () use ($areaId, $areaName, $cityId, $cityName): array {
-                $normalizedSql = AppliesSmartAdFilters::monthlyNormalizedPriceSql();
+            function () use ($areaId, $cityId, $propertyType): array {
+                $fetchPrices = static function (string $scope, int $scopeId, ?string $type): array {
+                    $query = DB::table('ads')
+                        ->where('ads.status', 'active')
+                        ->where('ads.price_unit', 'monthly')
+                        ->where('ads.price', '>', 0)
+                        ->whereNull('ads.deleted_at');
 
-                if ($areaId) {
-                    $row = DB::table('ads')
-                        ->where('status', 'active')
-                        ->whereNull('deleted_at')
-                        ->where('area_id', $areaId)
-                        ->selectRaw("COUNT(*) as total, COALESCE(AVG({$normalizedSql}), 0) as avg_price")
-                        ->first();
-
-                    if (($row?->total ?? 0) >= 2 && (float) ($row?->avg_price ?? 0) > 0) {
-                        return [
-                            'scope_label' => $areaName !== '' ? $areaName : 'المنطقة المختارة',
-                            'sample_count' => (int) $row->total,
-                            'avg_monthly_price' => (int) round((float) $row->avg_price),
-                        ];
+                    if ($scope === 'area') {
+                        $query->where('ads.area_id', $scopeId);
+                    } else {
+                        $query->join('areas', 'ads.area_id', '=', 'areas.id')
+                            ->where('areas.city_id', $scopeId);
                     }
+
+                    if ($type !== null && $type !== '') {
+                        $query->where('ads.property_type', $type);
+                    }
+
+                    return $query->orderByDesc('ads.id')
+                        ->limit(200)
+                        ->pluck('ads.price')
+                        ->map(static fn (mixed $v): float => (float) $v)
+                        ->all();
+                };
+
+                $candidateSpecs = [];
+                if ($areaId) {
+                    if ($propertyType) {
+                        $candidateSpecs[] = ['scope' => 'area', 'id' => $areaId, 'type' => $propertyType];
+                    }
+                    $candidateSpecs[] = ['scope' => 'area', 'id' => $areaId, 'type' => null];
                 }
 
                 if ($cityId) {
-                    $row = DB::table('ads')
-                        ->join('areas', 'ads.area_id', '=', 'areas.id')
-                        ->where('ads.status', 'active')
-                        ->whereNull('ads.deleted_at')
-                        ->where('areas.city_id', $cityId)
-                        ->selectRaw("COUNT(*) as total, COALESCE(AVG({$normalizedSql}), 0) as avg_price")
-                        ->first();
+                    if ($propertyType) {
+                        $candidateSpecs[] = ['scope' => 'city', 'id' => $cityId, 'type' => $propertyType];
+                    }
+                    $candidateSpecs[] = ['scope' => 'city', 'id' => $cityId, 'type' => null];
+                }
 
-                    if (($row?->total ?? 0) >= 1 && (float) ($row?->avg_price ?? 0) > 0) {
+                // Evaluate candidate queries lazily and return immediately once >= 5 monthly units remain after outlier filtering
+                $bestLimited = null;
+                foreach ($candidateSpecs as $spec) {
+                    $filtered = $this->filterOutliers($fetchPrices($spec['scope'], $spec['id'], $spec['type']));
+                    if (count($filtered) >= 5) {
                         return [
-                            'scope_label' => $cityName !== '' ? $cityName : 'المدينة المختارة',
-                            'sample_count' => (int) $row->total,
-                            'avg_monthly_price' => (int) round((float) $row->avg_price),
+                            'scope' => $spec['scope'],
+                            'sample_count' => count($filtered),
+                            'avg_monthly_price' => (int) round(array_sum($filtered) / count($filtered)),
+                        ];
+                    }
+                    if ($bestLimited === null && $filtered !== []) {
+                        $bestLimited = [
+                            'scope' => $spec['scope'],
+                            'sample_count' => count($filtered),
+                            'avg_monthly_price' => (int) round(array_sum($filtered) / count($filtered)),
                         ];
                     }
                 }
 
-                return [
-                    'scope_label' => $areaName ?: $cityName,
+                return $bestLimited ?? [
+                    'scope' => $areaId ? 'area' : 'city',
                     'sample_count' => 0,
                     'avg_monthly_price' => null,
                 ];
@@ -373,7 +415,9 @@ class AdDraftGeneratorService
 
         $avg = $bench['avg_monthly_price'];
         $sampleCount = (int) $bench['sample_count'];
-        $scopeLabel = (string) $bench['scope_label'];
+        $scopeLabel = ($bench['scope'] ?? '') === 'area'
+            ? ($areaName !== '' ? $areaName : ($cityName !== '' ? $cityName : 'المنطقة المختارة'))
+            : ($cityName !== '' ? $cityName : ($areaName !== '' ? $areaName : 'المدينة المختارة'));
 
         if (! $avg || $sampleCount === 0) {
             return [
@@ -382,11 +426,22 @@ class AdDraftGeneratorService
                 'sample_count' => 0,
                 'avg_monthly_price' => null,
                 'diff_pct' => null,
-                'summary' => 'لا توجد بيانات أسعار كافية في هذه المنطقة حالياً للمقارنة.',
+                'summary' => 'لا توجد إعلانات شهرية كافية في هذه المنطقة حالياً للمقارنة.',
             ];
         }
 
         $formattedAvg = number_format((float) $avg, 0);
+
+        if ($sampleCount < 5) {
+            return [
+                'verdict' => 'insufficient_data',
+                'scope_label' => $scopeLabel,
+                'sample_count' => $sampleCount,
+                'avg_monthly_price' => $avg,
+                'diff_pct' => null,
+                'summary' => "البيانات المتاحة حالياً محدودة ({$sampleCount} وحدة شهرية في {$scopeLabel}) — متوسط استرشادي {$formattedAvg} ج.م / شهر بدون نسبة مقارنة.",
+            ];
+        }
 
         if (! $monthlyPrice || $monthlyPrice <= 0) {
             return [
@@ -395,21 +450,21 @@ class AdDraftGeneratorService
                 'sample_count' => $sampleCount,
                 'avg_monthly_price' => $avg,
                 'diff_pct' => null,
-                'summary' => "متوسط الإيجار الشهري الحالي في {$scopeLabel} هو {$formattedAvg} ج.م (بناءً على {$sampleCount} وحدة نشطة).",
+                'summary' => "متوسط الإيجار الشهري الحالي في {$scopeLabel} هو {$formattedAvg} ج.م (بناءً على {$sampleCount} وحدة شهرية).",
             ];
         }
 
         $diffPct = (int) round((($monthlyPrice - $avg) / $avg) * 100);
         if ($diffPct > 10) {
             $verdict = 'above_market';
-            $summary = "السعر أعلى من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر) بنسبة {$diffPct}% — يُنصح بإبراز المميزات الإضافية في العنوان.";
+            $summary = "السعر أعلى من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$diffPct}% — يُنصح بإبراز المميزات الإضافية في العنوان.";
         } elseif ($diffPct < -10) {
             $verdict = 'below_market';
             $abs = abs($diffPct);
-            $summary = "سعر جذاب وأقل من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر) بنسبة {$abs}% — يجذب استفسارات سريعة.";
+            $summary = "سعر جذاب وأقل من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$abs}% — يجذب استفسارات سريعة.";
         } else {
             $verdict = 'competitive';
-            $summary = "سعر متوازن ومنافس جداً لمتوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر بناءً على {$sampleCount} وحدة).";
+            $summary = "سعر متوازن ومنافس جداً لمتوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية).";
         }
 
         return [
@@ -420,6 +475,35 @@ class AdDraftGeneratorService
             'diff_pct' => $diffPct,
             'summary' => $summary,
         ];
+    }
+
+    /**
+     * Exclude extreme price outliers outside [0.25x, 4x] of the median price.
+     *
+     * @param  list<float>  $prices
+     * @return list<float>
+     */
+    private function filterOutliers(array $prices): array
+    {
+        $clean = array_values(array_filter($prices, static fn (float $p): bool => $p > 0));
+        $count = count($clean);
+        if ($count < 3) {
+            return $clean;
+        }
+
+        sort($clean);
+        $mid = intdiv($count, 2);
+        $median = ($count % 2 === 0) ? (($clean[$mid - 1] + $clean[$mid]) / 2.0) : $clean[$mid];
+
+        if ($median <= 0) {
+            return $clean;
+        }
+
+        $low = $median * 0.25;
+        $high = $median * 4.0;
+        $filtered = array_values(array_filter($clean, static fn (float $p): bool => $p >= $low && $p <= $high));
+
+        return $filtered !== [] ? $filtered : $clean;
     }
 
     /**

@@ -185,28 +185,32 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             const payload = res?.data || {};
             const draft = payload?.draft || {};
 
-            setForm((prev) => ({
-                ...prev,
-                marketplace_id: draft.marketplace_id || prev.marketplace_id,
-                category_id: draft.category_id || prev.category_id,
-                city_id: draft.city_id || prev.city_id,
-                area_id: draft.area_id || prev.area_id,
-                title: draft.title || prev.title,
-                description: draft.description || prev.description,
-                price: draft.price || prev.price,
-                price_unit: draft.price_unit || prev.price_unit,
-                property_type: draft.property_type || prev.property_type,
-                bedrooms_count: draft.bedrooms_count !== '' && draft.bedrooms_count !== undefined ? draft.bedrooms_count : prev.bedrooms_count,
-                bathrooms_count: draft.bathrooms_count !== '' && draft.bathrooms_count !== undefined ? draft.bathrooms_count : prev.bathrooms_count,
-                area_sqm: draft.area_sqm !== '' && draft.area_sqm !== undefined ? draft.area_sqm : prev.area_sqm,
-                finishing_type: draft.finishing_type || prev.finishing_type,
-                is_furnished: typeof draft.is_furnished === 'boolean' ? draft.is_furnished : prev.is_furnished,
-                is_for_students: typeof draft.is_for_students === 'boolean' ? draft.is_for_students : prev.is_for_students,
-                is_for_expats: typeof draft.is_for_expats === 'boolean' ? draft.is_for_expats : prev.is_for_expats,
-                pets_allowed: typeof draft.pets_allowed === 'boolean' ? draft.pets_allowed : prev.pets_allowed,
-                has_parking: typeof draft.has_parking === 'boolean' ? draft.has_parking : prev.has_parking,
-                is_room_rental: initialRoomMode || (typeof draft.is_room_rental === 'boolean' ? draft.is_room_rental : prev.is_room_rental),
-            }));
+            setForm((prev) => {
+                const nextMarketplaceId = draft.marketplace_id || prev.marketplace_id;
+                const marketplaceChanged = String(nextMarketplaceId || '') !== String(prev.marketplace_id || '');
+                return {
+                    ...prev,
+                    marketplace_id: nextMarketplaceId,
+                    category_id: draft.category_id ?? (marketplaceChanged ? '' : prev.category_id),
+                    city_id: draft.city_id ?? '',
+                    area_id: draft.area_id ?? '',
+                    title: draft.title ?? '',
+                    description: draft.description ?? '',
+                    price: draft.price ?? '',
+                    price_unit: draft.price_unit || 'monthly',
+                    property_type: draft.property_type ?? '',
+                    bedrooms_count: draft.bedrooms_count ?? '',
+                    bathrooms_count: draft.bathrooms_count ?? '',
+                    area_sqm: draft.area_sqm ?? '',
+                    finishing_type: draft.finishing_type ?? '',
+                    is_furnished: Boolean(draft.is_furnished),
+                    is_for_students: Boolean(draft.is_for_students),
+                    is_for_expats: Boolean(draft.is_for_expats),
+                    pets_allowed: Boolean(draft.pets_allowed),
+                    has_parking: Boolean(draft.has_parking),
+                    is_room_rental: initialRoomMode || Boolean(draft.is_room_rental),
+                };
+            });
 
             setAiInsights({
                 tags: Array.isArray(payload.tags) ? payload.tags : [],
@@ -252,7 +256,17 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
         setSubmitting(true);
         try {
             const fd = new FormData();
+            const roomOnlyKeys = new Set([
+                'room_type',
+                'room_monthly_rent',
+                'bed_count',
+                'gender_preference',
+                'utilities_included',
+            ]);
             Object.entries(form).forEach(([k, v]) => {
+                if (!form.is_room_rental && roomOnlyKeys.has(k)) {
+                    return;
+                }
                 if (v !== '' && v !== null) {
                     fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v);
                 }

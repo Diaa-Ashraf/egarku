@@ -88,6 +88,8 @@ class AdReportController extends Controller
             ? $report->action_taken
             : AdReportAction::tryFrom((string) ($report->action_taken ?? 'none'));
 
+        $actionLabel = $report->actionDisplayLabel();
+
         return [
             'id' => $report->id,
             'ad_id' => $report->ad_id,
@@ -104,7 +106,7 @@ class AdReportController extends Controller
             'status' => $statusEnum?->value ?? (string) $report->status,
             'status_label' => $statusEnum?->label() ?? (string) $report->status,
             'action_taken' => $actionEnum?->value ?? 'none',
-            'action_label' => $actionEnum?->label() ?? 'بانتظار القرار',
+            'action_label' => $actionLabel,
             'resolution_note' => $report->resolution_note,
             'reviewed_at' => $report->reviewed_at?->toIso8601String(),
             'created_at' => $report->created_at?->toIso8601String(),
