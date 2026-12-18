@@ -2,6 +2,20 @@ import { apiClient, invalidateCache } from '../client';
 
 export const adsApi = {
     show: (id) => apiClient.get(`/ads/${id}`).then((r) => r.data),
+    generateAiDraft: (payload) => apiClient.post('/ads/ai-draft', payload).then((r) => r.data),
+    downloadImportTemplate: () =>
+        apiClient.get('/ads/import/template', { responseType: 'blob' }).then((r) => r.data),
+    previewImport: (payload) => {
+        if (payload instanceof FormData) {
+            return apiClient
+                .post('/ads/import/preview', payload, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                })
+                .then((r) => r.data);
+        }
+        return apiClient.post('/ads/import/preview', payload).then((r) => r.data);
+    },
+    commitImport: (payload) => apiClient.post('/ads/import/commit', payload).then((r) => r.data),
     store: async (formData) => {
         const res = await apiClient.post('/ads', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
@@ -28,5 +42,15 @@ export const adsApi = {
     savedIds: () => apiClient.get('/ads/saved-ids').then((r) => r.data),
     savedAds: (params = {}) => apiClient.get('/ads/saved-ads', { params }).then((r) => r.data),
     contact: (id, payload) => apiClient.post(`/ads/${id}/contact`, payload).then((r) => r.data),
-    report: (id, payload) => apiClient.post(`/ads/${id}/report`, payload).then((r) => r.data),
+    report: (id, payload) => {
+        if (payload instanceof FormData) {
+            return apiClient
+                .post(`/ads/${id}/report`, payload, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                })
+                .then((r) => r.data);
+        }
+        return apiClient.post(`/ads/${id}/report`, payload).then((r) => r.data);
+    },
+    myReports: (page = 1) => apiClient.get('/reports/my', { params: { page } }).then((r) => r.data),
 };

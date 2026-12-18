@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\AdReportAction;
 use App\Enums\AdReportReason;
 use App\Enums\AdReportStatus;
 use App\Enums\AdvertiserRole;
 use App\Enums\VerificationLevel;
 use App\Models\Ad;
 use App\Models\AdReport;
+use App\Models\AdReportNote;
 use App\Models\Setting;
+use App\Models\User;
 use App\Models\UserNotification;
+use App\Support\CacheVersion;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class AdReportService
@@ -54,10 +60,12 @@ class AdReportService
             $report = AdReport::create([
                 'ad_id' => $ad->id,
                 'reporter_id' => $reporterId,
+                'reported_user_id' => $ad->user_id,
                 'reason' => $data['reason'],
                 'details' => $data['details'],
                 'evidence_images' => $storedEvidence !== [] ? $storedEvidence : null,
                 'status' => AdReportStatus::Pending->value,
+                'action_taken' => AdReportAction::None->value,
             ]);
 
             $uniqueOpenReports = AdReport::query()
@@ -96,24 +104,67 @@ class AdReportService
             return $report;
         });
 
-        return $report;
+        Cache::forget('admin_stats');
+        CacheVersion::bump('admin_notifications', 'ads', 'home', 'marketplace', 'search');
+
+        return $report->fresh(['ad:id,title']);
+    }
+
+    public function markUnderReview(AdReport $report, ?string $note = null, ?int $adminId = null): AdReport
+    {
+        DB::transaction(function () use ($report, $note, $adminId): void {
+            $report->update([
+                'status' => AdReportStatus::UnderReview->value,
+                'reviewed_by' => $adminId ?? $report->reviewed_by,
+            ]);
+
+            if ($note !== null && trim($note) !== '') {
+                $this->recordTeamNote($report, trim($note), $adminId, true);
+            }
+        });
+
+        return $report->fresh(['ad', 'reporter', 'reportedUser', 'notes']);
+    }
+
+    public function addTeamNote(AdReport $report, string $note, ?int $adminId = null, bool $isInternal = true): AdReportNote
+    {
+        return $this->recordTeamNote($report, trim($note), $adminId, $isInternal);
     }
 
     public function confirmViolation(
         AdReport $report,
         ?string $adminNotes = null,
         ?int $adminId = null,
-        bool $rejectAd = true
+        bool $rejectAd = true,
+        AdReportAction|string|null $action = null
     ): AdReport {
-        DB::transaction(static function () use ($report, $adminNotes, $adminId, $rejectAd): void {
+        $resolvedAction = match (true) {
+            $action instanceof AdReportAction => $action,
+            is_string($action) && AdReportAction::tryFrom($action) !== null => AdReportAction::from($action),
+            default => $rejectAd ? AdReportAction::AdHidden : AdReportAction::WarningSent,
+        };
+
+        $shouldRejectAd = $rejectAd || in_array($resolvedAction, [AdReportAction::AdHidden, AdReportAction::UserBanned], true);
+        $shouldBanUser = $resolvedAction === AdReportAction::UserBanned;
+
+        DB::transaction(function () use ($report, $adminNotes, $adminId, $shouldRejectAd, $shouldBanUser, $resolvedAction): void {
+            $ad = $report->ad()->withTrashed()->with('vendorProfile')->first();
+            $reportedUserId = $report->reported_user_id ?: $ad?->user_id;
+
             $report->update([
+                'reported_user_id' => $reportedUserId,
                 'status' => AdReportStatus::ConfirmedViolation->value,
+                'action_taken' => $resolvedAction->value,
                 'admin_notes' => $adminNotes,
+                'resolution_note' => $adminNotes,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
 
-            $ad = $report->ad()->with('vendorProfile')->first();
+            $teamNoteText = $resolvedAction->label()
+                .($adminNotes !== null && trim($adminNotes) !== '' ? ': '.trim($adminNotes) : '');
+            $this->recordTeamNote($report, $teamNoteText, $adminId, true);
+
             $reason = $report->reason instanceof AdReportReason
                 ? $report->reason
                 : AdReportReason::from((string) $report->reason);
@@ -121,7 +172,7 @@ class AdReportService
             if ($ad) {
                 $adUpdates = ['is_flagged' => true];
 
-                if ($rejectAd) {
+                if ($shouldRejectAd) {
                     $adUpdates['status'] = 'rejected';
                     $adUpdates['rejection_reason'] = $adminNotes ?: 'تم رفض الإعلان بسبب تأكيد مخالفة بناءً على بلاغات المستخدمين';
                 }
@@ -155,42 +206,79 @@ class AdReportService
                     );
                 }
 
-                $ownerBody = $reason === AdReportReason::BrokerPosingAsOwner
-                    ? "تم تأكيد مخالفة انتحال صفة المالك على إعلانك \"{$ad->title}\" وتم سحب شارة المالك المباشر."
-                    : "تم اتخاذ إجراء إداري على إعلانك \"{$ad->title}\" بعد مراجعة البلاغات الواردة.";
+                $ownerBody = match (true) {
+                    $shouldBanUser => 'تم إيقاف حسابك وإخفاء إعلاناتك لمخالفة سياسات المنصة.'
+                        .($adminNotes ? " السبب: {$adminNotes}" : ''),
+                    $reason === AdReportReason::BrokerPosingAsOwner => "تم تأكيد مخالفة انتحال صفة المالك على إعلانك \"{$ad->title}\" وتم سحب شارة المالك المباشر.",
+                    $resolvedAction === AdReportAction::WarningSent => "تنبيه إداري بخصوص إعلانك \"{$ad->title}\": "
+                        .($adminNotes ?: 'يرجى مراجعة بيانات الإعلان والالتزام بشروط المنصة.'),
+                    default => "تم اتخاذ إجراء إداري على إعلانك \"{$ad->title}\" بعد مراجعة البلاغات الواردة.",
+                };
 
-                UserNotification::send([
-                    'user_id' => $ad->user_id,
-                    'type' => UserNotification::TYPE_REPORT_UPDATE,
-                    'title' => 'تحديث بشأن مخالفة على إعلانك',
-                    'body' => $ownerBody,
-                    'related_id' => $ad->id,
-                    'related_type' => Ad::class,
-                ]);
+                if ($ad->user_id) {
+                    UserNotification::send([
+                        'user_id' => $ad->user_id,
+                        'type' => UserNotification::TYPE_REPORT_UPDATE,
+                        'title' => $shouldBanUser ? 'إيقاف الحساب وإخفاء الإعلانات' : ($resolvedAction === AdReportAction::WarningSent ? 'تحذير رسمي بشأن إعلانك' : 'تحديث بشأن مخالفة على إعلانك'),
+                        'body' => $ownerBody,
+                        'related_id' => $ad->id,
+                        'related_type' => Ad::class,
+                    ]);
+                }
+            }
+
+            if ($shouldBanUser && $reportedUserId) {
+                $bannedUser = User::find($reportedUserId);
+                if ($bannedUser) {
+                    $bannedUser->forceFill([
+                        'is_banned' => true,
+                        'banned_at' => now(),
+                        'ban_reason' => $adminNotes ?: 'حظر الحساب بناءً على تأكيد مخالفة جسيمة من بلاغات المستخدمين',
+                    ])->save();
+                    $bannedUser->tokens()->delete();
+
+                    Ad::query()
+                        ->where('user_id', $reportedUserId)
+                        ->whereIn('status', ['active', 'pending'])
+                        ->update([
+                            'status' => 'rejected',
+                            'is_flagged' => true,
+                            'rejection_reason' => 'تم إيقاف حساب المعلن من الإدارة',
+                        ]);
+                }
             }
 
             UserNotification::send([
                 'user_id' => $report->reporter_id,
                 'type' => UserNotification::TYPE_REPORT_UPDATE,
                 'title' => 'تمت مراجعة بلاغك',
-                'body' => 'شكراً لمساهمتك في الحفاظ على مصداقية إيجاركو. تم التحقق من البلاغ واتخاذ اللازم.',
+                'body' => 'شكراً لمساهمتك في الحفاظ على مصداقية إيجاركو. تم التحقق من البلاغ وتطبيق قرار الإدارة: '.$resolvedAction->label().'.',
                 'related_id' => $report->id,
                 'related_type' => AdReport::class,
             ]);
         });
 
-        return $report->fresh(['ad', 'reporter']);
+        Cache::forget('admin_stats');
+        CacheVersion::bump('ads', 'home', 'marketplace', 'search', 'vendors', 'dashboard', 'admin_notifications');
+
+        return $report->fresh(['ad', 'reporter', 'reportedUser', 'notes']);
     }
 
     public function dismiss(AdReport $report, ?string $adminNotes = null, ?int $adminId = null): AdReport
     {
-        DB::transaction(static function () use ($report, $adminNotes, $adminId): void {
+        DB::transaction(function () use ($report, $adminNotes, $adminId): void {
             $report->update([
                 'status' => AdReportStatus::Dismissed->value,
+                'action_taken' => AdReportAction::None->value,
                 'admin_notes' => $adminNotes,
+                'resolution_note' => $adminNotes,
                 'reviewed_by' => $adminId,
                 'reviewed_at' => now(),
             ]);
+
+            if ($adminNotes !== null && trim($adminNotes) !== '') {
+                $this->recordTeamNote($report, 'إغلاق البلاغ (مرفوض): '.trim($adminNotes), $adminId, true);
+            }
 
             $hasRemainingFlags = AdReport::query()
                 ->where('ad_id', $report->ad_id)
@@ -204,8 +292,74 @@ class AdReportService
             if (! $hasRemainingFlags) {
                 Ad::where('id', $report->ad_id)->update(['is_flagged' => false]);
             }
+
+            UserNotification::send([
+                'user_id' => $report->reporter_id,
+                'type' => UserNotification::TYPE_REPORT_UPDATE,
+                'title' => "تحديث على بلاغك رقم #{$report->id}",
+                'body' => 'تمت مراجعة بلاغك وإغلاقه من فريق الجودة بعد الفحص.',
+                'related_id' => $report->id,
+                'related_type' => AdReport::class,
+            ]);
         });
 
-        return $report->fresh();
+        Cache::forget('admin_stats');
+        CacheVersion::bump('ads', 'home', 'marketplace', 'search', 'dashboard', 'admin_notifications');
+
+        return $report->fresh(['ad', 'reporter', 'reportedUser', 'notes']);
+    }
+
+    public function listUserReports(int $userId, int $perPage = 15): LengthAwarePaginator
+    {
+        return AdReport::query()
+            ->where('reporter_id', $userId)
+            ->select([
+                'id',
+                'ad_id',
+                'reporter_id',
+                'reason',
+                'details',
+                'evidence_images',
+                'status',
+                'action_taken',
+                'resolution_note',
+                'reviewed_at',
+                'created_at',
+            ])
+            ->with('ad:id,title,share_slug,status')
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    public function findUserReport(int $reportId, int $userId): AdReport
+    {
+        return AdReport::query()
+            ->where('id', $reportId)
+            ->where('reporter_id', $userId)
+            ->select([
+                'id',
+                'ad_id',
+                'reporter_id',
+                'reason',
+                'details',
+                'evidence_images',
+                'status',
+                'action_taken',
+                'resolution_note',
+                'reviewed_at',
+                'created_at',
+            ])
+            ->with('ad:id,title,share_slug,status')
+            ->firstOrFail();
+    }
+
+    private function recordTeamNote(AdReport $report, string $note, ?int $adminId, bool $isInternal): AdReportNote
+    {
+        return AdReportNote::create([
+            'ad_report_id' => $report->id,
+            'admin_user_id' => $adminId,
+            'note' => $note,
+            'is_internal' => $isInternal,
+        ]);
     }
 }

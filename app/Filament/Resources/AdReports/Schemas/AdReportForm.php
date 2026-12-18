@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AdReports\Schemas;
 
+use App\Enums\AdReportAction;
 use App\Enums\AdReportReason;
 use App\Enums\AdReportStatus;
 use Filament\Forms\Components\FileUpload;
@@ -31,6 +32,11 @@ class AdReportForm
                             ->relationship('reporter', 'name')
                             ->disabled(),
 
+                        Select::make('reported_user_id')
+                            ->label('المعلن المُبلّغ ضده')
+                            ->relationship('reportedUser', 'name')
+                            ->disabled(),
+
                         Select::make('reason')
                             ->label('سبب البلاغ')
                             ->options(AdReportReason::options())
@@ -39,7 +45,15 @@ class AdReportForm
                         Select::make('status')
                             ->label('حالة البلاغ')
                             ->options(AdReportStatus::options())
-                            ->required(),
+                            ->disabled()
+                            ->dehydrated(false),
+
+                        Select::make('action_taken')
+                            ->label('القرار المتخذ')
+                            ->options(AdReportAction::options())
+                            ->default(AdReportAction::None->value)
+                            ->disabled()
+                            ->dehydrated(false),
 
                         Textarea::make('details')
                             ->label('تفاصيل المستخدم')
@@ -62,6 +76,10 @@ class AdReportForm
                         Textarea::make('admin_notes')
                             ->label('ملاحظات الإدارة')
                             ->rows(3),
+
+                        Textarea::make('resolution_note')
+                            ->label('ملخص القرار (يظهر لصاحب البلاغ)')
+                            ->rows(2),
                     ]),
             ]);
     }

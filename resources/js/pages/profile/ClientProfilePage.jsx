@@ -8,7 +8,7 @@ import { authApi } from '../../api/modules/authApi';
 import { featuresApi } from '../../api/modules/featuresApi';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
-import { ArrowLeft, Building2, Camera, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, Camera, Flag, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 
 export default function ClientProfilePage({ defaultTab = 'account' }) {
@@ -24,7 +24,9 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
             ? 'saved'
             : urlTab === 'security'
               ? 'security'
-              : defaultTab;
+              : urlTab === 'reports'
+                ? 'reports'
+                : defaultTab;
 
     const [tab, setTab] = useState(initialTab);
     const [name, setName] = useState('');
@@ -34,6 +36,10 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
     const [savedLoading, setSavedLoading] = useState(false);
     const [savedPage, setSavedPage] = useState(1);
     const [savedMeta, setSavedMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
+    const [myReports, setMyReports] = useState([]);
+    const [reportsLoading, setReportsLoading] = useState(false);
+    const [reportsPage, setReportsPage] = useState(1);
+    const [reportsMeta, setReportsMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
     const [msg, setMsg] = useState('');
     const [profileError, setProfileError] = useState('');
     const [pwForm, setPwForm] = useState({ current_password: '', password: '', password_confirmation: '' });
@@ -50,7 +56,9 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                 ? 'saved'
                 : qTab === 'security'
                   ? 'security'
-                  : defaultTab;
+                  : qTab === 'reports'
+                    ? 'reports'
+                    : defaultTab;
         setTab(nextTab);
     }, [location.pathname, searchParams, defaultTab]);
 
@@ -99,12 +107,40 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
         };
     }, [tab, user, savedPage]);
 
+    useEffect(() => {
+        if (tab !== 'reports' || !user) return;
+        let active = true;
+        setReportsLoading(true);
+        adsApi
+            .myReports(reportsPage)
+            .then((res) => {
+                if (!active) return;
+                const payload = res?.data || {};
+                setMyReports(Array.isArray(payload.items) ? payload.items : []);
+                setReportsMeta({
+                    current_page: Number(payload?.meta?.current_page || 1),
+                    last_page: Number(payload?.meta?.last_page || 1),
+                    total: Number(payload?.meta?.total || 0),
+                });
+            })
+            .catch(() => {
+                if (active) setMyReports([]);
+            })
+            .finally(() => {
+                if (active) setReportsLoading(false);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [tab, user, reportsPage]);
+
     const handleTabChange = (nextTab) => {
         setTab(nextTab);
         setMsg('');
         setProfileError('');
         if (location.pathname === '/profile') {
-            if (nextTab === 'saved' || nextTab === 'security') {
+            if (nextTab === 'saved' || nextTab === 'security' || nextTab === 'reports') {
                 setSearchParams({ tab: nextTab });
             } else {
                 setSearchParams({});
@@ -359,6 +395,16 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                     <Lock className="h-4 w-4" />
                     <span>الأمان وكلمة المرور</span>
                 </button>
+                <button
+                    type="button"
+                    onClick={() => handleTabChange('reports')}
+                    className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                        tab === 'reports' ? 'bg-[#19326A] text-white' : 'text-zinc-600 hover:bg-zinc-100'
+                    }`}
+                >
+                    <Flag className="h-4 w-4" />
+                    <span>بلاغاتي</span>
+                </button>
             </div>
 
             <AnimatePresence mode="wait">
@@ -596,6 +642,130 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                                                 disabled={savedPage >= savedMeta.last_page}
                                                 onClick={() => setSavedPage((p) => Math.min(savedMeta.last_page, p + 1))}
                                                 className="min-h-[40px] rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-zinc-700 transition hover:border-[#19326A] disabled:opacity-40"
+                                            >
+                                                التالي
+                                            </button>
+                                        </div>
+                                    )}
+                                </>
+                            )}
+                        </div>
+                    )}
+
+                    {tab === 'reports' && (
+                        <div className="space-y-4">
+                            {reportsLoading ? (
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                    <SkeletonCard />
+                                    <SkeletonCard />
+                                </div>
+                            ) : myReports.length === 0 ? (
+                                <div className="rounded-2xl border border-dashed border-[#E5E7EB] bg-white p-10 text-center">
+                                    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF7ED] text-[#E68A2E]">
+                                        <Flag className="h-5 w-5" />
+                                    </span>
+                                    <h2 className="mt-3 text-base font-extrabold text-[#18181B]">لا توجد بلاغات مسجلة بعد</h2>
+                                    <p className="mt-1 text-xs font-semibold text-[#52525B]">
+                                        عند إبلاغك عن أي إعلان مخالف، ستظهر هنا حالة البلاغ وقرار فريق الجودة.
+                                    </p>
+                                </div>
+                            ) : (
+                                <>
+                                    <div className="space-y-3">
+                                        {myReports.map((rep) => {
+                                            const statusCls = {
+                                                pending: 'bg-[#FFF7ED] text-[#B45309] border-[#E68A2E]/35',
+                                                under_review: 'bg-[#F8F9FC] text-[#18181B] border-[#E5E7EB]',
+                                                confirmed_violation: 'bg-[#ECFDF5] text-[#0F766E] border-[#0F766E]/30',
+                                                dismissed: 'bg-zinc-100 text-[#52525B] border-[#E5E7EB]',
+                                            }[rep.status] || 'bg-zinc-100 text-[#52525B] border-[#E5E7EB]';
+
+                                            return (
+                                                <div
+                                                    key={rep.id}
+                                                    className="rounded-2xl border border-[#E5E7EB] bg-white p-4 sm:p-5"
+                                                >
+                                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                                        <div>
+                                                            <div className="flex flex-wrap items-center gap-2">
+                                                                <span className="text-xs font-extrabold text-[#18181B] tabular-nums">
+                                                                    بلاغ #{rep.id}
+                                                                </span>
+                                                                <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusCls}`}>
+                                                                    {rep.status_label}
+                                                                </span>
+                                                                {rep.action_taken && rep.action_taken !== 'none' && (
+                                                                    <span className="rounded-full bg-[#18181B] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                                                                        القرار: {rep.action_label}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="mt-1 text-xs font-bold text-[#B45309]">
+                                                                السبب: {rep.reason_label}
+                                                            </p>
+                                                        </div>
+                                                        {rep.ad?.id && (
+                                                            <Link
+                                                                to={`/ads/${rep.ad.id}`}
+                                                                className="rounded-lg border border-[#E5E7EB] px-2.5 py-1 text-[11px] font-bold text-[#18181B] hover:border-[#E68A2E]"
+                                                            >
+                                                                {rep.ad.title}
+                                                            </Link>
+                                                        )}
+                                                    </div>
+
+                                                    <p className="mt-2.5 text-xs leading-relaxed text-[#18181B]">
+                                                        {rep.details}
+                                                    </p>
+
+                                                    {rep.evidence_image_urls?.length > 0 && (
+                                                        <div className="mt-3 flex flex-wrap gap-2">
+                                                            {rep.evidence_image_urls.map((imgUrl, idx) => (
+                                                                <a
+                                                                    key={idx}
+                                                                    href={imgUrl}
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    className="h-14 w-14 overflow-hidden rounded-xl border border-[#E5E7EB]"
+                                                                >
+                                                                    <img
+                                                                        src={imgUrl}
+                                                                        alt={`إثبات ${idx + 1}`}
+                                                                        className="h-full w-full object-cover"
+                                                                    />
+                                                                </a>
+                                                            ))}
+                                                        </div>
+                                                    )}
+
+                                                    {rep.resolution_note && (
+                                                        <div className="mt-3 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-xs font-semibold text-[#18181B]">
+                                                            رد الإدارة: {rep.resolution_note}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+
+                                    {reportsMeta.last_page > 1 && (
+                                        <div className="flex items-center justify-center gap-2 pt-2">
+                                            <button
+                                                type="button"
+                                                disabled={reportsPage <= 1}
+                                                onClick={() => setReportsPage((p) => Math.max(1, p - 1))}
+                                                className="min-h-[40px] rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#18181B] disabled:opacity-40"
+                                            >
+                                                السابق
+                                            </button>
+                                            <span className="px-3 text-xs font-bold text-[#52525B] tabular-nums">
+                                                صفحة {reportsMeta.current_page} من {reportsMeta.last_page}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                disabled={reportsPage >= reportsMeta.last_page}
+                                                onClick={() => setReportsPage((p) => Math.min(reportsMeta.last_page, p + 1))}
+                                                className="min-h-[40px] rounded-xl border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#18181B] disabled:opacity-40"
                                             >
                                                 التالي
                                             </button>

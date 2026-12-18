@@ -14,10 +14,10 @@ enum AdReportStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'قيد الانتظار',
-            self::UnderReview => 'قيد الفحص',
-            self::ConfirmedViolation => 'مخالفة مؤكدة',
-            self::Dismissed => 'مرفوض / غير مؤكد',
+            self::Pending => 'جديد',
+            self::UnderReview => 'قيد المراجعة',
+            self::ConfirmedViolation => 'مغلق — مخالفة مؤكدة',
+            self::Dismissed => 'مغلق — مرفوض',
         };
     }
 

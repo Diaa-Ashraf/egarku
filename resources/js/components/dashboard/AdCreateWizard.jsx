@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Upload, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Sparkles, Tag, TrendingUp, Upload, X } from 'lucide-react';
 import { adsApi } from '../../api/modules/adsApi';
 import { publicApi } from '../../api/modules/publicApi';
 import { useAppConfig } from '../../contexts/AppContext';
@@ -24,6 +24,11 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
     const [images, setImages] = useState([]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState('');
+    const [aiPrompt, setAiPrompt] = useState('');
+    const [aiTone, setAiTone] = useState('practical');
+    const [aiLoading, setAiLoading] = useState(false);
+    const [aiError, setAiError] = useState('');
+    const [aiInsights, setAiInsights] = useState(null);
 
     const [form, setForm] = useState({
         marketplace_id: '',
@@ -163,6 +168,64 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
 
     const errorBannerRef = React.useRef(null);
 
+    const handleGenerateAiDraft = async () => {
+        const cleanPrompt = aiPrompt.trim();
+        if (cleanPrompt.length < 8) {
+            setAiError('اكتب جملة مختصرة تصف الوحدة (8 أحرف على الأقل) ليقوم المساعد بتجهيز المسودة.');
+            return;
+        }
+        setAiError('');
+        setAiLoading(true);
+        try {
+            const res = await adsApi.generateAiDraft({
+                prompt: cleanPrompt,
+                tone: aiTone,
+                marketplace_id: form.marketplace_id ? Number(form.marketplace_id) : undefined,
+            });
+            const payload = res?.data || {};
+            const draft = payload?.draft || {};
+
+            setForm((prev) => ({
+                ...prev,
+                marketplace_id: draft.marketplace_id || prev.marketplace_id,
+                category_id: draft.category_id || prev.category_id,
+                city_id: draft.city_id || prev.city_id,
+                area_id: draft.area_id || prev.area_id,
+                title: draft.title || prev.title,
+                description: draft.description || prev.description,
+                price: draft.price || prev.price,
+                price_unit: draft.price_unit || prev.price_unit,
+                property_type: draft.property_type || prev.property_type,
+                bedrooms_count: draft.bedrooms_count !== '' && draft.bedrooms_count !== undefined ? draft.bedrooms_count : prev.bedrooms_count,
+                bathrooms_count: draft.bathrooms_count !== '' && draft.bathrooms_count !== undefined ? draft.bathrooms_count : prev.bathrooms_count,
+                area_sqm: draft.area_sqm !== '' && draft.area_sqm !== undefined ? draft.area_sqm : prev.area_sqm,
+                finishing_type: draft.finishing_type || prev.finishing_type,
+                is_furnished: typeof draft.is_furnished === 'boolean' ? draft.is_furnished : prev.is_furnished,
+                is_for_students: typeof draft.is_for_students === 'boolean' ? draft.is_for_students : prev.is_for_students,
+                is_for_expats: typeof draft.is_for_expats === 'boolean' ? draft.is_for_expats : prev.is_for_expats,
+                pets_allowed: typeof draft.pets_allowed === 'boolean' ? draft.pets_allowed : prev.pets_allowed,
+                has_parking: typeof draft.has_parking === 'boolean' ? draft.has_parking : prev.has_parking,
+                is_room_rental: initialRoomMode || (typeof draft.is_room_rental === 'boolean' ? draft.is_room_rental : prev.is_room_rental),
+            }));
+
+            setAiInsights({
+                tags: Array.isArray(payload.tags) ? payload.tags : [],
+                price_breakdown: payload.price_breakdown || null,
+                market_comparison: payload.market_comparison || null,
+                missing_checklist: Array.isArray(payload.missing_checklist) ? payload.missing_checklist : [],
+                used_ai: Boolean(payload.used_ai),
+            });
+            setError('');
+        } catch (err) {
+            const firstErr = err?.response?.data?.errors
+                ? Object.values(err.response.data.errors).flat()[0]
+                : null;
+            setAiError(firstErr || err?.response?.data?.message || 'تعذر توليد مسودة الإعلان الآن.');
+        } finally {
+            setAiLoading(false);
+        }
+    };
+
     const handleNextStep = () => {
         const validationError = validateStep(step);
         if (validationError) {
@@ -242,6 +305,147 @@ export default function AdCreateWizard({ onCreated, initialRoomMode = false }) {
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
                 {step === 1 && (
                     <div className="space-y-3">
+                        <div className="rounded-2xl border border-[#E68A2E]/35 bg-[#FFF7ED] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#18181B] text-[#E68A2E]">
+                                        <Sparkles className="h-4 w-4" />
+                                    </span>
+                                    <div>
+                                        <p className="text-xs font-extrabold text-[#18181B]">
+                                            مولّد الإعلان بالذكاء الاصطناعي
+                                        </p>
+                                        <p className="text-[11px] text-[#52525B]">
+                                            اكتب جملة واحدة عن وحدتك وسنملأ العنوان والوصف والتصنيف والسعر مقارنة بالسوق تلقائياً.
+                                        </p>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setAiPrompt('شقة 3 غرف في سموحة، 12 ألف في الشهر، مفروشة بالكامل')
+                                    }
+                                    className="rounded-lg border border-[#E68A2E]/40 bg-white px-2.5 py-1 text-[11px] font-bold text-[#B45309] transition hover:border-[#E68A2E]"
+                                >
+                                    جرّب مثالاً جاهزاً
+                                </button>
+                            </div>
+
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                                {[
+                                    { id: 'practical', label: 'أسلوب عملي ومباشر' },
+                                    { id: 'luxury', label: 'أسلوب فاخر ومقنع' },
+                                    { id: 'student', label: 'مناسب للطلبة والمغتربين' },
+                                ].map((toneOption) => (
+                                    <button
+                                        key={toneOption.id}
+                                        type="button"
+                                        aria-pressed={aiTone === toneOption.id}
+                                        onClick={() => setAiTone(toneOption.id)}
+                                        className={`min-h-[34px] rounded-xl border px-3 text-xs font-bold transition ${
+                                            aiTone === toneOption.id
+                                                ? 'border-[#18181B] bg-[#18181B] text-white'
+                                                : 'border-[#E5E7EB] bg-white text-[#52525B] hover:border-[#E68A2E]'
+                                        }`}
+                                    >
+                                        {toneOption.label}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                                <input
+                                    type="text"
+                                    value={aiPrompt}
+                                    onChange={(e) => {
+                                        setAiPrompt(e.target.value);
+                                        if (aiError) setAiError('');
+                                    }}
+                                    placeholder="مثال: شقة 3 غرف في سموحة، 12 ألف في الشهر، مفروشة"
+                                    className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-white px-3.5 text-sm text-[#18181B] outline-none focus:border-[#E68A2E]"
+                                />
+                                <button
+                                    type="button"
+                                    disabled={aiLoading}
+                                    onClick={handleGenerateAiDraft}
+                                    className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#E68A2E] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#B45309] disabled:opacity-60"
+                                >
+                                    <Sparkles className="h-3.5 w-3.5" />
+                                    {aiLoading ? 'جاري التوليد...' : 'توليد مسودة الإعلان'}
+                                </button>
+                            </div>
+
+                            {aiError && (
+                                <p role="alert" className="mt-2 text-xs font-bold text-rose-700">
+                                    {aiError}
+                                </p>
+                            )}
+
+                            {aiInsights && (
+                                <motion.div
+                                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.2 }}
+                                    className="mt-3 space-y-2.5 rounded-xl border border-[#E5E7EB] bg-white p-3.5"
+                                >
+                                    {aiInsights.market_comparison?.summary && (
+                                        <div className="flex items-start gap-2 rounded-xl bg-[#F8F9FC] p-2.5 text-xs">
+                                            <TrendingUp className="mt-0.5 h-4 w-4 shrink-0 text-[#0F766E]" />
+                                            <div className="min-w-0 flex-1 space-y-1">
+                                                <p className="font-extrabold text-[#18181B]">
+                                                    السعر مقابل السوق: {aiInsights.market_comparison.summary}
+                                                </p>
+                                                {aiInsights.price_breakdown && (
+                                                    <p className="text-[11px] font-semibold text-[#52525B] tabular-nums">
+                                                        ما يعادل تقريباً:{' '}
+                                                        {Number(aiInsights.price_breakdown.monthly || 0).toLocaleString('ar-EG')} ج.م / شهر
+                                                        {' · '}
+                                                        {Number(aiInsights.price_breakdown.yearly || 0).toLocaleString('ar-EG')} ج.م / سنة
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {aiInsights.tags?.length > 0 && (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#52525B]">
+                                                <Tag className="h-3 w-3 text-[#E68A2E]" />
+                                                الوسوم:
+                                            </span>
+                                            {aiInsights.tags.map((tag) => (
+                                                <span
+                                                    key={tag}
+                                                    className="rounded-full border border-[#E5E7EB] bg-[#F8F9FC] px-2.5 py-0.5 text-[11px] font-bold text-[#18181B]"
+                                                >
+                                                    {tag}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    {aiInsights.missing_checklist?.length > 0 && (
+                                        <div className="border-t border-[#E5E7EB] pt-2">
+                                            <p className="text-[11px] font-extrabold text-[#18181B]">قائمة «كمّل الناقص»:</p>
+                                            <ul className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2">
+                                                {aiInsights.missing_checklist.map((item) => (
+                                                    <li key={item.key} className="flex items-center gap-1.5 text-[11px] font-semibold">
+                                                        {item.done ? (
+                                                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#0F766E]" />
+                                                        ) : (
+                                                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#E68A2E]" />
+                                                        )}
+                                                        <span className={item.done ? 'text-[#52525B]' : 'text-[#B45309]'}>
+                                                            {item.label}
+                                                        </span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </motion.div>
+                            )}
+                        </div>
                         {initialRoomMode && (
                             <div className="rounded-xl border border-[#19326A]/20 bg-[#EEF2FA]/70 px-4 py-3 text-xs font-bold text-[#19326A]">
                                 وضع إضافة غرفة / سرير لسوق الغرف: حدد بيانات الوحدة وسعر الغرفة الشهري وعدد الأسرة مباشرة.

@@ -28,6 +28,7 @@ import {
 import { adsApi } from '../../api/modules/adsApi';
 import { useAuth } from '../../contexts/AuthContext';
 import AdCard from '../../components/ui/AdCard';
+import AdReportModal from '../../components/ui/AdReportModal';
 import SkeletonCard from '../../components/ui/SkeletonCard';
 
 const FINISHING_LABELS = {
@@ -67,28 +68,23 @@ export default function AdDetailsPage() {
     const [avatarError, setAvatarError] = useState(false);
 
     const [reportOpen, setReportOpen] = useState(false);
-    const [reportReason, setReportReason] = useState('');
-    const [reportDetails, setReportDetails] = useState('');
-    const [reportError, setReportError] = useState('');
 
     useEffect(() => {
         if (hash === '#report') {
-            setReportError('');
             setReportOpen(true);
         }
     }, [hash]);
 
     useEffect(() => {
-        if (!reportOpen && !lightboxOpen) return undefined;
+        if (!lightboxOpen) return undefined;
         const onKeyDown = (event) => {
             if (event.key === 'Escape') {
-                setReportOpen(false);
                 setLightboxOpen(false);
             }
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [reportOpen, lightboxOpen]);
+    }, [lightboxOpen]);
 
     useEffect(() => {
         if (!feedback) return undefined;
@@ -185,32 +181,6 @@ export default function AdDetailsPage() {
             setFeedback('تم نسخ رابط المشاركة الاحترافي بنجاح.');
         } catch {
             setFeedback('تعذر نسخ الرابط تلقائياً، يمكنك نسخه من شريط المتصفح.');
-        }
-    };
-
-    const handleReport = async (e) => {
-        e.preventDefault();
-        setReportError('');
-        if (!user) {
-            setReportError('يرجى تسجيل الدخول لإرسال بلاغ.');
-            return;
-        }
-        if (!reportReason) {
-            setReportError('يرجى اختيار سبب البلاغ.');
-            return;
-        }
-        if (!reportDetails.trim()) {
-            setReportError('يرجى كتابة تفاصيل البلاغ قبل الإرسال.');
-            return;
-        }
-        try {
-            await adsApi.report(id, { reason: reportReason, details: reportDetails.trim() });
-            setReportOpen(false);
-            setReportReason('');
-            setReportDetails('');
-            setFeedback('شكراً لك، تم استلام بلاغك وسيتم مراجعته فوراً.');
-        } catch (err) {
-            setReportError(err?.response?.data?.message || 'تعذر إرسال البلاغ.');
         }
     };
 
@@ -714,10 +684,7 @@ export default function AdDetailsPage() {
                             <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs">
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        setReportError('');
-                                        setReportOpen(true);
-                                    }}
+                                    onClick={() => setReportOpen(true)}
                                     className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 font-bold text-rose-600 hover:underline"
                                 >
                                     <Flag className="h-3.5 w-3.5" />
@@ -804,88 +771,15 @@ export default function AdDetailsPage() {
                 </div>
             )}
 
-            <AnimatePresence>
-                {reportOpen && (
-                    <motion.div
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={reduceMotion ? undefined : { opacity: 0 }}
-                        transition={{ duration: 0.18 }}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="ad-report-title"
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                        onClick={() => setReportOpen(false)}
-                    >
-                        <motion.form
-                            noValidate
-                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            onSubmit={handleReport}
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-                        >
-                            <h3 id="ad-report-title" className="text-lg font-extrabold text-[#18181B]">إبلاغ عن مخالفة</h3>
-                            {!user && (
-                                <div role="alert" className="mt-3 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 py-2.5 text-xs font-bold text-[#9A3412]">
-                                    <span>يرجى تسجيل الدخول أولاً لتتمكن من إرسال بلاغ عن هذا الإعلان. </span>
-                                    <Link to="/login" className="underline text-[#19326A]">
-                                        تسجيل الدخول الآن
-                                    </Link>
-                                </div>
-                            )}
-                            {user && reportError && (
-                                <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                                    <span>{reportError}</span>
-                                </div>
-                            )}
-                            <select
-                                disabled={!user}
-                                aria-label="سبب البلاغ"
-                                value={reportReason}
-                                onChange={(e) => {
-                                    setReportReason(e.target.value);
-                                    if (reportError) setReportError('');
-                                }}
-                                className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                                <option value="">اختر سبب البلاغ</option>
-                                <option value="fake_listing">إعلان وهمي</option>
-                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك</option>
-                                <option value="wrong_price">سعر غير حقيقي</option>
-                                <option value="already_rented">الوحدة مؤجرة بالفعل</option>
-                                <option value="scam_suspected">اشتباه احتيال</option>
-                                <option value="unreachable">المعلن لا يرد</option>
-                            </select>
-                            <textarea
-                                rows={3}
-                                disabled={!user}
-                                value={reportDetails}
-                                onChange={(e) => {
-                                    setReportDetails(e.target.value);
-                                    if (reportError) setReportError('');
-                                }}
-                                placeholder="اشرح تفاصيل البلاغ..."
-                                className="mt-3 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-                            />
-                            <div className="mt-4 flex gap-2">
-                                <button
-                                    type="submit"
-                                    disabled={!user}
-                                    className="flex-1 rounded-xl bg-rose-600 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    إرسال البلاغ
-                                </button>
-                                <button type="button" onClick={() => setReportOpen(false)} className="rounded-xl border border-[#E5E7EB] px-4 py-2.5 text-sm font-bold">
-                                    إلغاء
-                                </button>
-                            </div>
-                        </motion.form>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <AdReportModal
+                open={reportOpen}
+                adId={id}
+                user={user}
+                onClose={() => setReportOpen(false)}
+                onSubmitted={(report) =>
+                    setFeedback(`تم استلام بلاغك رقم #${report?.id || ''} بنجاح وسيتم مراجعته من الإدارة.`)
+                }
+            />
         </div>
     );
 }

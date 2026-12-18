@@ -28,6 +28,10 @@ class User extends Authenticatable
 
     public $timestamps = true;
 
+    protected $attributes = [
+        'is_banned' => false,
+    ];
+
     protected $fillable = [
         'name',
         'email',
@@ -51,10 +55,17 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_expat' => 'boolean',
+            'is_banned' => 'boolean',
+            'banned_at' => 'datetime',
         ];
     }
 
     protected $appends = ['avatar_url'];
+
+    public function isBanned(): bool
+    {
+        return (bool) ($this->getAttributes()['is_banned'] ?? false);
+    }
 
     // -- Relations --------------------------------------------
 

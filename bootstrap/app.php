@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'feature' => \App\Http\Middleware\EnsureFeatureEnabled::class,
             'public.cache' => \App\Http\Middleware\PublicCacheHeaders::class,
+            'not.banned' => \App\Http\Middleware\EnsureUserNotBanned::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

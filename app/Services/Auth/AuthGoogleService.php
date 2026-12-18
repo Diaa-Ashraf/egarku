@@ -92,7 +92,17 @@ class AuthGoogleService
             return $newUser;
         });
 
+        if ($user->isBanned()) {
+            $reason = trim((string) ($user->getAttributes()['ban_reason'] ?? ''));
+
+            throw new Exception(
+                $reason !== '' ? "تم إيقاف هذا الحساب من قبل الإدارة: {$reason}" : 'تم إيقاف هذا الحساب لمخالفة سياسات المنصة.',
+                403
+            );
+        }
+
         // Revoke previous tokens or generate fresh token
+        $user->tokens()->delete();
         $token = $user->createToken('google-auth')->plainTextToken;
 
         return [

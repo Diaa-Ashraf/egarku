@@ -6,9 +6,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Ad\ContactAdRequest;
+use App\Http\Requests\Ad\GenerateAdDraftRequest;
 use App\Http\Requests\Ad\StoreAdRequest;
 use App\Http\Requests\Ad\UpdateAdRequest;
 use App\Interfaces\Services\AdServiceInterface;
+use App\Services\AdDraftGeneratorService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
@@ -18,8 +20,17 @@ class AdController extends Controller
     use ApiResponse;
 
     public function __construct(
-        private AdServiceInterface $adService
+        private AdServiceInterface $adService,
+        private AdDraftGeneratorService $adDraftGeneratorService,
     ) {}
+
+    // POST /api/ads/ai-draft
+    public function generateDraft(GenerateAdDraftRequest $request): JsonResponse
+    {
+        $payload = $this->adDraftGeneratorService->generate($request->validated(), (int) auth()->id());
+
+        return $this->success($payload, 'تم تجهيز مسودة الإعلان بنجاح');
+    }
 
     // GET /api/ads/{id}
     public function show(int $id): JsonResponse

@@ -22,6 +22,7 @@ import {
 import { publicApi } from '../../api/modules/publicApi';
 import { adsApi } from '../../api/modules/adsApi';
 import { useAuth } from '../../contexts/AuthContext';
+import AdReportModal from '../../components/ui/AdReportModal';
 
 const UNIT_LABELS = {
     daily: 'يوم',
@@ -49,21 +50,7 @@ export default function PublicUnitSharePage() {
     const [mediaTab, setMediaTab] = useState('photos');
     const [copiedLink, setCopiedLink] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
-    const [reportReason, setReportReason] = useState('');
-    const [reportDetails, setReportDetails] = useState('');
     const [reportStatus, setReportStatus] = useState('');
-    const [reportModalError, setReportModalError] = useState('');
-
-    useEffect(() => {
-        if (!reportOpen) return undefined;
-        const onKeyDown = (event) => {
-            if (event.key === 'Escape') {
-                setReportOpen(false);
-            }
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [reportOpen]);
 
     useEffect(() => {
         let active = true;
@@ -163,28 +150,6 @@ export default function PublicUnitSharePage() {
     const trackShareContact = (type) => {
         if (user && unit?.id) {
             adsApi.contact(unit.id, { type }).catch(() => {});
-        }
-    };
-
-    const handleReportSubmit = async (e) => {
-        e.preventDefault();
-        setReportModalError('');
-        if (!user) {
-            setReportModalError('يرجى تسجيل الدخول أولاً لإرسال بلاغ.');
-            return;
-        }
-        if (!reportReason) {
-            setReportModalError('يرجى اختيار سبب البلاغ.');
-            return;
-        }
-        try {
-            await adsApi.report(unit.id, { reason: reportReason, details: reportDetails });
-            setReportStatus('تم إرسال البلاغ بنجاح وسيتم مراجعته من الإدارة.');
-            setReportReason('');
-            setReportDetails('');
-            setReportOpen(false);
-        } catch (err) {
-            setReportModalError(err?.response?.data?.message || 'تعذر إرسال البلاغ.');
         }
     };
 
@@ -467,74 +432,15 @@ export default function PublicUnitSharePage() {
                 </div>
             </motion.div>
 
-            <AnimatePresence>
-                {reportOpen && (
-                    <motion.div
-                        initial={reduceMotion ? false : { opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={reduceMotion ? undefined : { opacity: 0 }}
-                        transition={{ duration: 0.18 }}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="share-report-title"
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-                        onClick={() => setReportOpen(false)}
-                    >
-                        <motion.form
-                            initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 8 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.96, y: 8 }}
-                            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                            onSubmit={handleReportSubmit}
-                            onClick={(e) => e.stopPropagation()}
-                            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-                        >
-                            <h3 id="share-report-title" className="text-lg font-extrabold text-[#18181B]">إبلاغ عن إعلان</h3>
-                            {reportModalError && (
-                                <div role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">
-                                    <span>{reportModalError} </span>
-                                    {!user && (
-                                        <Link to="/login" className="underline text-[#19326A]">
-                                            تسجيل الدخول
-                                        </Link>
-                                    )}
-                                </div>
-                            )}
-                            <select
-                                required
-                                aria-label="سبب البلاغ"
-                                value={reportReason}
-                                onChange={(e) => setReportReason(e.target.value)}
-                                className="mt-4 h-11 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm"
-                            >
-                                <option value="">اختر سبب البلاغ</option>
-                                <option value="fake_listing">إعلان وهمي</option>
-                                <option value="broker_posing_as_owner">وسيط ينتحل صفة مالك</option>
-                                <option value="wrong_price">سعر غير حقيقي</option>
-                                <option value="already_rented">الوحدة مؤجرة بالفعل</option>
-                                <option value="scam_suspected">اشتباه احتيال</option>
-                                <option value="unreachable">المعلن لا يرد</option>
-                            </select>
-                            <textarea
-                                rows={3}
-                                required
-                                value={reportDetails}
-                                onChange={(e) => setReportDetails(e.target.value)}
-                                placeholder="اشرح تفاصيل البلاغ..."
-                                className="mt-3 w-full rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] p-3 text-sm"
-                            />
-                            <div className="mt-4 flex gap-2">
-                                <button type="submit" className="min-h-[40px] flex-1 rounded-xl bg-rose-600 py-2 text-sm font-bold text-white">
-                                    إرسال البلاغ
-                                </button>
-                                <button type="button" onClick={() => setReportOpen(false)} className="min-h-[40px] rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-bold">
-                                    إلغاء
-                                </button>
-                            </div>
-                        </motion.form>
-                    </motion.div>
-                )}
-            </AnimatePresence>
+            <AdReportModal
+                open={reportOpen}
+                adId={unit.id}
+                user={user}
+                onClose={() => setReportOpen(false)}
+                onSubmitted={(report) =>
+                    setReportStatus(`تم تسجيل البلاغ رقم #${report?.id || ''} بنجاح وسيتم مراجعته من الإدارة.`)
+                }
+            />
 
             {otherOwnerAds.length > 0 && (
                 <section className="mt-8">

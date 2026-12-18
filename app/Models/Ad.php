@@ -20,6 +20,7 @@ class Ad extends Model
     protected $fillable = [
         'user_id',
         'vendor_profile_id',
+        'import_batch_id',
         'marketplace_id',
         'category_id',
         'area_id',

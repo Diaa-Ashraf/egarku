@@ -39,6 +39,7 @@ import { useAppConfig } from '../../contexts/AppContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 import AdCreateWizard from '../../components/dashboard/AdCreateWizard';
+import AdBulkImportPanel from '../../components/dashboard/AdBulkImportPanel';
 import OnboardingGuideStrip from '../../components/ui/OnboardingGuideStrip';
 import FormattedAiText from '../../components/ui/FormattedAiText';
 import EditAdModal from '../../components/dashboard/EditAdModal';
@@ -85,6 +86,7 @@ const VALID_TABS = new Set([
     'rooms',
     'crm',
     'create',
+    'import',
     'ads',
     'analytics',
     'matching',
@@ -725,6 +727,7 @@ export default function VendorDashboardPage() {
         { id: 'overview', group: 'management', label: 'نظرة عامة', icon: LayoutDashboard },
         ...(isCompanyOrDev || isBroker ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
         { id: 'create', group: 'management', label: 'إضافة إعلان جديد', icon: PlusCircle },
+        { id: 'import', group: 'management', label: 'استيراد من Excel', icon: Upload },
         { id: 'ads', group: 'management', label: 'إعلاناتي وأدوات المشاركة', icon: Megaphone },
         { id: 'rooms', group: 'management', label: 'إيجار الغرف وطلبات الاستئجار', icon: BedDouble },
         ...(isOwner || isRoomHost ? [{ id: 'crm', group: 'management', label: 'CRM العملاء والمهتمين', icon: Users }] : []),
@@ -1177,6 +1180,21 @@ export default function VendorDashboardPage() {
                                     .catch(() => {});
                                 selectTab('ads', false);
                                 setMsg('تم نشر الإعلان بنجاح وهو قيد المراجعة من الإدارة.');
+                            }}
+                        />
+                    )}
+
+                    {tab === 'import' && (
+                        <AdBulkImportPanel
+                            onImported={(result) => {
+                                dashboardApi
+                                    .getMyAds()
+                                    .then((r) => {
+                                        const list = Array.isArray(r?.data) ? r.data : [];
+                                        setMyAds(list);
+                                    })
+                                    .catch(() => {});
+                                setMsg(`تم استيراد ${result?.imported_count || 0} إعلان بنجاح في حسابك.`);
                             }}
                         />
                     )}

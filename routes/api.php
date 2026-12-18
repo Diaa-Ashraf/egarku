@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AdController;
+use App\Http\Controllers\Api\AdImportController;
 use App\Http\Controllers\Api\AdReportController;
 use App\Http\Controllers\Api\Auth\GoogleAuthController;
 use App\Http\Controllers\Api\B2bHousingController;
@@ -51,7 +52,7 @@ Route::prefix('auth')->group(function () {
 });
 
 // ── Protected ────────────────────────────────────────────────
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
 
     Route::post('/subscribe', [PaymentController::class, 'subscribe']);
     Route::post('/services/purchase', [ServiceController::class, 'purchase']);
@@ -66,11 +67,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthUserController::class, 'logout']);
         Route::get('/me', [AuthUserController::class, 'me']);
     });
+    Route::post('/ads/ai-draft', [AdController::class, 'generateDraft'])->middleware('throttle:15,1');
+    Route::get('/ads/import/template', [AdImportController::class, 'template']);
+    Route::post('/ads/import/preview', [AdImportController::class, 'preview'])->middleware('throttle:20,1');
+    Route::post('/ads/import/commit', [AdImportController::class, 'commit'])->middleware('throttle:10,1');
     Route::post('/ads', [AdController::class, 'store']);
     Route::get('/ads/saved-ids', [AdController::class, 'savedIds']);
     Route::get('/ads/saved-ads', [AdController::class, 'savedAds']);
     Route::post('/ads/{id}/save', [AdController::class, 'save'])->whereNumber('id');
     Route::post('/ads/{id}/report', [AdReportController::class, 'store'])->whereNumber('id');
+    Route::get('/reports/my', [AdReportController::class, 'myReports']);
+    Route::get('/reports/{id}', [AdReportController::class, 'show'])->whereNumber('id');
     Route::put('/ads/{id}', [AdController::class, 'update'])->whereNumber('id');
     Route::post('/ads/{id}/renew', [AdController::class, 'renew'])->whereNumber('id');
     Route::delete('/ads/{id}', [AdController::class, 'destroy'])->whereNumber('id');
@@ -85,7 +92,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/user/account', [UserController::class, 'deleteAccount']);
     Route::post('/chat/vendor', [ChatController::class, 'vendorAnalytics'])->middleware('permission:chat.vendor');
 });
-Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned'])->prefix('dashboard')->group(function () {
     Route::get('/stats', [DashboardController::class, 'stats']);
     Route::get('/ads', [DashboardController::class, 'myAds']);
     Route::get('/subscription', [DashboardController::class, 'subscription']);
@@ -100,7 +107,7 @@ Route::middleware('auth:sanctum')->prefix('dashboard')->group(function () {
     Route::post('/ads/{id}/confirm-availability', [DashboardController::class, 'confirmAvailability'])->whereNumber('id');
 });
 
-Route::middleware(['auth:sanctum', 'feature:smart_matching'])->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned', 'feature:smart_matching'])->group(function () {
     Route::apiResource('/matching/profiles', MatchingController::class)
         ->only(['index', 'store', 'show', 'update', 'destroy'])
         ->whereNumber('profile');
@@ -112,7 +119,7 @@ Route::middleware(['auth:sanctum', 'feature:smart_matching'])->group(function ()
     Route::post('/dashboard/ads/{id}/invite-tenant', [MatchingController::class, 'inviteTenant'])->whereNumber('id');
 });
 
-Route::middleware(['auth:sanctum', 'feature:single_player_mode'])->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned', 'feature:single_player_mode'])->group(function () {
     Route::patch('/dashboard/ads/{id}/availability', [SinglePlayerController::class, 'updateAvailability'])->whereNumber('id');
     Route::get('/dashboard/ads/{id}/share-kit', [SinglePlayerController::class, 'shareKit'])->whereNumber('id');
 });
@@ -120,7 +127,7 @@ Route::middleware(['auth:sanctum', 'feature:single_player_mode'])->group(functio
 Route::middleware('feature:vacant_marketing')->group(function () {
     Route::get('/marketing-orders/catalog', [MarketingOrderController::class, 'catalog']);
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/marketing-orders', [MarketingOrderController::class, 'store']);
         Route::get('/dashboard/marketing-orders', [MarketingOrderController::class, 'index']);
         Route::get('/dashboard/marketing-orders/{id}', [MarketingOrderController::class, 'show'])->whereNumber('id');
@@ -132,7 +139,7 @@ Route::get('/old-rent/estimate', [OldRentController::class, 'estimate'])->middle
 Route::get('/inspections/share/{token}', [HandoverReportController::class, 'showByToken']);
 Route::post('/inspections/share/{token}/confirm', [HandoverReportController::class, 'confirmByToken'])->middleware('throttle:10,1');
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::apiResource('inspections', HandoverReportController::class)
         ->only(['index', 'store', 'show'])
         ->whereNumber('inspection');
@@ -142,7 +149,7 @@ Route::middleware('feature:room_rental')->group(function () {
     Route::get('/rooms', [RoomRentalController::class, 'index']);
     Route::get('/rooms/{id}', [RoomRentalController::class, 'show'])->whereNumber('id');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
         Route::post('/rooms', [RoomRentalController::class, 'store']);
         Route::post('/rooms/{id}/apply', [RoomRentalController::class, 'apply'])->whereNumber('id');
         Route::get('/rooms/applications/my', [RoomRentalController::class, 'myApplications']);
@@ -153,7 +160,7 @@ Route::middleware('feature:room_rental')->group(function () {
     });
 });
 
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::get('/contracts', [ContractController::class, 'index']);
     Route::get('/contracts/{id}', [ContractController::class, 'show'])->whereNumber('id');
     Route::post('/contracts/{id}/sign', [ContractController::class, 'sign'])->whereNumber('id');
@@ -166,12 +173,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
 Route::get('/users/{userId}/reviews', [ContractReviewController::class, 'userReviews'])->whereNumber('userId');
 
-Route::middleware(['auth:sanctum', 'feature:credit_score'])->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned', 'feature:credit_score'])->group(function () {
     Route::get('/credit-score/me', [CreditScoreController::class, 'me']);
     Route::get('/tenants/{userId}/trust-profile', [CreditScoreController::class, 'trustProfile'])->whereNumber('userId');
 });
 
-Route::middleware(['auth:sanctum', 'feature:b2b_housing'])->prefix('b2b')->group(function () {
+Route::middleware(['auth:sanctum', 'not.banned', 'feature:b2b_housing'])->prefix('b2b')->group(function () {
     Route::get('/accounts', [B2bHousingController::class, 'myAccounts']);
     Route::post('/accounts', [B2bHousingController::class, 'registerCompany']);
     Route::post('/requests', [B2bHousingController::class, 'storeRequest']);
@@ -181,7 +188,7 @@ Route::middleware(['auth:sanctum', 'feature:b2b_housing'])->prefix('b2b')->group
     Route::post('/invoices/{invoiceId}/pay', [B2bHousingController::class, 'payInvoice'])->whereNumber('invoiceId');
 });
 
-Route::prefix('phase2')->middleware('auth:sanctum')->group(function () {
+Route::prefix('phase2')->middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::middleware('feature:guaranteed_rent')->prefix('guaranteed-rent')->group(function () {
         Route::get('/enquiries', [GuaranteedRentController::class, 'index']);
         Route::post('/enquiries', [GuaranteedRentController::class, 'store']);

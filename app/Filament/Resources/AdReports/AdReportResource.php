@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AdReports;
 use App\Enums\AdReportStatus;
 use App\Filament\Resources\AdReports\Pages\EditAdReport;
 use App\Filament\Resources\AdReports\Pages\ListAdReports;
+use App\Filament\Resources\AdReports\RelationManagers\NotesRelationManager;
 use App\Filament\Resources\AdReports\Schemas\AdReportForm;
 use App\Filament\Resources\AdReports\Tables\AdReportsTable;
 use App\Models\AdReport;
@@ -60,6 +61,7 @@ class AdReportResource extends Resource
         return parent::getEloquentQuery()->with([
             'ad:id,title,status,is_flagged',
             'reporter:id,name,phone',
+            'reportedUser:id,name,phone,is_banned',
             'reviewer:id,name',
         ]);
     }
@@ -76,7 +78,9 @@ class AdReportResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            NotesRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

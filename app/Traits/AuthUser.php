@@ -67,6 +67,15 @@ trait AuthUser
             ]);
         }
 
+        if ($user->isBanned()) {
+            $reason = trim((string) ($user->getAttributes()['ban_reason'] ?? ''));
+            throw ValidationException::withMessages([
+                'login' => [$reason !== ''
+                    ? "تم إيقاف هذا الحساب من قبل الإدارة: {$reason}"
+                    : 'تم إيقاف هذا الحساب لمخالفة سياسات المنصة.'],
+            ]);
+        }
+
         $user->tokens()->delete();
 
         return [

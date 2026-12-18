@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Ads;
 
 use App\Filament\Resources\Ads\Pages\CreateAd;
 use App\Filament\Resources\Ads\Pages\EditAd;
+use App\Filament\Resources\Ads\Pages\ImportAds;
 use App\Filament\Resources\Ads\Pages\ListAds;
 use App\Filament\Resources\Ads\Schemas\AdForm;
 use App\Filament\Resources\Ads\Tables\AdsTable;
@@ -83,6 +84,7 @@ class AdResource extends Resource
         return [
             'index' => ListAds::route('/'),
             'create' => CreateAd::route('/create'),
+            'import' => ImportAds::route('/import'),
             'edit' => EditAd::route('/{record}/edit'),
         ];
     }
