@@ -371,7 +371,7 @@ export default function AiChatWidget() {
                                             ? 'اسأل عن مشاهدات أو أداء إعلاناتك...'
                                             : 'مثال: عايز أحلل السوق أو شقة في التجمع...'
                                     }
-                                    className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-sm text-[#18181B] outline-none focus:border-[#E68A2E] focus:bg-white sm:text-xs"
+                                    className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#E5E7EB] bg-[#F8F9FC] px-3 text-base text-[#18181B] outline-none focus:border-[#E68A2E] focus:bg-white sm:text-sm"
                                 />
                                 <button
                                     type="submit"
@@ -395,12 +395,35 @@ export default function AiChatWidget() {
             <button
                 type="button"
                 aria-expanded={open}
-                aria-label="اسأل مساعد إيجاركو"
+                aria-label={open ? 'إغلاق مساعد إيجاركو الذكي' : 'اسأل مساعد إيجاركو بالذكاء الاصطناعي'}
                 onClick={() => setOpen((v) => !v)}
-                className="flex h-12 w-12 items-center justify-center gap-2 rounded-full border border-[#E5E7EB] bg-[#18181B] p-0 text-xs font-extrabold text-white shadow-lg transition hover:bg-[#27272A] sm:h-auto sm:w-auto sm:px-4 sm:py-2.5 sm:text-sm"
+                className="relative flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-[#E5E7EB]/80 bg-[#18181B] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-lg transition hover:bg-[#27272A] sm:px-4 sm:text-sm"
             >
-                <MessageSquareText className="h-5 w-5 text-[#E68A2E] sm:h-4 sm:w-4" />
-                <span className="hidden sm:inline">اسأل مساعد إيجاركو</span>
+                {!open && !shouldReduceMotion && (
+                    <motion.span
+                        aria-hidden="true"
+                        animate={{ scale: [1, 1.08, 1], opacity: [0.45, 0, 0.45] }}
+                        transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#E68A2E]"
+                    />
+                )}
+                {open ? (
+                    <>
+                        <X className="h-4 w-4 shrink-0 text-[#E68A2E]" />
+                        <span>إغلاق</span>
+                    </>
+                ) : (
+                    <>
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#E68A2E] text-white sm:h-7 sm:w-7">
+                            <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        </span>
+                        <span className="sm:hidden">اسأل المساعد</span>
+                        <span className="hidden sm:inline">اسأل مساعد إيجاركو</span>
+                        <span className="rounded-md bg-[#E68A2E]/20 px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-[#FBBF24]">
+                            AI
+                        </span>
+                    </>
+                )}
             </button>
         </div>
     );
