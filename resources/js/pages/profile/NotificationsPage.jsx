@@ -1,9 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
-import { Bell, Check, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, BellOff, BellRing, Check, CheckCheck, Trash2 } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
 import { useAuth } from '../../contexts/AuthContext';
+import {
+    disableFcmPush,
+    enableFcmPush,
+    getPushSupportState,
+    subscribeForegroundMessages,
+} from '../../utils/fcmPush';
 import { resolveNotificationRoute } from '../../utils/notifications';
 
 function formatDateTime(iso) {
@@ -24,13 +30,18 @@ export default function NotificationsPage() {
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [unreadCount, setUnreadCount] = useState(0);
+    const [pushState, setPushState] = useState({ loading: true, supported: false, enabled: false, permission: 'default', reason: '' });
+    const [pushBusy, setPushBusy] = useState(false);
+    const [pushFeedback, setPushFeedback] = useState({ type: '', text: '' });
 
-    const loadNotifications = useCallback(async () => {
+    const loadNotifications = useCallback(async (silent = false) => {
         if (!user) {
             setLoading(false);
             return;
         }
-        setLoading(true);
+        if (!silent) {
+            setLoading(true);
+        }
         try {
             const res = await authApi.getNotifications({ per_page: 30 });
             const list = Array.isArray(res?.data) ? res.data : [];
@@ -42,15 +53,89 @@ export default function NotificationsPage() {
                 setUnreadCount(list.filter((i) => !(i.is_read || i.read_at)).length);
             }
         } catch {
-            setItems([]);
+            if (!silent) {
+                setItems([]);
+            }
         } finally {
-            setLoading(false);
+            if (!silent) {
+                setLoading(false);
+            }
         }
     }, [user]);
 
     useEffect(() => {
         loadNotifications();
     }, [loadNotifications]);
+
+    useEffect(() => {
+        if (!user) return undefined;
+        let active = true;
+        getPushSupportState().then((state) => {
+            if (active) {
+                setPushState({ loading: false, ...state });
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+    }, [user]);
+
+    useEffect(() => {
+        if (!user || !pushState.enabled) return undefined;
+        let active = true;
+        let unsubscribe = () => {};
+
+        subscribeForegroundMessages(() => {
+            loadNotifications(true);
+        }).then((unsub) => {
+            if (active) {
+                unsubscribe = unsub;
+            } else if (typeof unsub === 'function') {
+                unsub();
+            }
+        });
+
+        return () => {
+            active = false;
+            if (typeof unsubscribe === 'function') unsubscribe();
+        };
+    }, [user, pushState.enabled, loadNotifications]);
+
+    const handleEnablePush = async () => {
+        setPushBusy(true);
+        setPushFeedback({ type: '', text: '' });
+        try {
+            await enableFcmPush(authApi.saveDeviceToken);
+            setPushState((prev) => ({ ...prev, enabled: true, permission: 'granted' }));
+            setPushFeedback({ type: 'success', text: 'تم تفعيل إشعارات الموبايل والمتصفح على هذا الجهاز بنجاح.' });
+        } catch (err) {
+            const nextPermission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
+            if (nextPermission === 'denied') {
+                setPushState((prev) => ({ ...prev, permission: 'denied', enabled: false }));
+            }
+            setPushFeedback({
+                type: 'error',
+                text: err?.response?.data?.message || err?.message || 'تعذر تفعيل الإشعارات الآن.',
+            });
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const handleDisablePush = async () => {
+        setPushBusy(true);
+        setPushFeedback({ type: '', text: '' });
+        try {
+            await disableFcmPush(authApi.deleteDeviceToken);
+            setPushState((prev) => ({ ...prev, enabled: false }));
+            setPushFeedback({ type: 'success', text: 'تم إيقاف إشعارات هذا الجهاز.' });
+        } catch {
+            setPushFeedback({ type: 'error', text: 'تعذر إيقاف الإشعارات الآن.' });
+        } finally {
+            setPushBusy(false);
+        }
+    };
 
     const handleMarkRead = async (id) => {
         try {
@@ -142,6 +227,74 @@ export default function NotificationsPage() {
                     </button>
                 )}
             </motion.div>
+
+            {!pushState.loading && pushState.reason !== 'not_configured' && (
+                <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF3E7] text-[#C9731C]">
+                                {pushState.enabled ? <BellRing className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+                            </span>
+                            <div className="min-w-0">
+                                <h2 className="text-sm font-extrabold text-[#18181B]">إشعارات الموبايل والمتصفح (مجاناً)</h2>
+                                {pushState.reason === 'ios_requires_install' ? (
+                                    <p className="mt-0.5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
+                                        على الآيفون: اضغط زر المشاركة في Safari ثم اختر «إضافة إلى الشاشة الرئيسية» وافتح الموقع من الأيقونة لتفعيل الإشعارات.
+                                    </p>
+                                ) : pushState.reason === 'unsupported_browser' ? (
+                                    <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">
+                                        متصفحك الحالي لا يدعم إشعارات الخلفية؛ يمكنك المتابعة من داخل الموقع أو استخدام Chrome/Safari الحديث.
+                                    </p>
+                                ) : pushState.permission === 'denied' ? (
+                                    <p className="mt-0.5 text-xs leading-relaxed text-rose-700 sm:text-sm">
+                                        تم حظر الإشعارات من إعدادات المتصفح. لتفعيلها افتح إعدادات الموقع في المتصفح واسمح بالإشعارات ثم أعد تحميل الصفحة.
+                                    </p>
+                                ) : pushState.enabled ? (
+                                    <p className="mt-0.5 text-xs text-emerald-700 sm:text-sm">
+                                        مفعّلة على هذا الجهاز — ستصلك تنبيهات التطابق والاستفسارات والتحديثات فوراً.
+                                    </p>
+                                ) : (
+                                    <p className="mt-0.5 text-xs text-zinc-600 sm:text-sm">
+                                        فعّلها ليصلك تنبيه فوري عند نزول عقار مطابق أو وصول استفسار جديد حتى لو الموقع مغلق.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+
+                        {pushState.supported && pushState.permission !== 'denied' && (
+                            <button
+                                type="button"
+                                disabled={pushBusy}
+                                onClick={pushState.enabled ? handleDisablePush : handleEnablePush}
+                                className={`inline-flex min-h-[40px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-extrabold transition disabled:opacity-50 sm:w-auto ${
+                                    pushState.enabled
+                                        ? 'border border-[#E5E7EB] bg-white text-zinc-700 hover:bg-zinc-50'
+                                        : 'bg-[#E68A2E] text-white hover:bg-[#C9731C]'
+                                }`}
+                            >
+                                {pushBusy
+                                    ? 'جاري التنفيذ...'
+                                    : pushState.enabled
+                                      ? 'إيقاف على هذا الجهاز'
+                                      : 'تفعيل الإشعارات الفورية'}
+                            </button>
+                        )}
+                    </div>
+                    {pushFeedback.text && (
+                        <p
+                            role="status"
+                            aria-live="polite"
+                            className={`mt-3 rounded-xl px-3 py-2 text-xs font-bold ${
+                                pushFeedback.type === 'error'
+                                    ? 'bg-rose-50 text-rose-700'
+                                    : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                        >
+                            {pushFeedback.text}
+                        </p>
+                    )}
+                </div>
+            )}
 
             <div className="mt-6 space-y-3">
                 {loading ? (

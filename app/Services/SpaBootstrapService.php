@@ -34,6 +34,7 @@ class SpaBootstrapService
             'google_oauth_enabled' => filled(config('services.google.client_id')) && filled(config('services.google.client_secret')),
             'paymob_enabled' => $this->paymentService->isPaymobConfigured(),
             'fawry_enabled' => $this->paymentService->isFawryConfigured(),
+            'firebase_web_config' => (bool) config('services.fcm.enabled', false) ? config('services.fcm.web') : null,
             'home' => $includeHome ? $this->homeService->getHomeData(null) : null,
         ];
     }

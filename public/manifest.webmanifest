@@ -1,0 +1,26 @@
+{
+    "name": "إيجاركو | منصة الإيجارات الذكية",
+    "short_name": "إيجاركو",
+    "description": "منصة الإيجارات الذكية في مصر — ابحث عن وحدتك وتابع إشعاراتك الفورية.",
+    "lang": "ar",
+    "dir": "rtl",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#F8F9FC",
+    "theme_color": "#19326A",
+    "icons": [
+        {
+            "src": "/images/logo.webp",
+            "sizes": "192x192",
+            "type": "image/webp",
+            "purpose": "any"
+        },
+        {
+            "src": "/images/logo.webp",
+            "sizes": "512x512",
+            "type": "image/webp",
+            "purpose": "any"
+        }
+    ]
+}

@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\Phase2\DepositEscrowController;
 use App\Http\Controllers\Api\Phase2\GuaranteedRentController;
 use App\Http\Controllers\Api\Phase2\LeaseTransferController;
 use App\Http\Controllers\Api\Phase2\ManagedPropertyController;
+use App\Http\Controllers\Api\PushSubscriptionController;
 use App\Http\Controllers\Api\RoomRentalController;
 use App\Http\Controllers\Api\SearchController;
 use App\Http\Controllers\Api\ServiceController;
@@ -60,6 +61,8 @@ Route::middleware(['auth:sanctum', 'not.banned'])->group(function () {
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead']);
+    Route::post('/notifications/device-token', [PushSubscriptionController::class, 'store'])->middleware('throttle:20,1');
+    Route::delete('/notifications/device-token', [PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->where('id', '[0-9]{1,18}');
     Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->where('id', '[0-9]{1,18}');
 

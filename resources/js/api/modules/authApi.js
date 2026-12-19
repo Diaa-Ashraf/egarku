@@ -1,4 +1,5 @@
 import { apiClient, invalidateCache, setAuthToken } from '../client';
+import { disableFcmPush } from '../../utils/fcmPush';
 
 export const authApi = {
     login: async (payload) => {
@@ -20,6 +21,11 @@ export const authApi = {
     },
     logout: async () => {
         try {
+            await disableFcmPush(authApi.deleteDeviceToken);
+        } catch {
+            // Ensure logout always completes even if push token cleanup fails
+        }
+        try {
             await apiClient.post('/auth/logout');
         } finally {
             setAuthToken(null);
@@ -38,4 +44,6 @@ export const authApi = {
     markRead: (id) => apiClient.post(`/notifications/${id}/read`).then((r) => r.data),
     markAllRead: () => apiClient.post('/notifications/read-all').then((r) => r.data),
     deleteNotification: (id) => apiClient.delete(`/notifications/${id}`).then((r) => r.data),
+    saveDeviceToken: (payload) => apiClient.post('/notifications/device-token', payload).then((r) => r.data),
+    deleteDeviceToken: (token) => apiClient.delete('/notifications/device-token', { data: { token } }).then((r) => r.data),
 };
