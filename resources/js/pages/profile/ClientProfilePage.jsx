@@ -8,7 +8,7 @@ import { authApi } from '../../api/modules/authApi';
 import { featuresApi } from '../../api/modules/featuresApi';
 import AdCard from '../../components/ui/AdCard';
 import SkeletonCard from '../../components/ui/SkeletonCard';
-import { ArrowLeft, Building2, Camera, Flag, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bell, Building2, Camera, Flag, User, Heart, Lock, LogOut, Shield, Trash2 } from 'lucide-react';
 import { ADVERTISER_ROLE_LABELS } from '../../constants/advertiserRoles';
 
 export default function ClientProfilePage({ defaultTab = 'account' }) {
@@ -326,6 +326,13 @@ export default function ClientProfilePage({ defaultTab = 'account' }) {
                             <span>التقييم الائتماني الإيجاري</span>
                         </Link>
                     )}
+                    <Link
+                        to="/notifications"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#19326A]/20 bg-white px-3.5 py-2 text-xs font-extrabold text-[#19326A] transition hover:border-[#19326A] hover:bg-[#EEF2FA]"
+                    >
+                        <Bell aria-hidden="true" className="h-4 w-4 text-[#E68A2E]" />
+                        <span>الإشعارات</span>
+                    </Link>
                     <Link
                         to="/inspections"
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E68A2E]/35 bg-[#FFF4E5] px-3.5 py-2 text-xs font-extrabold text-[#B45309] transition hover:border-[#E68A2E]"

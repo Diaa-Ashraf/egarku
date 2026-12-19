@@ -159,7 +159,7 @@ export default function AiChatWidget() {
     };
 
     return (
-        <div className="fixed bottom-4 start-4 z-50 sm:bottom-5 sm:start-5">
+        <div className="fixed bottom-4 start-4 z-30 sm:bottom-5 sm:start-5">
             <AnimatePresence>
                 {open && (
                     <motion.div
@@ -169,7 +169,7 @@ export default function AiChatWidget() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97 }}
                         transition={{ duration: shouldReduceMotion ? 0.01 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                        className="mb-3 flex h-[min(520px,calc(100dvh-6.5rem))] w-[min(385px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl"
+                        className="mb-3 flex h-[min(520px,calc(100dvh-9.5rem))] w-[min(385px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl"
                     >
                         <div className="border-b border-[#E5E7EB] bg-[#18181B] px-4 py-3 text-white">
                             <div className="flex items-center justify-between gap-2">

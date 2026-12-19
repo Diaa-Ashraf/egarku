@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
+    Bell,
     Building2,
     ChevronDown,
     Heart,
@@ -20,6 +21,7 @@ import { useAuth } from '../contexts/AuthContext';
 import NotificationsBell from '../components/layout/NotificationsBell';
 
 const AiChatWidget = lazy(() => import('../components/ai/AiChatWidget'));
+const PushPromptModal = lazy(() => import('../components/layout/PushPromptModal').catch(() => ({ default: () => null })));
 
 export default function MainLayout() {
     const { marketplaces, siteSettings, isFeatureLive } = useAppConfig();
@@ -354,6 +356,10 @@ export default function MainLayout() {
                                                 </span>
                                             )}
                                         </Link>
+                                        <Link to="/notifications" onClick={() => setMobileOpen(false)} className="flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-semibold text-zinc-700">
+                                            <Bell aria-hidden="true" className="h-4 w-4 text-[#E68A2E]" />
+                                            <span>الإشعارات</span>
+                                        </Link>
                                         <Link to="/profile" onClick={() => setMobileOpen(false)} className="inline-flex min-h-[40px] items-center justify-center rounded-xl border border-[#E5E7EB] px-4 py-2 text-sm font-semibold">
                                             حسابي ({user.name})
                                         </Link>
@@ -476,6 +482,11 @@ export default function MainLayout() {
             {mountAiWidget && (
                 <Suspense fallback={null}>
                     <AiChatWidget />
+                </Suspense>
+            )}
+            {user && (
+                <Suspense fallback={null}>
+                    <PushPromptModal />
                 </Suspense>
             )}
         </div>

@@ -1,5 +1,37 @@
-import { initializeApp, getApps } from 'firebase/app';
-import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
+let firebaseAppModulePromise = null;
+let firebaseMessagingModulePromise = null;
+
+function loadFirebaseApp() {
+    if (!firebaseAppModulePromise) {
+        firebaseAppModulePromise = import('firebase/app').catch((err) => {
+            firebaseAppModulePromise = null;
+            throw err;
+        });
+    }
+    return firebaseAppModulePromise;
+}
+
+function loadFirebaseMessaging() {
+    if (!firebaseMessagingModulePromise) {
+        firebaseMessagingModulePromise = import('firebase/messaging').catch((err) => {
+            firebaseMessagingModulePromise = null;
+            throw err;
+        });
+    }
+    return firebaseMessagingModulePromise;
+}
+
+export function getArabicPushError(err, fallback = 'تعذر تفعيل الإشعارات الآن. حاول مرة أخرى.') {
+    const apiMessage = err?.response?.data?.message;
+    if (typeof apiMessage === 'string' && apiMessage.trim() && /[\u0600-\u06FF]/.test(apiMessage)) {
+        return apiMessage.trim();
+    }
+    const rawMessage = err?.message;
+    if (typeof rawMessage === 'string' && /[\u0600-\u06FF]/.test(rawMessage)) {
+        return rawMessage.trim();
+    }
+    return fallback;
+}
 
 const LOCAL_TOKEN_KEY = 'ejarku_fcm_token';
 
@@ -61,6 +93,7 @@ export async function getPushSupportState() {
     }
 
     try {
+        const { isSupported } = await loadFirebaseMessaging();
         const supported = await isSupported();
         if (!supported) {
             return { supported: false, reason: 'unsupported_browser' };
@@ -76,7 +109,8 @@ export async function getPushSupportState() {
     };
 }
 
-function getOrInitApp(config) {
+async function getOrInitApp(config) {
+    const { initializeApp, getApps } = await loadFirebaseApp();
     const existing = getApps();
     if (existing.length > 0) {
         return existing[0];
@@ -115,7 +149,8 @@ export async function enableFcmPush(saveTokenFn) {
 
     await navigator.serviceWorker.register('/firebase-messaging-sw.js');
     const registration = await navigator.serviceWorker.ready;
-    const app = getOrInitApp(config);
+    const { getMessaging, getToken } = await loadFirebaseMessaging();
+    const app = await getOrInitApp(config);
     const messaging = getMessaging(app);
 
     const token = await getToken(messaging, {
@@ -152,9 +187,10 @@ export async function disableFcmPush(deleteTokenFn) {
 
     if (config) {
         try {
+            const { isSupported, getMessaging, deleteToken } = await loadFirebaseMessaging();
             const supported = await isSupported();
             if (supported) {
-                const app = getOrInitApp(config);
+                const app = await getOrInitApp(config);
                 const messaging = getMessaging(app);
                 await deleteToken(messaging);
             }
@@ -173,9 +209,10 @@ export async function subscribeForegroundMessages(handler) {
     }
 
     try {
+        const { isSupported, getMessaging, onMessage } = await loadFirebaseMessaging();
         const supported = await isSupported();
         if (!supported) return () => {};
-        const app = getOrInitApp(config);
+        const app = await getOrInitApp(config);
         const messaging = getMessaging(app);
         return onMessage(messaging, handler);
     } catch {

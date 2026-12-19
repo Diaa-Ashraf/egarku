@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import {
     disableFcmPush,
     enableFcmPush,
+    getArabicPushError,
     getPushSupportState,
     subscribeForegroundMessages,
 } from '../../utils/fcmPush';
@@ -67,22 +68,47 @@ export default function NotificationsPage() {
         loadNotifications();
     }, [loadNotifications]);
 
+    const userId = user?.id;
+
     useEffect(() => {
-        if (!user) return undefined;
+        if (!userId) return undefined;
         let active = true;
-        getPushSupportState().then((state) => {
-            if (active) {
-                setPushState({ loading: false, ...state });
+        let syncId = 0;
+
+        const refreshPushState = () => {
+            const currentSync = ++syncId;
+            getPushSupportState().then((state) => {
+                if (active && currentSync === syncId) {
+                    setPushState({ loading: false, ...state });
+                }
+            });
+        };
+
+        const onPushUpdated = (e) => {
+            if (typeof e?.detail?.enabled === 'boolean') {
+                syncId += 1;
+                setPushState((prev) => ({
+                    ...prev,
+                    loading: false,
+                    enabled: e.detail.enabled,
+                    permission: e.detail.permission || prev.permission,
+                }));
+                return;
             }
-        });
+            refreshPushState();
+        };
+
+        refreshPushState();
+        window.addEventListener('ejarku:push-updated', onPushUpdated);
 
         return () => {
             active = false;
+            window.removeEventListener('ejarku:push-updated', onPushUpdated);
         };
-    }, [user]);
+    }, [userId]);
 
     useEffect(() => {
-        if (!user || !pushState.enabled) return undefined;
+        if (!userId || !pushState.enabled) return undefined;
         let active = true;
         let unsubscribe = () => {};
 
@@ -100,7 +126,7 @@ export default function NotificationsPage() {
             active = false;
             if (typeof unsubscribe === 'function') unsubscribe();
         };
-    }, [user, pushState.enabled, loadNotifications]);
+    }, [userId, pushState.enabled, loadNotifications]);
 
     const handleEnablePush = async () => {
         setPushBusy(true);
@@ -109,14 +135,16 @@ export default function NotificationsPage() {
             await enableFcmPush(authApi.saveDeviceToken);
             setPushState((prev) => ({ ...prev, enabled: true, permission: 'granted' }));
             setPushFeedback({ type: 'success', text: 'تم تفعيل إشعارات الموبايل والمتصفح على هذا الجهاز بنجاح.' });
+            window.dispatchEvent(new CustomEvent('ejarku:push-updated', { detail: { enabled: true, permission: 'granted' } }));
         } catch (err) {
             const nextPermission = typeof Notification !== 'undefined' ? Notification.permission : 'default';
             if (nextPermission === 'denied') {
                 setPushState((prev) => ({ ...prev, permission: 'denied', enabled: false }));
+                window.dispatchEvent(new CustomEvent('ejarku:push-updated', { detail: { enabled: false, permission: 'denied' } }));
             }
             setPushFeedback({
                 type: 'error',
-                text: err?.response?.data?.message || err?.message || 'تعذر تفعيل الإشعارات الآن.',
+                text: getArabicPushError(err, 'تعذر تفعيل الإشعارات الآن.'),
             });
         } finally {
             setPushBusy(false);
@@ -130,6 +158,7 @@ export default function NotificationsPage() {
             await disableFcmPush(authApi.deleteDeviceToken);
             setPushState((prev) => ({ ...prev, enabled: false }));
             setPushFeedback({ type: 'success', text: 'تم إيقاف إشعارات هذا الجهاز.' });
+            window.dispatchEvent(new CustomEvent('ejarku:push-updated', { detail: { enabled: false } }));
         } catch {
             setPushFeedback({ type: 'error', text: 'تعذر إيقاف الإشعارات الآن.' });
         } finally {
@@ -183,7 +212,7 @@ export default function NotificationsPage() {
         return (
             <div className="mx-auto max-w-2xl px-4 py-16 text-center">
                 <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-xs">
-                    <Bell className="mx-auto h-10 w-10 text-[#E68A2E]" />
+                    <Bell aria-hidden="true" className="mx-auto h-10 w-10 text-[#E68A2E]" />
                     <h1 className="mt-3 text-lg font-extrabold text-[#19326A]">سجّل دخولك لمتابعة إشعاراتك</h1>
                     <p className="mt-1 text-xs font-semibold text-zinc-500">
                         تظهر هنا تنبيهات طلبات السكن، تحديثات الإعلانات، وتنبيهات التطابق الفوري.
@@ -209,7 +238,7 @@ export default function NotificationsPage() {
             >
                 <div>
                     <h1 className="flex items-center gap-2 text-2xl font-extrabold">
-                        <Bell className="h-6 w-6 text-[#FBBF24]" />
+                        <Bell aria-hidden="true" className="h-6 w-6 text-[#FBBF24]" />
                         <span>مركز الإشعارات</span>
                     </h1>
                     <p className="mt-1 text-xs text-slate-200 sm:text-sm">
@@ -222,7 +251,7 @@ export default function NotificationsPage() {
                         onClick={handleMarkAllRead}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white/15 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/25"
                     >
-                        <CheckCheck className="h-4 w-4" />
+                        <CheckCheck aria-hidden="true" className="h-4 w-4" />
                         <span>تعليم الكل كمقروء ({unreadCount})</span>
                     </button>
                 )}
@@ -232,8 +261,8 @@ export default function NotificationsPage() {
                 <div className="mt-4 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-xs">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex min-w-0 items-start gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FDF3E7] text-[#C9731C]">
-                                {pushState.enabled ? <BellRing className="h-5 w-5" /> : <BellOff className="h-5 w-5" />}
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FFF4E5] text-[#C9731C]">
+                                {pushState.enabled ? <BellRing aria-hidden="true" className="h-5 w-5" /> : <BellOff aria-hidden="true" className="h-5 w-5" />}
                             </span>
                             <div className="min-w-0">
                                 <h2 className="text-sm font-extrabold text-[#18181B]">إشعارات الموبايل والمتصفح (مجاناً)</h2>
@@ -282,8 +311,8 @@ export default function NotificationsPage() {
                     </div>
                     {pushFeedback.text && (
                         <p
-                            role="status"
-                            aria-live="polite"
+                            role={pushFeedback.type === 'error' ? 'alert' : 'status'}
+                            aria-live={pushFeedback.type === 'error' ? 'assertive' : 'polite'}
                             className={`mt-3 rounded-xl px-3 py-2 text-xs font-bold ${
                                 pushFeedback.type === 'error'
                                     ? 'bg-rose-50 text-rose-700'
@@ -347,7 +376,7 @@ export default function NotificationsPage() {
                                             onClick={() => handleMarkRead(item.id)}
                                             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-[#19326A] transition hover:bg-[#EEF2FA]"
                                         >
-                                            <Check className="h-4 w-4" />
+                                            <Check aria-hidden="true" className="h-4 w-4" />
                                         </button>
                                     )}
                                     <button
@@ -356,7 +385,7 @@ export default function NotificationsPage() {
                                         onClick={() => handleDelete(item.id, isUnread)}
                                         className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5E7EB] bg-white text-zinc-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                                     >
-                                        <Trash2 className="h-4 w-4" />
+                                        <Trash2 aria-hidden="true" className="h-4 w-4" />
                                     </button>
                                 </div>
                             </div>
