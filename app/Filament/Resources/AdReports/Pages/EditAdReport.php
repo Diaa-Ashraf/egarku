@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\AdReports\Pages;
 
+use App\Enums\AdReportStatus;
 use App\Filament\Resources\AdReports\AdReportResource;
 use App\Filament\Resources\AdReports\Tables\AdReportsTable;
 use Filament\Actions\Action;
@@ -29,6 +30,13 @@ class EditAdReport extends EditRecord
 
     protected function getSavedNotificationTitle(): ?string
     {
-        return 'تم حفظ الملاحظات وملخص القرار فقط (لتطبيق قرار أو تغيير الحالة استخدم الأزرار أعلى الصفحة)';
+        $isOpen = in_array($this->getRecord()->status, [
+            AdReportStatus::Pending,
+            AdReportStatus::UnderReview,
+        ], true);
+
+        return $isOpen
+            ? 'تم حفظ الملاحظات وملخص القرار فقط (لتطبيق قرار أو تغيير الحالة استخدم الأزرار أعلى الصفحة)'
+            : 'تم حفظ الملاحظات وملخص القرار بنجاح';
     }
 }

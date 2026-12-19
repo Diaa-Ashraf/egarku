@@ -40,6 +40,8 @@
 </IfModule>
 
 <IfModule mod_headers.c>
+    Header always unset X-Powered-By
+    Header unset X-Powered-By
     <FilesMatch "\.(js|css|woff2)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
     </FilesMatch>

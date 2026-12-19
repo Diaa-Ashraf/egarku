@@ -513,12 +513,86 @@ class GrowthAndSafetyFeaturesTest extends TestCase
 
         Livewire::test(EditAdReport::class, ['record' => $dismissedReport->getRouteKey()])
             ->assertOk()
-            ->assertSee('حفظ الملاحظات وملخص القرار فقط');
+            ->assertSee('حفظ الملاحظات وملخص القرار فقط')
+            ->assertSee('هذا البلاغ مغلق بالفعل.')
+            ->assertDontSee('استخدم أزرار القرار أعلى الصفحة');
 
         Sanctum::actingAs($fx['reporterUser']);
         $this->getJson('/api/reports/my')
             ->assertOk()
             ->assertJsonPath('data.items.0.action_label', 'لا توجد مخالفة / أُغلق')
             ->assertJsonPath('data.items.0.resolution_note', null);
+    }
+
+    public function test_retest2_market_benchmark_keeps_same_property_type_and_labels_city_fallback(): void
+    {
+        $fx = $this->seedRealEstateFixtures();
+        Setting::set('ai_enabled', '0', 'ai');
+        Sanctum::actingAs($fx['vendorUser']);
+
+        $nasrCity = Area::create(['city_id' => $fx['cairoCity']->id, 'name' => 'مدينة نصر']);
+
+        // Incompatible property types in Cairo must NEVER pollute an apartment benchmark
+        foreach ([
+            ['type' => PropertyType::Villa->value, 'price' => 54000],
+            ['type' => PropertyType::Office->value, 'price' => 38000],
+            ['type' => PropertyType::Duplex->value, 'price' => 46000],
+            ['type' => PropertyType::Apartment->value, 'price' => 18000],
+        ] as $idx => $item) {
+            Ad::create([
+                'user_id' => $fx['vendorUser']->id,
+                'vendor_profile_id' => $fx['vendorProfile']->id,
+                'marketplace_id' => $fx['marketplace']->id,
+                'category_id' => $fx['apartmentsCat']->id,
+                'area_id' => $nasrCity->id,
+                'title' => "إعلان القاهرة {$idx}",
+                'description' => 'وصف تجريبي لإعلان في القاهرة بغرض اختبار مقارنة السوق.',
+                'price' => $item['price'],
+                'price_unit' => 'monthly',
+                'property_type' => $item['type'],
+                'status' => 'active',
+            ]);
+        }
+
+        // Only 1 apartment in Cairo and 0 in Maadi -> insufficient_data with explicit city fallback wording
+        $limitedRes = $this->postJson('/api/ads/ai-draft', [
+            'prompt' => 'شقة 3 غرف في المعادي 15000 جنيه في الشهر',
+        ])->assertOk();
+
+        $limitedRes->assertJsonPath('data.market_comparison.verdict', 'insufficient_data')
+            ->assertJsonPath('data.market_comparison.sample_count', 1)
+            ->assertJsonPath('data.market_comparison.diff_pct', null);
+        $this->assertStringContainsString(
+            'لا توجد بيانات كافية في المعادي — المقارنة بمتوسط القاهرة',
+            (string) $limitedRes->json('data.market_comparison.summary')
+        );
+
+        // Add 4 more Cairo monthly apartments (total 5 apartments, avg = 16000; villa/office/duplex excluded)
+        foreach ([14000, 15000, 16000, 17000] as $idx => $price) {
+            Ad::create([
+                'user_id' => $fx['vendorUser']->id,
+                'vendor_profile_id' => $fx['vendorProfile']->id,
+                'marketplace_id' => $fx['marketplace']->id,
+                'category_id' => $fx['apartmentsCat']->id,
+                'area_id' => $nasrCity->id,
+                'title' => "شقة القاهرة {$idx}",
+                'description' => 'وصف تجريبي لشقة شهرية في القاهرة للمقارنة السعرية الدقيقة.',
+                'price' => $price,
+                'price_unit' => 'monthly',
+                'property_type' => PropertyType::Apartment->value,
+                'status' => 'active',
+            ]);
+        }
+
+        $cityFallbackRes = $this->postJson('/api/ads/ai-draft', [
+            'prompt' => 'شقة 3 غرف في المعادي 15000 جنيه في الشهر',
+        ])->assertOk();
+
+        $cityFallbackRes->assertJsonPath('data.market_comparison.verdict', 'competitive')
+            ->assertJsonPath('data.market_comparison.sample_count', 5)
+            ->assertJsonPath('data.market_comparison.avg_monthly_price', 16000);
+        $summary = (string) $cityFallbackRes->json('data.market_comparison.summary');
+        $this->assertStringContainsString('لا توجد بيانات كافية في المعادي — المقارنة بمتوسط القاهرة', $summary);
+        $this->assertStringContainsString('شقة', $summary);
     }
 }

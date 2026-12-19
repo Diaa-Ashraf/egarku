@@ -339,12 +339,15 @@ class AdDraftGeneratorService
             ];
         }
 
+        // Keep strict property_type filtering when known so apartments are never compared with villas or offices
+        $typeFilter = ($propertyType !== null && $propertyType !== '') ? $propertyType : null;
+
         $bench = CacheVersion::remember(
             'ads',
-            'ad_draft_bench_v3',
-            ['area_id' => $areaId, 'city_id' => $cityId, 'property_type' => $propertyType],
+            'ad_draft_bench_v4',
+            ['area_id' => $areaId, 'city_id' => $cityId, 'property_type' => $typeFilter],
             600,
-            function () use ($areaId, $cityId, $propertyType): array {
+            function () use ($areaId, $cityId, $typeFilter): array {
                 $fetchPrices = static function (string $scope, int $scopeId, ?string $type): array {
                     $query = DB::table('ads')
                         ->where('ads.status', 'active')
@@ -372,17 +375,10 @@ class AdDraftGeneratorService
 
                 $candidateSpecs = [];
                 if ($areaId) {
-                    if ($propertyType) {
-                        $candidateSpecs[] = ['scope' => 'area', 'id' => $areaId, 'type' => $propertyType];
-                    }
-                    $candidateSpecs[] = ['scope' => 'area', 'id' => $areaId, 'type' => null];
+                    $candidateSpecs[] = ['scope' => 'area', 'id' => $areaId, 'type' => $typeFilter];
                 }
-
                 if ($cityId) {
-                    if ($propertyType) {
-                        $candidateSpecs[] = ['scope' => 'city', 'id' => $cityId, 'type' => $propertyType];
-                    }
-                    $candidateSpecs[] = ['scope' => 'city', 'id' => $cityId, 'type' => null];
+                    $candidateSpecs[] = ['scope' => 'city', 'id' => $cityId, 'type' => $typeFilter];
                 }
 
                 // Evaluate candidate queries lazily and return immediately once >= 5 monthly units remain after outlier filtering
@@ -415,56 +411,79 @@ class AdDraftGeneratorService
 
         $avg = $bench['avg_monthly_price'];
         $sampleCount = (int) $bench['sample_count'];
+        $isCityFallback = $areaId !== null && $areaName !== '' && ($bench['scope'] ?? '') === 'city' && $cityName !== '';
         $scopeLabel = ($bench['scope'] ?? '') === 'area'
             ? ($areaName !== '' ? $areaName : ($cityName !== '' ? $cityName : 'المنطقة المختارة'))
-            : ($cityName !== '' ? $cityName : ($areaName !== '' ? $areaName : 'المدينة المختارة'));
+            : ($cityName !== '' ? $cityName : ($areaName !== '' ? $areaName : 'المحافظة المختارة'));
+        $typeLabel = $typeFilter ? PropertyType::tryFrom($typeFilter)?->label() : null;
+        $typeQualifier = $typeLabel ? " لوحدات ({$typeLabel})" : '';
+        $fallbackPrefix = $isCityFallback ? "لا توجد بيانات كافية في {$areaName} — المقارنة بمتوسط {$cityName}{$typeQualifier}" : '';
 
         if (! $avg || $sampleCount === 0) {
+            $emptyScope = $areaId !== null ? 'في هذه المنطقة أو المحافظة' : 'في هذه المحافظة';
+
             return [
                 'verdict' => 'no_data',
                 'scope_label' => $scopeLabel,
                 'sample_count' => 0,
                 'avg_monthly_price' => null,
                 'diff_pct' => null,
-                'summary' => 'لا توجد إعلانات شهرية كافية في هذه المنطقة حالياً للمقارنة.',
+                'summary' => $typeLabel
+                    ? "لا توجد إعلانات شهرية كافية لوحدات ({$typeLabel}) {$emptyScope} حالياً للمقارنة."
+                    : "لا توجد إعلانات شهرية كافية {$emptyScope} حالياً للمقارنة.",
             ];
         }
 
         $formattedAvg = number_format((float) $avg, 0);
 
         if ($sampleCount < 5) {
+            $summary = $isCityFallback
+                ? "{$fallbackPrefix}، والبيانات المتاحة محدودة ({$sampleCount} وحدة شهرية) — متوسط استرشادي {$formattedAvg} ج.م / شهر بدون نسبة مقارنة."
+                : "البيانات المتاحة حالياً محدودة ({$sampleCount} وحدة شهرية{$typeQualifier} في {$scopeLabel}) — متوسط استرشادي {$formattedAvg} ج.م / شهر بدون نسبة مقارنة.";
+
             return [
                 'verdict' => 'insufficient_data',
                 'scope_label' => $scopeLabel,
                 'sample_count' => $sampleCount,
                 'avg_monthly_price' => $avg,
                 'diff_pct' => null,
-                'summary' => "البيانات المتاحة حالياً محدودة ({$sampleCount} وحدة شهرية في {$scopeLabel}) — متوسط استرشادي {$formattedAvg} ج.م / شهر بدون نسبة مقارنة.",
+                'summary' => $summary,
             ];
         }
 
         if (! $monthlyPrice || $monthlyPrice <= 0) {
+            $summary = $isCityFallback
+                ? "{$fallbackPrefix}: {$formattedAvg} ج.م / شهر (بناءً على {$sampleCount} وحدة شهرية)."
+                : "متوسط الإيجار الشهري الحالي{$typeQualifier} في {$scopeLabel} هو {$formattedAvg} ج.م (بناءً على {$sampleCount} وحدة شهرية).";
+
             return [
                 'verdict' => 'benchmark_only',
                 'scope_label' => $scopeLabel,
                 'sample_count' => $sampleCount,
                 'avg_monthly_price' => $avg,
                 'diff_pct' => null,
-                'summary' => "متوسط الإيجار الشهري الحالي في {$scopeLabel} هو {$formattedAvg} ج.م (بناءً على {$sampleCount} وحدة شهرية).",
+                'summary' => $summary,
             ];
         }
 
         $diffPct = (int) round((($monthlyPrice - $avg) / $avg) * 100);
+
         if ($diffPct > 10) {
             $verdict = 'above_market';
-            $summary = "السعر أعلى من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$diffPct}% — يُنصح بإبراز المميزات الإضافية في العنوان.";
+            $summary = $isCityFallback
+                ? "{$fallbackPrefix} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية): السعر أعلى بنسبة {$diffPct}% — يُنصح بإبراز المميزات الإضافية في العنوان."
+                : "السعر أعلى من متوسط {$scopeLabel}{$typeQualifier} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$diffPct}% — يُنصح بإبراز المميزات الإضافية في العنوان.";
         } elseif ($diffPct < -10) {
             $verdict = 'below_market';
             $abs = abs($diffPct);
-            $summary = "سعر جذاب وأقل من متوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$abs}% — يجذب استفسارات سريعة.";
+            $summary = $isCityFallback
+                ? "{$fallbackPrefix} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية): السعر أقل بنسبة {$abs}% — يجذب استفسارات سريعة."
+                : "سعر جذاب وأقل من متوسط {$scopeLabel}{$typeQualifier} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية) بنسبة {$abs}% — يجذب استفسارات سريعة.";
         } else {
             $verdict = 'competitive';
-            $summary = "سعر متوازن ومنافس جداً لمتوسط {$scopeLabel} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية).";
+            $summary = $isCityFallback
+                ? "{$fallbackPrefix} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية): السعر متوازن ومنافس جداً."
+                : "سعر متوازن ومنافس جداً لمتوسط {$scopeLabel}{$typeQualifier} ({$formattedAvg} ج.م / شهر، {$sampleCount} وحدة شهرية).";
         }
 
         return [

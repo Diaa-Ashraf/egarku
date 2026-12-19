@@ -7,6 +7,7 @@ namespace App\Filament\Resources\AdReports\Schemas;
 use App\Enums\AdReportAction;
 use App\Enums\AdReportReason;
 use App\Enums\AdReportStatus;
+use App\Models\AdReport;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -72,7 +73,16 @@ class AdReportForm
                     ]),
 
                 Section::make('ملاحظات الإدارة')
-                    ->description('لتغيير حالة البلاغ أو تنفيذ تحذير رسمي أو إخفاء إعلان أو حظر حساب، استخدم أزرار القرار أعلى الصفحة. الحفظ أدناه يحفظ نص الملاحظات وملخص القرار فقط.')
+                    ->description(function (?AdReport $record): string {
+                        $isOpen = $record === null || in_array($record->status, [
+                            AdReportStatus::Pending,
+                            AdReportStatus::UnderReview,
+                        ], true);
+
+                        return $isOpen
+                            ? 'لتغيير حالة البلاغ أو تنفيذ تحذير رسمي أو إخفاء إعلان أو حظر حساب، استخدم أزرار القرار أعلى الصفحة. الحفظ أدناه يحفظ نص الملاحظات وملخص القرار فقط.'
+                            : 'هذا البلاغ مغلق بالفعل. الحفظ أدناه يحدّث الملاحظات الداخلية وملخص القرار فقط.';
+                    })
                     ->components([
                         Textarea::make('admin_notes')
                             ->label('ملاحظات الإدارة (داخلية)')

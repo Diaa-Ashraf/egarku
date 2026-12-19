@@ -205,4 +205,14 @@ class ApiErrorHandlingTest extends TestCase
             ]);
         $this->assertStringNotContainsString('Sensitive internal stack details', (string) $errorResponse->getContent());
     }
+
+    public function test_unknown_web_routes_return_404_while_known_spa_routes_return_200(): void
+    {
+        $this->get('/xyz-nonexistent-page-qa')->assertStatus(404);
+        $this->get('/ar/xyz-nonexistent-page-qa')->assertStatus(404);
+
+        foreach (['/', '/search', '/matching', '/ads/1', '/m/real-estate', '/ar/search', '/dashboard/ads', '/reset-password/sample-token'] as $path) {
+            $this->get($path)->assertStatus(200);
+        }
+    }
 }
