@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy, useEffect } from 'react';
+import React, { Component, Suspense, lazy, useLayoutEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
@@ -130,12 +130,111 @@ function RouteErrorBoundaryWithLocation({ children }) {
     return <RouteErrorBoundary resetKey={pathname}>{children}</RouteErrorBoundary>;
 }
 
-function ScrollToTop() {
-    const { pathname, search } = useLocation();
+const SCROLL_CANCEL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
-    useEffect(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    }, [pathname, search]);
+function instantScrollTo(left, top) {
+    try {
+        window.scrollTo({ top, left, behavior: 'instant' });
+    } catch {
+        const prev = document.documentElement.style.scrollBehavior;
+        document.documentElement.style.scrollBehavior = 'auto';
+        window.scrollTo(left, top);
+        document.documentElement.style.scrollBehavior = prev;
+    }
+}
+
+function instantScrollIntoView(el) {
+    try {
+        el.scrollIntoView({ behavior: 'instant', block: 'start' });
+    } catch {
+        const prev = document.documentElement.style.scrollBehavior;
+        document.documentElement.style.scrollBehavior = 'auto';
+        el.scrollIntoView({ block: 'start' });
+        document.documentElement.style.scrollBehavior = prev;
+    }
+}
+
+function ScrollToTop() {
+    const { pathname, search, hash, key } = useLocation();
+    const prevRouteRef = useRef({ pathname, search });
+
+    useLayoutEffect(() => {
+        if ('scrollRestoration' in window.history) {
+            window.history.scrollRestoration = 'manual';
+        }
+
+        const routeChanged = prevRouteRef.current.pathname !== pathname || prevRouteRef.current.search !== search;
+        prevRouteRef.current = { pathname, search };
+
+        if (!hash) {
+            instantScrollTo(0, 0);
+            return undefined;
+        }
+
+        let targetId = hash.slice(1);
+        try {
+            targetId = decodeURIComponent(targetId);
+        } catch {
+            // Keep raw hash fragment if decoding fails
+        }
+
+        if (!targetId) {
+            instantScrollTo(0, 0);
+            return undefined;
+        }
+
+        const staleEl = routeChanged ? document.getElementById(targetId) : null;
+        let cancelled = false;
+        let observer = null;
+        let timeoutId = null;
+
+        const onKeyDown = (event) => {
+            if (SCROLL_CANCEL_KEYS.has(event.key)) {
+                cleanup();
+            }
+        };
+
+        const cleanup = () => {
+            cancelled = true;
+            if (observer) {
+                observer.disconnect();
+                observer = null;
+            }
+            if (timeoutId !== null) {
+                window.clearTimeout(timeoutId);
+                timeoutId = null;
+            }
+            window.removeEventListener('wheel', cleanup);
+            window.removeEventListener('touchmove', cleanup);
+            window.removeEventListener('keydown', onKeyDown);
+        };
+
+        const scrollToTarget = () => {
+            if (cancelled) return false;
+            const el = document.getElementById(targetId);
+            if (!el || (staleEl && el === staleEl)) return false;
+            instantScrollIntoView(el);
+            cleanup();
+            return true;
+        };
+
+        if (scrollToTarget()) {
+            return undefined;
+        }
+
+        instantScrollTo(0, 0);
+        window.addEventListener('wheel', cleanup, { passive: true });
+        window.addEventListener('touchmove', cleanup, { passive: true });
+        window.addEventListener('keydown', onKeyDown);
+
+        observer = new MutationObserver(() => {
+            scrollToTarget();
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+        timeoutId = window.setTimeout(cleanup, 4000);
+
+        return cleanup;
+    }, [pathname, search, hash, key]);
 
     return null;
 }
@@ -144,7 +243,7 @@ function PageFallback() {
     return (
         <div
             aria-label="جاري تحميل الصفحة"
-            className="w-full space-y-6 px-4 py-10 sm:px-6 lg:px-8 2xl:px-10"
+            className="min-h-[70vh] w-full space-y-6 px-4 py-10 sm:px-6 lg:px-8 2xl:px-10"
         >
             <div className="h-28 w-full animate-pulse rounded-3xl bg-zinc-200/80" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

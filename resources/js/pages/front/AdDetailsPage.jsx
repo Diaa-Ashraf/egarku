@@ -81,10 +81,10 @@ export default function AdDetailsPage() {
     const [reportOpen, setReportOpen] = useState(false);
 
     useEffect(() => {
-        if (hash === '#report') {
+        if (hash === '#report' && !loading && ad) {
             setReportOpen(true);
         }
-    }, [hash]);
+    }, [hash, loading, ad]);
 
     useEffect(() => {
         if (!lightboxOpen) return undefined;
@@ -106,6 +106,8 @@ export default function AdDetailsPage() {
     useEffect(() => {
         let mounted = true;
         setLoading(true);
+        setAd(null);
+        setReportOpen(false);
         setActiveImg(0);
         setMediaTab('photos');
         setPhoneShown(false);
@@ -593,7 +595,7 @@ export default function AdDetailsPage() {
                     )}
                 </div>
 
-                <aside id="contact" className="min-w-0 space-y-4 lg:col-span-4">
+                <aside id="contact" className="min-w-0 scroll-mt-20 space-y-4 lg:col-span-4">
                     <div className="sticky top-20 space-y-4">
                         <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xs">
                             <div className="flex items-center gap-3">
@@ -693,9 +695,10 @@ export default function AdDetailsPage() {
 
                             <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-4 text-xs">
                                 <button
+                                    id="report"
                                     type="button"
                                     onClick={() => setReportOpen(true)}
-                                    className="inline-flex min-h-[40px] items-center gap-1 rounded-lg px-2 font-bold text-rose-600 hover:underline"
+                                    className="inline-flex min-h-[40px] scroll-mt-24 items-center gap-1 rounded-lg px-2 font-bold text-rose-600 hover:underline"
                                 >
                                     <Flag className="h-3.5 w-3.5" />
                                     بلّغ عن الإعلان

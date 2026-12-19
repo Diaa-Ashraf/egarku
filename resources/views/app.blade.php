@@ -16,6 +16,32 @@
     <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#19326A">
+    <script>
+        (function () {
+            if ('scrollRestoration' in history) {
+                history.scrollRestoration = 'manual';
+            }
+            var resetScroll = function () {
+                if (window.location.hash) {
+                    return;
+                }
+                try {
+                    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                } catch (e) {
+                    var prev = document.documentElement.style.scrollBehavior;
+                    document.documentElement.style.scrollBehavior = 'auto';
+                    window.scrollTo(0, 0);
+                    document.documentElement.style.scrollBehavior = prev;
+                }
+            };
+            resetScroll();
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    resetScroll();
+                }
+            });
+        })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">

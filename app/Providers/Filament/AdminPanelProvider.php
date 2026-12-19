@@ -38,7 +38,35 @@ class AdminPanelProvider extends PanelProvider
             )
             ->renderHook(
                 PanelsRenderHook::HEAD_END,
-                static fn (): string => '<style>[data-empty-filters-badge="true"] .fi-icon-btn-badge-ctn{display:none!important;}</style>'
+                static fn (): string => <<<'HTML'
+<style>[data-empty-filters-badge="true"] .fi-icon-btn-badge-ctn{display:none!important;}</style>
+<script>
+    (function () {
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+        var resetScroll = function () {
+            if (window.location.hash) {
+                return;
+            }
+            try {
+                window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+            } catch (e) {
+                var prev = document.documentElement.style.scrollBehavior;
+                document.documentElement.style.scrollBehavior = 'auto';
+                window.scrollTo(0, 0);
+                document.documentElement.style.scrollBehavior = prev;
+            }
+        };
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) {
+                resetScroll();
+            }
+        });
+        document.addEventListener('livewire:navigated', resetScroll);
+    })();
+</script>
+HTML
             )
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
