@@ -14,6 +14,7 @@ use App\Services\AdDraftGeneratorService;
 use App\Traits\ApiResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class AdController extends Controller
 {
@@ -33,12 +34,13 @@ class AdController extends Controller
     }
 
     // GET /api/ads/{id}
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         try {
-            $data = $this->adService->show($id, auth('sanctum')->id());
+            $rawSource = $request->query('src', $request->query('utm_source'));
+            $data = $this->adService->show($id, auth('sanctum')->id(), is_string($rawSource) ? $rawSource : null);
 
-            return $this->success($data);
+            return $this->success($data)->header('Cache-Control', 'no-store, private');
         } catch (ModelNotFoundException) {
             return $this->notFound('الإعلان غير موجود');
         }
@@ -110,6 +112,7 @@ class AdController extends Controller
     public function contact(ContactAdRequest $request, int $id): JsonResponse
     {
         try {
+            $rawSource = $request->validated('source') ?? $request->query('src');
             $data = $this->adService->contact(
                 $id,
                 $request->type,
@@ -117,10 +120,10 @@ class AdController extends Controller
                 (string) $request->ip(),
                 $request->message,
                 $request->boolean('wants_whatsapp_reply'),
-                $request->input('source', $request->query('src'))
+                is_string($rawSource) ? $rawSource : null
             );
 
-            return $this->success($data);
+            return $this->success($data)->header('Cache-Control', 'no-store, private');
         } catch (ModelNotFoundException) {
             return $this->notFound('الإعلان غير موجود');
         }

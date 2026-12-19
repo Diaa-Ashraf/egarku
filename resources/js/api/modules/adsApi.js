@@ -1,7 +1,7 @@
 import { apiClient, invalidateCache } from '../client';
 
 export const adsApi = {
-    show: (id) => apiClient.get(`/ads/${id}`).then((r) => r.data),
+    show: (id, params = {}) => apiClient.get(`/ads/${id}`, { params }).then((r) => r.data),
     generateAiDraft: (payload) => apiClient.post('/ads/ai-draft', payload).then((r) => r.data),
     downloadImportTemplate: () =>
         apiClient.get('/ads/import/template', { responseType: 'blob' }).then((r) => r.data),

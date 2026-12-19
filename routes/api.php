@@ -134,7 +134,7 @@ Route::middleware('feature:vacant_marketing')->group(function () {
     });
 });
 
-Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show'])->middleware('public.cache:60,300');
+Route::get('/u/{shareSlug}', [SinglePlayerController::class, 'show']);
 Route::get('/old-rent/estimate', [OldRentController::class, 'estimate'])->middleware('public.cache:60,180');
 Route::get('/inspections/share/{token}', [HandoverReportController::class, 'showByToken']);
 Route::post('/inspections/share/{token}/confirm', [HandoverReportController::class, 'confirmByToken'])->middleware('throttle:10,1');

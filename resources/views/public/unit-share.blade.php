@@ -524,12 +524,12 @@
 
                 @if($availability['is_available'])
                     @if($waHref)
-                        <a href="{{ $waHref }}" target="_blank" rel="noopener" class="btn btn-primary">
+                        <a href="{{ $waHref }}" target="_blank" rel="noopener" class="btn btn-primary" onclick="trackShareContact('whatsapp')">
                             تواصل عبر واتساب
                         </a>
                     @endif
                     @if($owner_contact['phone'])
-                        <a href="tel:{{ $owner_contact['phone'] }}" class="btn btn-outline">
+                        <a href="tel:{{ $owner_contact['phone'] }}" class="btn btn-outline" onclick="trackShareContact('phone')">
                             اتصال هاتفي: <span dir="ltr" style="font-variant-numeric: tabular-nums; margin-inline-start: 0.35rem;">{{ $owner_contact['phone'] }}</span>
                         </a>
                     @endif
@@ -542,7 +542,8 @@
                 <button type="button" id="copy-share-link-btn" class="btn btn-outline" onclick="copyShareUrl()">
                     نسخ رابط الوحدة
                 </button>
-                <a href="{{ url('/ads/' . $ad->id) }}" class="btn btn-outline">
+                @php($shareSource = $source ?? 'direct')
+                <a href="{{ url('/ads/' . $ad->id) . ($shareSource !== 'direct' ? '?src=' . urlencode($shareSource) : '') }}" class="btn btn-outline">
                     عرض الإعلان الكامل على إيجاركو
                 </a>
             </aside>
@@ -572,6 +573,29 @@
     </main>
 
     <script>
+        function trackShareContact(type) {
+            try {
+                var endpoint = @json(url('/api/ads/' . $ad->id . '/contact'));
+                var payload = JSON.stringify({
+                    type: type,
+                    source: @json($source ?? 'direct'),
+                });
+                if (typeof fetch === 'function') {
+                    fetch(endpoint, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                        },
+                        body: payload,
+                        keepalive: true,
+                    }).catch(function () {});
+                }
+            } catch (e) {
+                // Ignore tracking failures so contact navigation is never blocked
+            }
+        }
+
         function switchGalleryImage(btn) {
             var mainImg = document.getElementById('main-gallery-img');
             if (!mainImg || !btn) return;

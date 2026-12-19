@@ -7,7 +7,7 @@ namespace App\Http\Controllers;
 use App\Services\SinglePlayerService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
+use Illuminate\Http\Response;
 
 class PublicUnitController extends Controller
 {
@@ -15,13 +15,15 @@ class PublicUnitController extends Controller
         private SinglePlayerService $singlePlayerService
     ) {}
 
-    public function show(string $shareSlug, Request $request): View
+    public function show(string $shareSlug, Request $request): Response
     {
         try {
-            $source = $request->query('src', $request->query('utm_source'));
-            $data = $this->singlePlayerService->resolvePublicUnit($shareSlug, is_string($source) ? $source : null);
+            $rawSource = $request->query('src', $request->query('utm_source'));
+            $data = $this->singlePlayerService->resolvePublicUnit($shareSlug, is_string($rawSource) ? $rawSource : null);
 
-            return view('public.unit-share', $data);
+            return response()
+                ->view('public.unit-share', $data)
+                ->header('Cache-Control', 'no-store, private');
         } catch (ModelNotFoundException) {
             abort(404, 'الوحدة غير موجودة');
         }

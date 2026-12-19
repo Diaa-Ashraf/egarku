@@ -26,7 +26,7 @@ class SinglePlayerController extends Controller
             $source = $request->query('src', $request->query('utm_source'));
             $data = $this->singlePlayerService->resolvePublicUnit($shareSlug, is_string($source) ? $source : null);
 
-            return $this->success($data);
+            return $this->success($data)->header('Cache-Control', 'no-store, private');
         } catch (ModelNotFoundException) {
             return $this->notFound('الوحدة المطلوبة غير موجودة');
         }

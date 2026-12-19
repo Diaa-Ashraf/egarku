@@ -52,6 +52,8 @@ class SinglePlayerService
             ['ad_id', 'stat_date', 'source'],
             [$metric => DB::raw("ad_daily_stats.{$metric} + 1"), 'updated_at']
         );
+
+        CacheVersion::bump("ad_stats_{$adId}");
     }
 
     /**
@@ -183,16 +185,21 @@ class SinglePlayerService
         /** @var Ad $ad */
         $ad = clone $payload['ad'];
         DB::table('ads')->where('id', $ad->id)->increment('views_count');
-        $ad->views_count = (int) $ad->views_count + 1;
-        $this->recordDailyEvent($ad->id, $rawSource, 'views_count');
+        $ad->views_count = (int) (DB::table('ads')->where('id', $ad->id)->value('views_count') ?? ((int) $ad->views_count + 1));
+        if ($ad->user_id) {
+            CacheVersion::bump("dashboard_u{$ad->user_id}");
+        }
+        $normalizedSource = $this->normalizeSource($rawSource);
+        $this->recordDailyEvent($ad->id, $normalizedSource, 'views_count');
         app(UsageEventService::class)->record(UsageEventType::ShareLinkOpen, [
             'ad_id' => $ad->id,
             'vendor_profile_id' => $ad->vendor_profile_id,
             'marketplace_id' => $ad->marketplace_id ?? null,
             'area_id' => $ad->area_id,
-            'meta' => $rawSource ? ['source' => $this->normalizeSource($rawSource)] : [],
+            'meta' => $rawSource ? ['source' => $normalizedSource] : [],
         ]);
         $payload['ad'] = $ad;
+        $payload['source'] = $normalizedSource;
 
         return $payload;
     }
@@ -220,12 +227,12 @@ class SinglePlayerService
      */
     public function getShareKit(int $adId, int $userId, int $days = 30): array
     {
-        return CacheVersion::remember(
+        $meta = CacheVersion::remember(
             'ads',
-            'share_kit',
-            ['ad_id' => $adId, 'user_id' => $userId, 'days' => $days],
+            'share_kit_meta',
+            ['ad_id' => $adId, 'user_id' => $userId],
             120,
-            function () use ($adId, $userId, $days): array {
+            function () use ($adId, $userId): array {
                 $ad = Ad::query()
                     ->select([
                         'id',
@@ -282,10 +289,43 @@ class SinglePlayerService
                     .($ad->area_sqm ? "المساحة: {$ad->area_sqm} م2\n" : "\n")
                     ."لمشاهدة الصور الكاملة وحالة التوفر اللحظية وحجز المعاينة:\n{$facebookUrl}";
 
+                $statusEnum = $ad->availability_status instanceof AvailabilityStatus
+                    ? $ad->availability_status
+                    : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
+
+                return [
+                    'ad' => [
+                        'id' => $ad->id,
+                        'title' => $ad->title,
+                        'share_slug' => $ad->share_slug,
+                        'availability_status' => $statusEnum->value,
+                        'availability_label' => $statusEnum->label(),
+                        'availability_updated_at' => $ad->availability_updated_at?->toIso8601String(),
+                    ],
+                    'links' => [
+                        'direct_url' => $baseUrl,
+                        'whatsapp_url' => $whatsappUrl,
+                        'facebook_url' => $facebookUrl,
+                    ],
+                    'copy' => [
+                        'whatsapp_copy' => $whatsappCopy,
+                        'facebook_copy' => $facebookCopy,
+                    ],
+                ];
+            }
+        );
+
+        // Cache analytics under per-ad version so every new visit or click invalidates immediately
+        $analytics = CacheVersion::remember(
+            "ad_stats_{$adId}",
+            'share_kit_analytics',
+            ['ad_id' => $adId, 'days' => $days],
+            120,
+            static function () use ($adId, $days): array {
                 $sinceDate = now()->subDays(max(1, min(365, $days)))->toDateString();
 
                 $rows = DB::table('ad_daily_stats')
-                    ->where('ad_id', $ad->id)
+                    ->where('ad_id', $adId)
                     ->where('stat_date', '>=', $sinceDate)
                     ->select([
                         'stat_date',
@@ -343,36 +383,18 @@ class SinglePlayerService
                     $dailyTrendMap[$row->stat_date]['inquiries_count'] += (int) $row->inquiries_count;
                 }
 
-                $statusEnum = $ad->availability_status instanceof AvailabilityStatus
-                    ? $ad->availability_status
-                    : (AvailabilityStatus::tryFrom((string) $ad->availability_status) ?? AvailabilityStatus::Available);
-
                 return [
-                    'ad' => [
-                        'id' => $ad->id,
-                        'title' => $ad->title,
-                        'share_slug' => $ad->share_slug,
-                        'availability_status' => $statusEnum->value,
-                        'availability_label' => $statusEnum->label(),
-                        'availability_updated_at' => $ad->availability_updated_at?->toIso8601String(),
-                    ],
-                    'links' => [
-                        'direct_url' => $baseUrl,
-                        'whatsapp_url' => $whatsappUrl,
-                        'facebook_url' => $facebookUrl,
-                    ],
-                    'copy' => [
-                        'whatsapp_copy' => $whatsappCopy,
-                        'facebook_copy' => $facebookCopy,
-                    ],
-                    'analytics' => [
-                        'period_days' => $days,
-                        'totals' => $totals,
-                        'by_source' => array_values($bySource),
-                        'daily_trend' => array_values($dailyTrendMap),
-                    ],
+                    'period_days' => $days,
+                    'totals' => $totals,
+                    'by_source' => array_values($bySource),
+                    'daily_trend' => array_values($dailyTrendMap),
                 ];
             }
         );
+
+        return [
+            ...$meta,
+            'analytics' => $analytics,
+        ];
     }
 }

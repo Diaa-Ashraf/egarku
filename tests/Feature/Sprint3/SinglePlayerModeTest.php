@@ -201,4 +201,100 @@ class SinglePlayerModeTest extends TestCase
         $this->assertStringContainsString($ad->title, $kit->json('data.copy.whatsapp_copy'));
         $this->assertSame('whatsapp', $kit->json('data.analytics.by_source.0.source'));
     }
+
+    public function test_share_kit_channel_attribution_and_dashboard_views_stay_live_after_cache_warmup(): void
+    {
+        $ctx = $this->seedOwnerAds();
+        $ad = $ctx['primaryAd'];
+        $slug = $ad->share_slug;
+
+        // Warm both dashboard stats cache and share-kit cache at 0 views
+        Sanctum::actingAs($ctx['owner']);
+        $this->getJson('/api/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('data.ads.total_views', 0);
+
+        $this->getJson("/api/dashboard/ads/{$ad->id}/share-kit")
+            ->assertOk()
+            ->assertJsonPath('data.analytics.totals.views_count', 0)
+            ->assertJsonCount(0, 'data.analytics.by_source');
+
+        // Clear Sanctum guard so the following visits/clicks execute as a real unauthenticated guest
+        app('auth')->forgetGuards();
+
+        // Guest opens ?src=wa and ?src=fb share links (must not be publicly cached)
+        $apiWa = $this->getJson("/api/u/{$slug}?src=wa");
+        $apiWa->assertOk();
+        $this->assertStringContainsString('no-store', (string) $apiWa->headers->get('Cache-Control'));
+
+        $webFb = $this->get("/u/{$slug}?src=fb");
+        $webFb->assertOk()
+            ->assertSee('?src=facebook', false)
+            ->assertSee("trackShareContact('whatsapp')", false);
+        $this->assertStringContainsString('no-store', (string) $webFb->headers->get('Cache-Control'));
+
+        // Guest WhatsApp click with source=wa and direct ad view with ?src=wa
+        $this->postJson("/api/ads/{$ad->id}/contact", [
+            'type' => 'whatsapp',
+            'source' => 'wa',
+        ])->assertOk();
+
+        // Guest phone reveal with >30-char UTM source and array query param must succeed without 422/500
+        $this->postJson("/api/ads/{$ad->id}/contact", [
+            'type' => 'phone',
+            'source' => 'facebook_paid_carousel_2026_alexandria_campaign',
+        ])->assertOk();
+
+        $this->postJson("/api/ads/{$ad->id}/contact?src[]=wa", [
+            'type' => 'whatsapp',
+        ])->assertOk();
+
+        // Verify guest contact persistence and normalized usage_events source
+        $this->assertDatabaseHas('contact_logs', [
+            'ad_id' => $ad->id,
+            'user_id' => null,
+            'contact_type' => 'whatsapp',
+        ]);
+        $this->assertDatabaseHas('usage_events', [
+            'ad_id' => $ad->id,
+            'event_type' => 'whatsapp_click',
+        ]);
+        $waEventMeta = \App\Models\UsageEvent::query()
+            ->where('ad_id', $ad->id)
+            ->where('event_type', 'whatsapp_click')
+            ->first()?->meta;
+        $this->assertSame('whatsapp', $waEventMeta['source'] ?? null);
+
+        $adDetail = $this->getJson("/api/ads/{$ad->id}?src=wa")->assertOk();
+        $this->assertSame(3, (int) $adDetail->json('data.ad.views_count'));
+
+        // Share kit must immediately reflect both whatsapp (2 views, 1 wa click) and facebook (1 view)
+        Sanctum::actingAs($ctx['owner']);
+        $kit = $this->getJson("/api/dashboard/ads/{$ad->id}/share-kit")->assertOk();
+        $bySource = collect($kit->json('data.analytics.by_source'))->keyBy('source');
+
+        $this->assertSame(2, (int) ($bySource->get('whatsapp')['views_count'] ?? 0));
+        $this->assertSame(1, (int) ($bySource->get('whatsapp')['whatsapp_clicks'] ?? 0));
+        $this->assertSame(1, (int) ($bySource->get('facebook')['views_count'] ?? 0));
+
+        // Dashboard Overview total_views and most_viewed_ad must match live ad views_count (3)
+        $stats = $this->getJson('/api/dashboard/stats')->assertOk();
+        $this->assertSame(3, (int) $stats->json('data.ads.total_views'));
+        $this->assertSame(3, (int) $stats->json('data.most_viewed_ad.views_count'));
+        $this->assertSame(3, (int) $stats->json('data.ads.total_contacts'));
+
+        // Global CacheVersion::bump('dashboard') must invalidate per-owner stats/analytics even on tag-supporting drivers
+        $this->getJson('/api/dashboard/analytics')->assertOk();
+        \Illuminate\Support\Facades\DB::table('ads')->where('id', $ad->id)->update(['views_count' => 9]);
+        \App\Support\CacheVersion::bump('dashboard');
+        $this->getJson('/api/dashboard/stats')
+            ->assertOk()
+            ->assertJsonPath('data.ads.total_views', 9);
+        $this->assertSame(9, (int) collect($this->getJson('/api/dashboard/analytics')->assertOk()->json('data.ads_performance'))
+            ->firstWhere('id', $ad->id)['views_count']);
+
+        $myAds = $this->getJson('/api/dashboard/ads')->assertOk();
+        $primaryFromList = collect($myAds->json('data'))->firstWhere('id', $ad->id);
+        $this->assertSame(9, (int) ($primaryFromList['views_count'] ?? -1));
+    }
 }

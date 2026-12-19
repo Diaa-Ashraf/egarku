@@ -9,7 +9,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 interface AdServiceInterface
 {
-    public function show(int $id, ?int $userId): array;
+    public function show(int $id, ?int $userId, ?string $source = null): array;
 
     /**
      * @param  array<string, mixed>  $filters

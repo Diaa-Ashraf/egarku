@@ -37,7 +37,7 @@ class AdService implements AdServiceInterface
     ) {}
 
     // تفاصيل الإعلان + الإعلانات المشابهة
-    public function show(int $id, ?int $userId): array
+    public function show(int $id, ?int $userId, ?string $source = null): array
     {
         $payload = CacheVersion::remember(
             'ads',
@@ -59,13 +59,23 @@ class AdService implements AdServiceInterface
         );
 
         $this->adRepository->incrementViews($id);
+        $ownerId = (int) ($payload['ad']['user_id'] ?? 0);
+        if ($ownerId > 0) {
+            CacheVersion::bump("dashboard_u{$ownerId}");
+        }
+        $singlePlayer = app(SinglePlayerService::class);
+        $singlePlayer->recordDailyEvent($id, $source, 'views_count');
+
+        $adPayload = $payload['ad'];
+        $adPayload['views_count'] = (int) (DB::table('ads')->where('id', $id)->value('views_count') ?? ((int) ($adPayload['views_count'] ?? 0) + 1));
 
         app(UsageEventService::class)->record(UsageEventType::AdView, [
             'user_id' => $userId,
             'ad_id' => $id,
-            'vendor_profile_id' => $payload['ad']['vendor_profile_id'] ?? ($payload['ad']['vendor']['id'] ?? null),
-            'marketplace_id' => $payload['ad']['marketplace_id'] ?? ($payload['ad']['marketplace']['id'] ?? null),
-            'area_id' => $payload['ad']['area_id'] ?? ($payload['ad']['area']['id'] ?? null),
+            'vendor_profile_id' => $adPayload['vendor_profile_id'] ?? ($adPayload['vendor']['id'] ?? null),
+            'marketplace_id' => $adPayload['marketplace_id'] ?? ($adPayload['marketplace']['id'] ?? null),
+            'area_id' => $adPayload['area_id'] ?? ($adPayload['area']['id'] ?? null),
+            'meta' => $source ? ['source' => $singlePlayer->normalizeSource($source)] : [],
         ]);
 
         $isSaved = false;
@@ -77,7 +87,7 @@ class AdService implements AdServiceInterface
         }
 
         return [
-            'ad' => $payload['ad'],
+            'ad' => $adPayload,
             'similar' => $payload['similar'],
             'is_saved' => $isSaved,
         ];
@@ -519,13 +529,17 @@ class AdService implements AdServiceInterface
         ]);
 
         $this->adRepository->incrementContacts($adId);
+        if ($ad->user_id) {
+            CacheVersion::bump("dashboard_u{$ad->user_id}");
+        }
 
         $metric = match ($type) {
             'whatsapp' => 'whatsapp_clicks',
             'phone' => 'phone_clicks',
             default => 'inquiries_count',
         };
-        app(SinglePlayerService::class)->recordDailyEvent($adId, $source, $metric);
+        $singlePlayer = app(SinglePlayerService::class);
+        $singlePlayer->recordDailyEvent($adId, $source, $metric);
 
         $usageEvent = match ($type) {
             'whatsapp' => UsageEventType::WhatsappClick,
@@ -539,7 +553,7 @@ class AdService implements AdServiceInterface
             'marketplace_id' => $ad->marketplace_id,
             'area_id' => $ad->area_id,
             'ip' => $ip,
-            'meta' => $source ? ['source' => $source] : [],
+            'meta' => $source ? ['source' => $singlePlayer->normalizeSource($source)] : [],
         ]);
 
         // notification لصاحب الإعلان لو مش هو اللي بيتواصل

@@ -34,16 +34,18 @@ class CacheVersion
         foreach (array_unique(array_filter($modules)) as $module) {
             unset(self::$localVersions[$module]);
 
+            $key = self::versionKey($module);
+            Cache::add($key, 1);
+            $next = Cache::increment($key);
+            if ($next === false) {
+                $next = self::getVersion($module) + 1;
+                Cache::forever($key, $next);
+            }
+            self::$localVersions[$module] = (int) $next;
+
             if (self::supportsTags()) {
                 Cache::tags([$module])->flush();
-
-                continue;
             }
-
-            $key = self::versionKey($module);
-            $next = self::getVersion($module) + 1;
-            Cache::forever($key, $next);
-            self::$localVersions[$module] = $next;
         }
     }
 

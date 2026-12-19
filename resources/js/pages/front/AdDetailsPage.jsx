@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
     Armchair,
@@ -48,9 +48,20 @@ const UNIT_LABELS = {
     yearly: 'سنة',
 };
 
+function normalizeTrafficSource(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (val === 'wa' || val === 'whatsapp') return 'whatsapp';
+    if (val === 'fb' || val === 'facebook') return 'facebook';
+    if (val === 'search' || val === 'ejarku_search') return 'ejarku_search';
+    if (val === 'match' || val === 'matching') return 'matching';
+    return '';
+}
+
 export default function AdDetailsPage() {
     const { id } = useParams();
     const { hash } = useLocation();
+    const [searchParams] = useSearchParams();
+    const src = normalizeTrafficSource(searchParams.get('src') || searchParams.get('utm_source'));
     const { user, isAdSaved, setAdSavedState } = useAuth();
     const reduceMotion = useReducedMotion();
     const [ad, setAd] = useState(null);
@@ -103,7 +114,7 @@ export default function AdDetailsPage() {
         setContactData({ phone: '', whatsapp: '' });
 
         adsApi
-            .show(id)
+            .show(id, src ? { src } : {})
             .then((res) => {
                 if (!mounted) return;
                 const payload = res?.data || {};
@@ -126,7 +137,7 @@ export default function AdDetailsPage() {
         return () => {
             mounted = false;
         };
-    }, [id]);
+    }, [id, src]);
 
     const handleSave = async () => {
         if (!user) {
@@ -157,6 +168,7 @@ export default function AdDetailsPage() {
                 type: type === 'call' ? 'phone' : 'inquiry',
                 message: type === 'message' ? contactMsg.trim() : undefined,
                 wants_whatsapp_reply: wantWhatsapp,
+                source: src || undefined,
             });
             const info = res?.data || {};
             setContactData({
@@ -245,9 +257,7 @@ export default function AdDetailsPage() {
         : null;
 
     const handleWhatsappClick = () => {
-        if (user) {
-            adsApi.contact(id, { type: 'whatsapp' }).catch(() => {});
-        }
+        adsApi.contact(id, { type: 'whatsapp', source: src || undefined }).catch(() => {});
     };
 
     return (

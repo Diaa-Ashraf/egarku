@@ -19,6 +19,7 @@ import {
     Phone,
     ShieldCheck,
 } from 'lucide-react';
+import { getAuthToken } from '../../api/client';
 import { publicApi } from '../../api/modules/publicApi';
 import { adsApi } from '../../api/modules/adsApi';
 import { useAuth } from '../../contexts/AuthContext';
@@ -37,10 +38,19 @@ const AVAILABILITY_LABELS = {
     rented: { label: 'تم التأجير', cls: 'bg-rose-50 text-rose-700' },
 };
 
+function normalizeTrafficSource(raw) {
+    const val = String(raw || '').trim().toLowerCase();
+    if (val === 'wa' || val === 'whatsapp') return 'whatsapp';
+    if (val === 'fb' || val === 'facebook') return 'facebook';
+    if (val === 'search' || val === 'ejarku_search') return 'ejarku_search';
+    if (val === 'match' || val === 'matching') return 'matching';
+    return '';
+}
+
 export default function PublicUnitSharePage() {
     const { shareSlug } = useParams();
     const [searchParams] = useSearchParams();
-    const src = searchParams.get('src') || searchParams.get('utm_source') || '';
+    const src = normalizeTrafficSource(searchParams.get('src') || searchParams.get('utm_source'));
     const { user } = useAuth();
     const reduceMotion = useReducedMotion();
     const [payload, setPayload] = useState(null);
@@ -148,9 +158,23 @@ export default function PublicUnitSharePage() {
         : null;
 
     const trackShareContact = (type) => {
-        if (user && unit?.id) {
-            adsApi.contact(unit.id, { type }).catch(() => {});
+        if (!unit?.id) return;
+        const payload = { type, source: src || undefined };
+        if (typeof fetch === 'function') {
+            const token = getAuthToken();
+            fetch(`/api/ads/${unit.id}/contact`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify(payload),
+                keepalive: true,
+            }).catch(() => {});
+            return;
         }
+        adsApi.contact(unit.id, payload).catch(() => {});
     };
 
     const safeVirtualTourUrl =
@@ -405,7 +429,7 @@ export default function PublicUnitSharePage() {
                             </button>
                             {unit.id && (
                                 <Link
-                                    to={`/ads/${unit.id}`}
+                                    to={src ? `/ads/${unit.id}?src=${encodeURIComponent(src)}` : `/ads/${unit.id}`}
                                     className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#19326A] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#122550]"
                                 >
                                     <span>عرض التفاصيل الكاملة</span>
