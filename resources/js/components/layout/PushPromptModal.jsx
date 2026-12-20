@@ -143,6 +143,7 @@ export default function PushPromptModal() {
     };
 
     const isIosInstall = pushState.reason === 'ios_requires_install';
+    const canRequestPermissionDirectly = !isIosInstall || (typeof window !== 'undefined' && 'Notification' in window);
 
     return (
         <AnimatePresence>
@@ -229,16 +230,7 @@ export default function PushPromptModal() {
                         )}
 
                         <div className="mt-5 flex flex-col gap-2 sm:flex-row-reverse">
-                            {isIosInstall ? (
-                                <button
-                                    ref={primaryBtnRef}
-                                    type="button"
-                                    onClick={handleClose}
-                                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#19326A] px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#122550]"
-                                >
-                                    فهمت
-                                </button>
-                            ) : (
+                            {canRequestPermissionDirectly ? (
                                 <>
                                     <button
                                         ref={primaryBtnRef}
@@ -259,6 +251,15 @@ export default function PushPromptModal() {
                                         لاحقاً
                                     </button>
                                 </>
+                            ) : (
+                                <button
+                                    ref={primaryBtnRef}
+                                    type="button"
+                                    onClick={handleClose}
+                                    className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#19326A] px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#122550]"
+                                >
+                                    فهمت
+                                </button>
                             )}
                         </div>
                     </motion.div>
