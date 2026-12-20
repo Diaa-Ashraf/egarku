@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Bell, BellRing, CheckCheck, Trash2 } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
-import { enableFcmPush, getArabicPushError, getPushSupportState } from '../../utils/fcmPush';
+import { enableFcmPush, getArabicPushError, getQuickPushSupportState } from '../../utils/fcmPush';
 import { resolveNotificationRoute } from '../../utils/notifications';
 
 export default function NotificationsBell() {
@@ -69,21 +69,15 @@ export default function NotificationsBell() {
         fetchNotifications();
         setPushError('');
 
-        let active = true;
-        let syncId = 0;
         const refreshPushBanner = () => {
-            const currentSync = ++syncId;
-            getPushSupportState().then((state) => {
-                if (!active || currentSync !== syncId) return;
-                setCanQuickEnablePush(Boolean(state.supported && !state.enabled && state.permission !== 'denied'));
-            });
+            const state = getQuickPushSupportState();
+            setCanQuickEnablePush(Boolean(state.supported && !state.enabled && state.permission !== 'denied'));
         };
 
         refreshPushBanner();
 
         const onPushUpdated = (e) => {
             if (typeof e?.detail?.enabled === 'boolean') {
-                syncId += 1;
                 if (e.detail.enabled || e.detail.permission === 'denied') {
                     setCanQuickEnablePush(false);
                 } else {
@@ -112,7 +106,6 @@ export default function NotificationsBell() {
         document.addEventListener('pointerdown', onOutsideClick);
         window.addEventListener('keydown', onKeyDown);
         return () => {
-            active = false;
             window.removeEventListener('ejarku:push-updated', onPushUpdated);
             document.removeEventListener('pointerdown', onOutsideClick);
             window.removeEventListener('keydown', onKeyDown);

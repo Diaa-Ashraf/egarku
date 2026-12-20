@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BellRing, CheckCircle2, Share, Smartphone, X } from 'lucide-react';
 import { authApi } from '../../api/modules/authApi';
 import { useAuth } from '../../contexts/AuthContext';
-import { enableFcmPush, getArabicPushError, getPushSupportState } from '../../utils/fcmPush';
+import { enableFcmPush, getArabicPushError, getQuickPushSupportState } from '../../utils/fcmPush';
 
 const SNOOZE_KEY = 'ejarku_push_prompt_snooze_until';
 const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -52,26 +52,22 @@ export default function PushPromptModal() {
             return undefined;
         }
 
-        let active = true;
         const timerId = window.setTimeout(() => {
-            getPushSupportState().then((state) => {
-                if (!active) return;
-                if (state.reason === 'not_configured' || state.reason === 'unsupported_browser') {
-                    return;
-                }
-                if (state.enabled || state.permission === 'denied') {
-                    return;
-                }
-                if (state.supported || state.reason === 'ios_requires_install') {
-                    setPushState(state);
-                    setErrorText('');
-                    setOpen(true);
-                }
-            });
-        }, 1000);
+            const state = getQuickPushSupportState();
+            if (state.reason === 'not_configured' || state.reason === 'unsupported_browser') {
+                return;
+            }
+            if (state.enabled || state.permission === 'denied') {
+                return;
+            }
+            if (state.supported || state.reason === 'ios_requires_install') {
+                setPushState(state);
+                setErrorText('');
+                setOpen(true);
+            }
+        }, 350);
 
         return () => {
-            active = false;
             window.clearTimeout(timerId);
         };
     }, [userId, isNotificationsPage]);

@@ -19,9 +19,9 @@ import {
 import { useAppConfig } from '../contexts/AppContext';
 import { useAuth } from '../contexts/AuthContext';
 import NotificationsBell from '../components/layout/NotificationsBell';
+import PushPromptModal from '../components/layout/PushPromptModal';
 
 const AiChatWidget = lazy(() => import('../components/ai/AiChatWidget'));
-const PushPromptModal = lazy(() => import('../components/layout/PushPromptModal').catch(() => ({ default: () => null })));
 
 export default function MainLayout() {
     const { marketplaces, siteSettings, isFeatureLive } = useAppConfig();
@@ -484,11 +484,7 @@ export default function MainLayout() {
                     <AiChatWidget />
                 </Suspense>
             )}
-            {user && (
-                <Suspense fallback={null}>
-                    <PushPromptModal />
-                </Suspense>
-            )}
+            {user && <PushPromptModal />}
         </div>
     );
 }

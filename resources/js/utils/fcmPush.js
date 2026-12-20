@@ -74,7 +74,7 @@ function saveLocalFcmToken(token) {
     }
 }
 
-export async function getPushSupportState() {
+export function getQuickPushSupportState() {
     if (typeof window === 'undefined') {
         return { supported: false, reason: 'ssr' };
     }
@@ -92,6 +92,19 @@ export async function getPushSupportState() {
         return { supported: false, reason: 'unsupported_browser' };
     }
 
+    return {
+        supported: true,
+        permission: Notification.permission,
+        enabled: Notification.permission === 'granted' && Boolean(getSavedFcmToken()),
+    };
+}
+
+export async function getPushSupportState() {
+    const quick = getQuickPushSupportState();
+    if (!quick.supported) {
+        return quick;
+    }
+
     try {
         const { isSupported } = await loadFirebaseMessaging();
         const supported = await isSupported();
@@ -102,11 +115,7 @@ export async function getPushSupportState() {
         return { supported: false, reason: 'unsupported_browser' };
     }
 
-    return {
-        supported: true,
-        permission: Notification.permission,
-        enabled: Notification.permission === 'granted' && Boolean(getSavedFcmToken()),
-    };
+    return quick;
 }
 
 async function getOrInitApp(config) {
@@ -142,21 +151,35 @@ export async function enableFcmPush(saveTokenFn) {
         throw new Error('إعدادات إشعارات Firebase غير متاحة حالياً.');
     }
 
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+        throw new Error('متصفحك الحالي أو وضع التصفح الخفي لا يدعم إشعارات الخلفية. جرّب Chrome أو فعّل الإشعارات من إعدادات المتصفح.');
+    }
+
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
         throw new Error('لم يتم السماح بالإشعارات من المتصفح. يمكنك تفعيلها من إعدادات الموقع.');
     }
 
+    const { isSupported, getMessaging, getToken } = await loadFirebaseMessaging();
+    const supported = await isSupported().catch(() => false);
+    if (!supported) {
+        throw new Error('متصفحك الحالي أو وضع التصفح الخفي يمنع إشعارات الخلفية. جرّب Chrome أو أوقف التصفح الخفي.');
+    }
+
     await navigator.serviceWorker.register('/firebase-messaging-sw.js');
     const registration = await navigator.serviceWorker.ready;
-    const { getMessaging, getToken } = await loadFirebaseMessaging();
     const app = await getOrInitApp(config);
     const messaging = getMessaging(app);
 
-    const token = await getToken(messaging, {
-        vapidKey: config.vapidKey,
-        serviceWorkerRegistration: registration,
-    });
+    let token = '';
+    try {
+        token = await getToken(messaging, {
+            vapidKey: config.vapidKey,
+            serviceWorkerRegistration: registration,
+        });
+    } catch {
+        throw new Error('تعذر ربط خدمة الإشعارات. إذا كنت تستخدم Brave أو التصفح الخفي، فعّل خدمة Google Push من إعدادات المتصفح أو جرّب Chrome.');
+    }
 
     if (!token) {
         throw new Error('تعذر استخراج رمز الجهاز من Firebase. حاول مرة أخرى.');
