@@ -282,4 +282,68 @@ trait AppliesSmartAdFilters
 
         return filter_var($filters[$key], FILTER_VALIDATE_BOOLEAN);
     }
+
+    protected function applyKeywordFilter(Builder $query, string $keyword): void
+    {
+        $trimmed = trim($keyword);
+        if ($trimmed === '') {
+            return;
+        }
+
+        $words = array_values(array_filter(
+            preg_split('/\s+/u', $trimmed) ?: [],
+            static fn (string $word): bool => mb_strlen($word) >= 2
+        ));
+
+        foreach ($words as $word) {
+            $variants = $this->expandArabicWordVariants($word);
+            $query->where(static function (Builder $wordQuery) use ($variants): void {
+                foreach ($variants as $idx => $variant) {
+                    $escaped = addcslashes($variant, '\\%_');
+                    $method = $idx === 0 ? 'where' : 'orWhere';
+                    $wordQuery->{$method}('ads.title', 'LIKE', "%{$escaped}%")
+                        ->orWhere('ads.description', 'LIKE', "%{$escaped}%")
+                        ->orWhere('categories.name', 'LIKE', "%{$escaped}%")
+                        ->orWhere('marketplaces.name', 'LIKE', "%{$escaped}%")
+                        ->orWhere('marketplaces.slug', 'LIKE', "%{$escaped}%")
+                        ->orWhere('areas.name', 'LIKE', "%{$escaped}%")
+                        ->orWhere('cities.name', 'LIKE', "%{$escaped}%");
+                }
+            });
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function expandArabicWordVariants(string $word): array
+    {
+        $normalized = preg_replace(['/[إأآ]/u', '/ى/u'], ['ا', 'ي'], $word) ?? $word;
+        $bases = array_values(array_unique([$word, $normalized]));
+        $variants = $bases;
+
+        foreach ($bases as $base) {
+            if (str_ends_with($base, 'ة')) {
+                $variants[] = mb_substr($base, 0, -1).'ه';
+            } elseif (str_ends_with($base, 'ه')) {
+                $variants[] = mb_substr($base, 0, -1).'ة';
+            }
+
+            if (str_ends_with($base, 'ي')) {
+                $variants[] = mb_substr($base, 0, -1).'ى';
+            } elseif (str_ends_with($base, 'ى')) {
+                $variants[] = mb_substr($base, 0, -1).'ي';
+            }
+
+            if (str_starts_with($base, 'ا')) {
+                $tail = mb_substr($base, 1);
+                $variants[] = 'أ'.$tail;
+                $variants[] = 'إ'.$tail;
+            } elseif (str_starts_with($base, 'أ') || str_starts_with($base, 'إ')) {
+                $variants[] = 'ا'.mb_substr($base, 1);
+            }
+        }
+
+        return array_values(array_unique($variants));
+    }
 }

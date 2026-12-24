@@ -579,6 +579,20 @@ export default function MarketplacePage() {
                             <form
                                 onSubmit={(e) => {
                                     e.preventDefault();
+                                    const nextParams = new URLSearchParams(searchParams);
+                                    const trimmedQ = filters.q.trim();
+                                    if (trimmedQ) {
+                                        nextParams.set('q', trimmedQ);
+                                    } else {
+                                        nextParams.delete('q');
+                                    }
+                                    if (filters.city_id) {
+                                        nextParams.set('city_id', String(filters.city_id));
+                                    } else {
+                                        nextParams.delete('city_id');
+                                    }
+                                    nextParams.delete('page');
+                                    setSearchParams(nextParams);
                                     updateFilter('page', 1);
                                 }}
                                 className="mt-4 max-w-2xl rounded-2xl border border-white/20 bg-white/95 p-1.5 shadow-xl backdrop-blur-md"

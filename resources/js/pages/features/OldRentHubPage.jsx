@@ -40,7 +40,7 @@ export default function OldRentHubPage() {
         city_id: '',
         max_price: '',
         bedrooms_count: '',
-        direct_owner_only: true,
+        direct_owner_only: false,
     });
 
     // Landlord real-market rent estimator state
@@ -72,8 +72,8 @@ export default function OldRentHubPage() {
         e.preventDefault();
         const params = new URLSearchParams();
         if (tenantForm.city_id) params.set('city_id', tenantForm.city_id);
-        if (tenantForm.max_price) params.set('max_price', tenantForm.max_price);
-        if (tenantForm.bedrooms_count) params.set('bedrooms_count', tenantForm.bedrooms_count);
+        if (tenantForm.max_price) params.set('price_max', tenantForm.max_price);
+        if (tenantForm.bedrooms_count) params.set('bedrooms', tenantForm.bedrooms_count);
         if (tenantForm.direct_owner_only) params.set('direct_owner_only', '1');
         navigate(`/search?${params.toString()}`);
     };
@@ -223,7 +223,7 @@ export default function OldRentHubPage() {
                                             onChange={(e) => setTenantForm({ ...tenantForm, direct_owner_only: e.target.checked })}
                                             className="h-4 w-4 shrink-0 accent-[#19326A]"
                                         />
-                                        <span>إعطاء الأولوية للمالك المباشر فقط (بدون عمولة سمسار)</span>
+                                        <span>عرض المالك المباشر فقط (بدون عمولة سمسار)</span>
                                     </label>
                                 </div>
                             </div>
@@ -383,6 +383,13 @@ export default function OldRentHubPage() {
                                             {estimateResult.scope_label} ({estimateResult.sample_count} وحدة مرجعية)
                                         </span>
                                     </div>
+
+                                    {estimatorForm.area_id && (estimateResult.scope_level === 'city' || estimateResult.scope_level === 'market') && (
+                                        <div role="status" className="mt-3 rounded-xl border border-amber-200 bg-[#FFF4E5] px-3.5 py-2.5 text-xs font-bold text-[#9A3412]">
+                                            لا توجد وحدات كافية حالياً في الحي المحدد، لذلك تم توسيع نطاق التقدير إلى{' '}
+                                            {estimateResult.scope_level === 'city' ? 'مستوى المحافظة' : 'مستوى السوق الكلي'}.
+                                        </div>
+                                    )}
 
                                     {estimateResult.sample_count > 0 ? (
                                         <>

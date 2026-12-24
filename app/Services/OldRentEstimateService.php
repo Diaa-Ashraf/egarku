@@ -45,26 +45,90 @@ class OldRentEstimateService
                 $selectedFilters = $normalized;
                 $selectedStats = $exactStats;
 
-                // Broaden to city level (+ optional property_type) if exact filters match fewer than 3 units
-                if ($sampleCount < 3 && $normalized['city_id'] !== null && (
-                    $normalized['area_id'] !== null
-                    || $normalized['bedrooms_count'] !== null
-                    || $normalized['is_furnished'] !== null
-                )) {
-                    $cityFilters = [
-                        'city_id' => $normalized['city_id'],
-                        'area_id' => null,
-                        'bedrooms_count' => null,
-                        'property_type' => $normalized['property_type'],
-                        'is_furnished' => null,
-                    ];
-                    $cityStats = $this->runStatsQuery($cityFilters, true);
-                    if ((int) ($cityStats?->sample_count ?? 0) > $sampleCount) {
-                        $selectedFilters = $cityFilters;
-                        $selectedStats = $cityStats;
-                        $sampleCount = (int) ($cityStats?->sample_count ?? 0);
-                        $scopeLabel = 'على مستوى المحافظة';
-                        $scopeLevel = 'city';
+                // Progressive fallback: keep area_id first before broadening to city or market
+                $steps = [];
+
+                if ($normalized['area_id'] !== null) {
+                    if ($normalized['bedrooms_count'] !== null || $normalized['is_furnished'] !== null) {
+                        $steps[] = [
+                            'level' => 'area',
+                            'label' => 'على مستوى الحي المحدد',
+                            'filters' => [
+                                'city_id' => $normalized['city_id'],
+                                'area_id' => $normalized['area_id'],
+                                'bedrooms_count' => null,
+                                'property_type' => $normalized['property_type'],
+                                'is_furnished' => null,
+                            ],
+                        ];
+                    }
+
+                    if ($normalized['property_type'] !== null) {
+                        $steps[] = [
+                            'level' => 'area',
+                            'label' => 'على مستوى الحي (كل أنواع العقارات)',
+                            'filters' => [
+                                'city_id' => $normalized['city_id'],
+                                'area_id' => $normalized['area_id'],
+                                'bedrooms_count' => null,
+                                'property_type' => null,
+                                'is_furnished' => null,
+                            ],
+                        ];
+                    }
+                }
+
+                if ($normalized['city_id'] !== null) {
+                    if ($normalized['bedrooms_count'] !== null) {
+                        $steps[] = [
+                            'level' => 'city',
+                            'label' => 'على مستوى المحافظة',
+                            'filters' => [
+                                'city_id' => $normalized['city_id'],
+                                'area_id' => null,
+                                'bedrooms_count' => $normalized['bedrooms_count'],
+                                'property_type' => $normalized['property_type'],
+                                'is_furnished' => null,
+                            ],
+                        ];
+                    }
+
+                    if (
+                        $normalized['area_id'] !== null
+                        || $normalized['bedrooms_count'] !== null
+                        || $normalized['is_furnished'] !== null
+                    ) {
+                        $steps[] = [
+                            'level' => 'city',
+                            'label' => 'على مستوى المحافظة',
+                            'filters' => [
+                                'city_id' => $normalized['city_id'],
+                                'area_id' => null,
+                                'bedrooms_count' => null,
+                                'property_type' => $normalized['property_type'],
+                                'is_furnished' => null,
+                            ],
+                        ];
+                    }
+                }
+
+                foreach ($steps as $step) {
+                    $shouldTry = ($step['level'] === 'area' && $sampleCount === 0)
+                        || ($step['level'] === 'city' && $sampleCount === 0);
+
+                    if (! $shouldTry) {
+                        break;
+                    }
+
+                    $stepStats = $this->runStatsQuery($step['filters'], true);
+                    $stepCount = (int) ($stepStats?->sample_count ?? 0);
+
+                    if ($stepCount > $sampleCount) {
+                        $selectedFilters = $step['filters'];
+                        $selectedStats = $stepStats;
+                        $sampleCount = $stepCount;
+                        $scopeLabel = $step['label'];
+                        $scopeLevel = $step['level'];
                     }
                 }
 

@@ -214,6 +214,10 @@ class MarketplaceRepository implements MarketplaceRepositoryInterface
             $query->where('cities.id', (int) $filters['city_id']);
         }
 
+        if (! empty($filters['q'])) {
+            $this->applyKeywordFilter($query, (string) $filters['q']);
+        }
+
         $this->applySmartFilters($query, $filters);
 
         if (! empty($filters['fields']) && is_array($filters['fields'])) {
